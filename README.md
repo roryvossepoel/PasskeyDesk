@@ -4,7 +4,7 @@
 
 Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, register it on their behalf and hand it over with a personal message. At a service desk, you can issue one key at a time or work through a CSV of recipients. You can also inspect an existing key or manage a user’s registered passkeys.
 
-**Installer availability:** The first public MSI has yet to be published. [GitHub Releases](https://github.com/roryvossepoel/PasskeyDesk/releases) is the place to check for it.
+**[Download the Windows x64 MSI for 0.11.20](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.20/PasskeyDesk-0.11.20-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
 [Quick start](#quick-start) · [System requirements](#system-requirements) · [Intune and Group Policy](#optional-central-management) · [FAQ](docs/FAQ.md) · [Report a bug](#report-a-bug)
 
@@ -14,7 +14,7 @@ Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, registe
 
 1. **Prepare the issuing workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements).
 2. **Prepare your tenant.** Configure the Entra app registration and permissions following [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html).
-3. **Open Passkey Desk.** Once you have the MSI, install it, then right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
+3. **Open Passkey Desk.** Install the MSI, then right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
 4. **Choose your settings.** Add your tenant and a configuration profile under **Settings**, or use the entries your organisation supplies by policy. The profile determines what happens to the key, including whether setup resets FIDO or generates a temporary PIN.
 
 ## Your first registration
