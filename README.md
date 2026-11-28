@@ -8,15 +8,17 @@ The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykm
 
 [Releases](../../releases) · [System requirements](#system-requirements) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report an issue](../../issues)
 
-## From a blank key to a handover
-
-![Illustrated registration summary for a fictional user with a masked PIN and a handover button](assets/registration-summary.svg)
+![Passkey Desk Home screen with single and batch setup, passkey management and FIDO reset actions](assets/home.png)
 
 Start at **Home** and choose the job in front of you. **Set up a YubiKey** prepares a key for one recipient. **Set up multiple YubiKeys** keeps the tenant and profile selected while you move between recipients. **Add a passkey** is the starting point for adding a credential to an existing key. To investigate an issued key, open **Passkeys on a YubiKey** or **Manage user passkeys**.
+
+## From a blank key to a handover
 
 ### Register one key
 
 For a single registration, select the target key and a compatible profile, choose the tenant and user, then review the operation. The summary identifies the key, recipient, registration name and completion time. On USB or NFC, check the target serial before confirming a reset or registration.
+
+![Illustrated registration summary for a fictional user with a masked PIN and a handover button](assets/registration-summary.svg)
 
 A profile can generate a temporary PIN, require a PIN change on first use, or clear existing FIDO credentials before setup. Select a profile that matches the job: issuing a clean key and adding a credential to a key already in service have different consequences. The app checks key capabilities and asks for confirmation when the selected profile calls for a reset.
 
