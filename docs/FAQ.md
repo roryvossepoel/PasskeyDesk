@@ -1,0 +1,103 @@
+# Passkey Desk FAQ
+
+[Back to the quick start](../README.md#quick-start) · [Report a bug](../README.md#report-a-bug)
+
+## Setup and sign-in
+
+### Why might I be asked to sign in twice?
+
+Passkey Desk uses Microsoft Graph to look up users and registrations. YubiEnroll runs its own sign-in flow for enrollment. Once administrator sign-in is complete, disconnect the administrator key and check the recipient’s key serial before confirming setup.
+
+```mermaid
+flowchart TD
+    Desk["Passkey Desk GUI"] -->|Find users and registrations| Graph["Microsoft Graph"]
+    Desk -->|Run enrollment profile| Enroll["YubiEnroll CLI"]
+    Desk -->|Inspect or reset FIDO| Manager["YubiKey Manager CLI"]
+    Enroll -->|Create credential| Key["Selected YubiKey"]
+    Manager --> Key
+    Enroll -->|Register for recipient| Entra["Microsoft Entra ID"]
+```
+
+### Can I still use YubiEnroll or ykman directly?
+
+Yes. Both CLIs remain independently usable. Passkey Desk and YubiEnroll share the tenant and profile entries in the YubiEnroll TOML configuration for the Windows account running them. When those entries are managed, Passkey Desk reapplies machine policy at startup.
+
+### Where can I check the installed tool versions?
+
+Open **Settings → Help & About → System requirements** to see which components the app detected and their versions. The [requirements table](../README.md#system-requirements) includes downloads and the versions used in testing.
+
+## Issuing and handing over keys
+
+### Which action keeps the passkeys already on a key?
+
+Choose **Add a passkey** to add a credential while keeping the existing passkeys and PIN. When issuing a key through **Set up a YubiKey**, review the selected profile carefully. A profile with FIDO reset enabled clears the existing FIDO credentials and PIN.
+
+### Why is my key marked “Unsupported for this profile”?
+
+Read the explanation on the key card. For example, in testing, a YubiKey 5C NFC with firmware 5.4.3 could not apply a profile that specified a configurable minimum PIN length and a mandatory PIN change on first use. Select a compatible key, or use a profile whose settings match the key and your issuance requirements.
+
+### How do I import a batch, and what if a row is highlighted?
+
+Select one tenant and profile for the batch. Paste one sign-in name per line or import a CSV with this header:
+
+```csv
+UserPrincipalName
+demo.user1@example.com
+demo.user2@example.com
+```
+
+If **Check users** reports “no unique exact match”, check the highlighted sign-in name against the selected tenant. Correct or remove the row, then run the check again. Review the verified recipients before starting.
+
+### What happens between recipients in a batch?
+
+After each successful registration, the summary identifies the recipient and key serial. Label the key and complete the handover while that recipient is on screen. Choose **Next user** to continue. After the last recipient, **View results** shows the batch outcome and offers a CSV export.
+
+![Example batch results for two fictional recipients](../assets/batch-example.svg)
+
+### Does the handover message send an email?
+
+**Copy message** copies the body. **Open email draft** opens the prepared message in the configured mail app so the operator can review and send it. Customise the template in Settings or distribute it by policy. For a pickup message, for example:
+
+> Hello {DisplayName},  
+> Your YubiKey is ready for pickup. Please bring your staff ID to the service desk.  
+> {PinChangeInstruction}
+
+Include `{Pin}` only when your handover process calls for including the generated PIN.
+
+### What happens to a temporary PIN?
+
+The registration summary masks the PIN and offers **Show PIN** for handover. The profile can require the recipient to change it on first use. The PIN logging setting controls whether generated PINs are saved in the registration log and included in its CSV exports. Existing PINs are never recorded there.
+
+## Hardware and troubleshooting
+
+### Which NFC reader has been tested?
+
+Passkey Desk supports the **HID OMNIKEY 5022** for contactless YubiKey enrollment and FIDO reset on Windows. We tested the reader with a **YubiKey 5C NFC (firmware 5.7.4)**.
+
+| Workflow | Observed in testing |
+| --- | --- |
+| Key selection | Passkey Desk showed the model, firmware and serial number of the key on the reader and identified its connection as **NFC via OMNIKEY 5022**. |
+| Batch enrollment | The operator registered keys for two recipients. The batch summary showed both registrations as **Registered**. |
+| FIDO reset | The operator removed and replaced the key when prompted. After the reset, Passkey Desk verified that the key had no FIDO PIN set. |
+
+### Does resetting FIDO also remove the registration in Entra?
+
+A FIDO reset clears the passkeys and FIDO PIN on the physical key. The Entra registration remains on the user’s account. If you also need to remove that registration, open **Manage user passkeys**, select the user and review the registration before removing it.
+
+### Where can I check what happened to a particular key?
+
+Open **Settings → Activity log** and search for the serial to find actions such as key selection and reset completion. Use **Registration log** to look up issuance by user, tenant or serial. When sharing a problem publicly, use a redacted excerpt and remove PINs and identifying details.
+
+## Deployment and policy
+
+### Do I need Intune or Group Policy?
+
+You can configure a standalone workstation in Settings. For centrally managed workstations, import the [ADMX](../policy/PasskeyDesk.admx) and matching [English ADML](../policy/en-US/PasskeyDesk.adml) into Intune, or deploy them using Group Policy. **Policy mode** marks settings controlled by the organisation.
+
+### Can I use slot 10 without filling the earlier slots?
+
+Yes. The ten tenant slots and ten configuration profile slots work independently. For example, assign **Configuration profile 10** in Intune, wait for device policy sync and restart Passkey Desk. Its name should appear under **Settings → Profiles**. A configured profiles JSON list takes precedence over the numbered profile slots. Tenant JSON works the same way for tenant slots.
+
+### When does the app check for updates?
+
+With **Automatically check for updates** enabled, opening **Help & About** triggers the release check. With it disabled, you can look up releases on the [GitHub releases page](https://github.com/roryvossepoel/PasskeyDesk/releases). The operator or deployment administrator installs the selected version. The update-check preference can also be managed by policy.
