@@ -54,11 +54,7 @@ Passkey Desk runs YubiEnroll for enrollment and YubiKey Manager for key operatio
 
 ## Connect a YubiKey for setup
 
-Connect the YubiKey you want to register directly to the workstation via **USB**. For an **NFC-enabled YubiKey**, you can also place it on the [HID OMNIKEY 5022 NFC reader](https://www.hidglobal.com/products/omnikey-5022-reader).
-
-NFC can speed up batch enrollment: after each registration, lift the issued key off the reader and place the next one on it. The reader stays connected throughout the batch.
-
-We tested NFC key detection, batch enrollment and FIDO reset on Windows with a **YubiKey 5C NFC (firmware 5.7.4)**. [NFC test results](docs/FAQ.md#which-nfc-reader-has-been-tested)
+Connect the target YubiKey via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). For batches, leave the reader connected and swap keys between recipients.
 
 ## Configure settings with Group Policy or Intune
 
@@ -86,4 +82,4 @@ Issues are public. Replace user and tenant details with fictional examples and r
 
 Passkey Desk is an independent, MIT-licensed community project built with AI assistance. The project combines automated tests with hands-on Windows, Intune and YubiKey testing. It is unaffiliated with Yubico. YubiKey is a trademark of Yubico.
 
-[MIT license](LICENSE) · [SVG logo](assets/passkey-desk.svg) · [PNG logo for deployment portals](assets/passkey-desk-1024.png)
+[Fork, build and contribute](CONTRIBUTING.md) · [MIT license](LICENSE) · [SVG logo](assets/passkey-desk.svg) · [PNG logo for deployment portals](assets/passkey-desk-1024.png)

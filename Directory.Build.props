@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.11.20</Version>
+    <Product>Passkey Desk for YubiKeys</Product>
+    <Company>Rory Vossepoel</Company>
+  </PropertyGroup>
+</Project>

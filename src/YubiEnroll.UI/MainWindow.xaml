@@ -1,0 +1,389 @@
+<Window UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" x:Class="YubiEnroll.UI.MainWindow" xmlns:local="clr-namespace:YubiEnroll.UI" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ WindowStartupLocation="CenterScreen" ShowInTaskbar="True" Icon="pack://application:,,,/Assets/App.ico" Title="Passkey Desk for YubiKeys" Width="1180" Height="840" MinWidth="720" MinHeight="540" Background="White" FontFamily="Segoe UI" FontSize="14" Foreground="#222B30" Loaded="Window_Loaded" Closing="Window_Closing">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="230"/><ColumnDefinition/></Grid.ColumnDefinitions>
+ <Border Background="#F2F3F2" BorderBrush="#E5E8E5" BorderThickness="0,0,1,0"><DockPanel Margin="12,28,12,20">
+  <Grid DockPanel.Dock="Top" Margin="10,0,0,34"><Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition/></Grid.ColumnDefinitions><Image Source="{StaticResource BrandMark}" Width="36" Height="36" VerticalAlignment="Top"/><StackPanel Grid.Column="1"><TextBlock x:Name="BrandTitle" Text="Passkey Desk" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Heading}"/><TextBlock Text="for YubiKeys" Foreground="{StaticResource Heading}"/></StackPanel></Grid>
+  <Button DockPanel.Dock="Bottom" Margin="0" x:Name="SettingsButton" Style="{StaticResource NavigationButton}" Click="Settings_Click"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource SettingsGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock Text="Settings" VerticalAlignment="Center"/></StackPanel></Button>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Navigation">
+   <StackPanel.Resources>
+    <Style TargetType="Button" BasedOn="{StaticResource NavigationButton}">
+     <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+   </StackPanel.Resources>
+   <Button x:Name="OverviewButton" Click="Overview_Click"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource HomeGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock Text="Home" VerticalAlignment="Center"/></StackPanel></Button>
+   <Button x:Name="PrepareButton" Click="Prepare_Click"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource EnrollGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock TextWrapping="Wrap" Text="Set up a YubiKey" VerticalAlignment="Center"/></DockPanel></Button>
+<Button x:Name="BulkNav" Click="BatchOpen_Click"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource BulkGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock TextWrapping="Wrap" Text="Set up multiple YubiKeys" VerticalAlignment="Center"/></DockPanel></Button>
+   <Button x:Name="AddPasskeyButton" Click="AddPasskey_Click"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource PasskeyGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock TextWrapping="Wrap" Text="Add a passkey" VerticalAlignment="Center"/></DockPanel></Button>
+   <Button x:Name="LocalButton" Click="Local_Click"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource LocalGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock TextWrapping="Wrap" Text="Passkeys on a YubiKey" VerticalAlignment="Center"/></DockPanel></Button>
+   <Button x:Name="ManageButton" Click="Manage_Click"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource ManageGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock TextWrapping="Wrap" Text="Manage user passkeys" VerticalAlignment="Center"/></DockPanel></Button>
+   <Button x:Name="ResetButton" Click="ResetPage_Click"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource ResetGlyph}" Width="24" Height="24" Margin="0,0,12,0"/><TextBlock TextWrapping="Wrap" Text="Clear passkeys &amp; PIN" VerticalAlignment="Center"/></DockPanel></Button>
+  </StackPanel></ScrollViewer>
+ </DockPanel></Border>
+ <Grid Grid.Column="1"><DockPanel x:Name="WorkPanel">
+  <Grid DockPanel.Dock="Bottom">
+   <Border Visibility="{Binding Visibility, ElementName=StartupPage}" Style="{StaticResource WizardActionBar}"><Grid><Button x:Name="StartupRequirements" Content="Open prerequisites" Click="Prerequisites_Click" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0"/><Button x:Name="StartupElevate" Content="Restart as administrator" Click="Elevate_Click" Style="{StaticResource PrimaryButton}" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0"/></Grid></Border>
+   <Border Visibility="{Binding Visibility, ElementName=PreparePage}" Style="{StaticResource WizardActionBar}"><StackPanel><TextBlock x:Name="FooterInstruction" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12"/><DockPanel><Button x:Name="EnrollNext" DockPanel.Dock="Right" Content="Continue to tenant" Click="EnrollNext_Click" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0"/><Button Margin="0" x:Name="EnrollButton" DockPanel.Dock="Right" Content="Start enrollment" Click="Enroll_Click" Style="{StaticResource PrimaryButton}" Visibility="Collapsed" IsEnabled="False"/><Button x:Name="EnrollBack" Content="Back to Home" Click="EnrollBack_Click" Style="{StaticResource QuietButton}" HorizontalAlignment="Left"/></DockPanel></StackPanel></Border>
+   <Border Visibility="{Binding Visibility, ElementName=BatchPage}" Style="{StaticResource WizardActionBar}"><DockPanel><Button Margin="0" x:Name="BatchToProfile" DockPanel.Dock="Right" Content="Continue to profile" Click="BatchToProfile_Click" Style="{StaticResource PrimaryButton}" ContentTemplate="{StaticResource ForwardContent}"/><Button Margin="0" DockPanel.Dock="Right" ContentTemplate="{StaticResource ForwardContent}" x:Name="BatchToUsers" Content="Continue to users" Click="BatchToUsers_Click" Style="{StaticResource PrimaryButton}"/><Button Margin="0" DockPanel.Dock="Right" ContentTemplate="{StaticResource ForwardContent}" x:Name="BatchCheck" Content="Check users" Click="BatchValidate_Click" Style="{StaticResource PrimaryButton}"/><Button Margin="0" DockPanel.Dock="Right" ContentTemplate="{StaticResource ForwardContent}" x:Name="BatchStart" Content="Start batch" Click="BatchStart_Click" Style="{StaticResource PrimaryButton}"/>
+     <Button Margin="0" x:Name="BatchRegister" DockPanel.Dock="Right" Content="Register YubiKey" Click="BatchRegister_Click" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"/>
+     <Button Margin="0" x:Name="BatchNext" DockPanel.Dock="Right" Click="BatchNext_Click" Style="{StaticResource PrimaryButton}" ContentTemplate="{StaticResource ForwardContent}" Visibility="Collapsed"/>
+     <Button HorizontalAlignment="Left" x:Name="BatchBack" Content="Back" Click="BatchBack_Click" Style="{StaticResource QuietButton}"/></DockPanel></Border>
+   <Border Visibility="{Binding Visibility, ElementName=ResetPage}" Style="{StaticResource WizardActionBar}"><DockPanel><Button x:Name="ResetNext" DockPanel.Dock="Right" Content="Review reset" Click="ResetNext_Click" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0"/><Button Margin="0" x:Name="ResetTargetButton" DockPanel.Dock="Right" Content="Erase FIDO passkeys and PIN" Click="ResetTarget_Click" Style="{StaticResource DangerButton}" Visibility="Collapsed" IsEnabled="False"/><Button x:Name="ResetBack" Content="Back to Home" Click="ResetBack_Click" Style="{StaticResource QuietButton}" HorizontalAlignment="Left"/></DockPanel></Border>
+   <Border Visibility="{Binding Visibility, ElementName=LocalPage}" Style="{StaticResource WizardActionBar}"><DockPanel>
+     <Button x:Name="LocalView" DockPanel.Dock="Right" Content="Continue to unlock" Click="LocalView_Click" ContentTemplate="{StaticResource ForwardContent}" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0"/>
+     <Button x:Name="LocalBack" Content="Back to Home" Click="LocalBack_Click" Style="{StaticResource QuietButton}" HorizontalAlignment="Left"/>
+    </DockPanel></Border>
+   <Border Visibility="{Binding Visibility, ElementName=ManagePage}" Style="{StaticResource WizardActionBar}"><DockPanel><Button Margin="0" x:Name="ManageContinue" IsEnabled="False" DockPanel.Dock="Right" Content="Search users" ContentTemplate="{StaticResource ForwardContent}" Click="ManageContinue_Click" Style="{StaticResource PrimaryButton}"/><Button Margin="0" x:Name="ManageView" Content="View passkeys" Click="ManageView_Click" ContentTemplate="{StaticResource ForwardContent}" Style="{StaticResource PrimaryButton}" DockPanel.Dock="Right"/><Button x:Name="ManageBack" Content="Back to Home" Click="ManageBack_Click" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0"/></DockPanel></Border>
+  </Grid>
+  <Grid DockPanel.Dock="Bottom" x:Name="StatusBar" Visibility="Collapsed">
+   <TextBlock x:Name="StatusText" Text="Starting…" TextWrapping="Wrap" Foreground="{StaticResource Muted}" MaxHeight="70" Margin="28,8" AutomationProperties.LiveSetting="Polite">
+    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+   </TextBlock>
+  </Grid>
+  <Grid>
+   <DockPanel x:Name="StartupPage" Visibility="Collapsed"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="44,48,44,32" MaxWidth="760">
+    <TextBlock Text="Before you start" Style="{StaticResource PageTitle}"/>
+    <TextBlock x:Name="StartupSummary" Text="Checking administrator access and required software…" Foreground="{StaticResource Muted}" FontSize="16" TextWrapping="Wrap" Margin="0,12,0,28"/>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Text="Administrator access" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupAdminStatus" Text="Checking…" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     <Border Height="1" Background="#E5E8E5" Margin="0,20"/>
+     <TextBlock Text="YubiEnroll CLI" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupEnrollStatus" Text="Checking…" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     <Border x:Name="StartupPolicyStep" Visibility="Collapsed" BorderBrush="#CDDADD" BorderThickness="2,0,0,0" Margin="8,12,0,0" Padding="12,0,0,0">
+      <StackPanel><TextBlock Text="Organization policy" FontWeight="SemiBold"/><TextBlock x:Name="StartupPolicyStatus" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,3,0,0" AutomationProperties.LiveSetting="Polite"/></StackPanel>
+     </Border>
+     <Border Height="1" Background="#E5E8E5" Margin="0,20"/>
+     <TextBlock Text="YubiKey Manager CLI (ykman)" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupManagerStatus" Text="Checking…" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    </StackPanel></Border>
+    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,18,0,0"><Run x:Name="StartupFeedback"/><Run Text="Requirements are checked automatically when you return to this window."/></TextBlock>
+    </StackPanel></ScrollViewer></DockPanel>
+   <ScrollViewer x:Name="OverviewPage" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HomeBody" Margin="44,64,44,32" MaxWidth="900" HorizontalAlignment="Stretch">
+    <TextBlock Text="What would you like to do?" Style="{StaticResource PageTitle}"/><TextBlock Text="Set up a YubiKey or manage passkeys." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="16" Margin="0,12,0,36"/>
+    <UniformGrid x:Name="HomeTasks" Columns="2"><Button x:Name="HomeSetupCard" Click="Prepare_Click" Style="{StaticResource TaskCard}"><Grid x:Name="HomeSetupLayout"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Border x:Name="HomeSetupIcon" Background="#F1F7E3" CornerRadius="12" Width="44" Height="44" HorizontalAlignment="Left" Margin="0,0,0,20"><Image Source="{StaticResource EnrollGlyph}" Width="30" Height="30"/></Border>
+<StackPanel x:Name="HomeSetupText" Grid.Row="1"><TextBlock Text="Set up a YubiKey" TextWrapping="Wrap" Foreground="{StaticResource Heading}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Set up a YubiKey and register it for a user." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,3,0,0"/></StackPanel>
+</Grid></Button><Button x:Name="HomeBulkCard" Click="BatchOpen_Click" Style="{StaticResource TaskCard}"><Grid x:Name="HomeBulkLayout"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Border x:Name="HomeBulkIcon" Background="#F1F7E3" CornerRadius="12" Width="44" Height="44" HorizontalAlignment="Left" Margin="0,0,0,20"><Image Source="{StaticResource BulkGlyph}" Width="30" Height="30"/></Border>
+<StackPanel x:Name="HomeBulkText" Grid.Row="1"><TextBlock Text="Set up multiple YubiKeys" TextWrapping="Wrap" Foreground="{StaticResource Heading}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Set up one YubiKey per user from a list." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,3,0,0"/></StackPanel>
+</Grid></Button></UniformGrid><TextBlock Text="Manage passkeys" Style="{StaticResource SectionTitle}" Margin="0,10,0,8"/><Button x:Name="HomeAdditionCard" Click="AddPasskey_Click" Style="{StaticResource TaskCard}"><Grid x:Name="HomeAdditionLayout"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Border x:Name="HomeAdditionIcon" Background="#F1F7E3" CornerRadius="12" Width="44" Height="44" HorizontalAlignment="Left" Margin="0,0,0,20"><Image Source="{StaticResource PasskeyGlyph}" Width="30" Height="30"/></Border>
+<StackPanel x:Name="HomeAdditionText" Grid.Row="1"><TextBlock Text="Add a passkey" TextWrapping="Wrap" Foreground="{StaticResource Heading}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Add a passkey to an existing YubiKey. Keep its other passkeys and PIN." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,3,0,0"/></StackPanel>
+</Grid></Button><Button x:Name="HomeLocalCard" Click="Local_Click" Style="{StaticResource TaskCard}"><Grid x:Name="HomeLocalLayout"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Border x:Name="HomeLocalIcon" Background="#F1F7E3" CornerRadius="12" Width="44" Height="44" HorizontalAlignment="Left" Margin="0,0,0,20"><Image Source="{StaticResource LocalGlyph}" Width="30" Height="30"/></Border>
+<StackPanel x:Name="HomeLocalText" Grid.Row="1"><TextBlock Text="Passkeys on a YubiKey" TextWrapping="Wrap" Foreground="{StaticResource Heading}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="View stored passkeys or remove one from a connected YubiKey." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,3,0,0"/></StackPanel>
+</Grid></Button><Button x:Name="HomeManageCard" Click="Manage_Click" Style="{StaticResource TaskCard}"><Grid x:Name="HomeManageLayout"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Border x:Name="HomeManageIcon" Background="#F1F7E3" CornerRadius="12" Width="44" Height="44" HorizontalAlignment="Left" Margin="0,0,0,20"><Image Source="{StaticResource ManageGlyph}" Width="30" Height="30"/></Border>
+<StackPanel x:Name="HomeManageText" Grid.Row="1"><TextBlock Text="Manage user passkeys" TextWrapping="Wrap" Foreground="{StaticResource Heading}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="View or remove a user’s YubiKey registrations in Microsoft Entra." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,3,0,0"/></StackPanel>
+</Grid></Button><TextBlock Text="Reset FIDO on a YubiKey" Style="{StaticResource SectionTitle}" Margin="0,10,0,8"/><Button x:Name="HomeResetCard" Click="ResetPage_Click" Style="{StaticResource TaskCard}"><Grid x:Name="HomeResetLayout"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Border x:Name="HomeResetIcon" Background="#F1F7E3" CornerRadius="12" Width="44" Height="44" HorizontalAlignment="Left" Margin="0,0,0,20"><Image Source="{StaticResource ResetGlyph}" Width="30" Height="30"/></Border>
+<StackPanel x:Name="HomeResetText" Grid.Row="1"><TextBlock Text="Clear passkeys &amp; PIN" TextWrapping="Wrap" Foreground="{StaticResource Heading}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Clears all passkeys and the FIDO PIN on this YubiKey. Registrations in Entra are kept." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,3,0,0"/></StackPanel>
+</Grid></Button>
+    <TextBlock Text="Your key is only changed after you review and confirm." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,20,0,0"/>
+   </StackPanel></ScrollViewer>
+   <DockPanel x:Name="PreparePage" Visibility="Collapsed">
+
+    <DockPanel Style="{StaticResource WizardFrame}"><StackPanel DockPanel.Dock="Top">
+     <Grid x:Name="EnrollProgress" Style="{StaticResource WizardSteps}"/>
+     <TextBlock x:Name="EnrollmentTaskLabel" Text="SET UP A YUBIKEY" Style="{StaticResource WizardEyebrow}"/><TextBlock x:Name="EnrollHeading" Style="{StaticResource PageTitle}"/><TextBlock x:Name="EnrollDescription" Style="{StaticResource WizardIntro}"/></StackPanel><Grid><ScrollViewer x:Name="EnrollmentScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,0,24">
+
+     <TextBlock x:Name="FooterTargetText" Foreground="{StaticResource Heading}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+     <StackPanel x:Name="EnrollmentChooser"><DockPanel Margin="0,0,0,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><TextBlock x:Name="EnrollmentInventoryProgress" Text="Checking connected keys…" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed"/><Button Content="Refresh" ContentTemplate="{StaticResource RefreshContent}" Style="{StaticResource QuietButton}" Click="RefreshKeys_Click"/></StackPanel><TextBlock Text="Connected keys" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
+ <StackPanel x:Name="EnrollmentReaderStatus" Visibility="Collapsed"/>
+ <ContentControl x:Name="EnrollmentKeysPlaceholder" Template="{StaticResource EmptyKeyTemplate}" Focusable="False" IsHitTestVisible="False" Tag="Checking for YubiKeys…" AutomationProperties.LiveSetting="Polite"/>
+      <ListBox x:Name="EnrollmentKeys" Background="Transparent" BorderThickness="0" MaxHeight="350" ItemContainerStyle="{StaticResource KeyChoice}" SelectionChanged="OverviewKey_Changed" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Choose target key">
+       <ListBox.ItemTemplate><DataTemplate><StackPanel>
+        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource KeyChoiceTemplate}"/>
+        <Border x:Name="PinChangeNotice" Visibility="Collapsed" Tag="Warning" Style="{StaticResource InfoNotice}" Margin="48,8,0,0" AutomationProperties.LiveSetting="Polite"><StackPanel>
+         <TextBlock Text="PIN change required" Foreground="#744608" FontWeight="SemiBold"/>
+         <TextBlock Text="Change the PIN on this YubiKey before adding another passkey." TextWrapping="Wrap"/>
+        </StackPanel></Border></StackPanel>
+        <DataTemplate.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
+         <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Add"/>
+         <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+         <Condition Binding="{Binding Capabilities.ForcePinChange}" Value="True"/>
+        </MultiDataTrigger.Conditions><Setter TargetName="PinChangeNotice" Property="Visibility" Value="Visible"/></MultiDataTrigger></DataTemplate.Triggers>
+       </DataTemplate></ListBox.ItemTemplate></ListBox>
+      <TextBlock x:Name="KeyInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+     </StackPanel>
+     <StackPanel x:Name="TenantStep" Visibility="Collapsed">
+      <TextBlock Text="Tenant" Margin="0,12,0,8"/>
+      <Grid x:Name="TenantConnectionRow"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <ComboBox x:Name="Tenants" DisplayMemberPath="Name" SelectionChanged="Tenant_Changed" AutomationProperties.Name="Tenant"/>
+       <Button x:Name="ConnectButton" Grid.Column="1" Content="Connect" Click="Login_Click" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0"/>
+      </Grid>
+      <TextBlock x:Name="EmptyTenants" Text="Add your first tenant in Settings → Tenants." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Visibility="Collapsed"/>
+      <TextBlock x:Name="ContextBanner" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{StaticResource Muted}"/>
+      <Border x:Name="TenantNoticeBox" Style="{StaticResource InfoNotice}" Margin="0,16,0,0"><TextBlock x:Name="EnrollmentTargetNotice" TextWrapping="Wrap"/></Border>
+     </StackPanel>
+     <StackPanel x:Name="ProfileStep" Visibility="Collapsed"><StackPanel x:Name="PreparePanel" IsEnabled="False">
+      <TextBlock Text="Configuration profile" Style="{StaticResource SectionTitle}" Margin="0,8,0,12"/>
+      <ListBox x:Name="Profiles" ItemContainerStyle="{StaticResource ProfileCardItem}" ItemTemplate="{StaticResource ProfileCardContent}" AutomationProperties.Name="Configuration profiles" SelectionChanged="Profile_Changed" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+      </ListBox>
+      <TextBlock x:Name="ProfileCompatibilityText" TextWrapping="Wrap" Margin="0,12,0,0"/>
+     </StackPanel></StackPanel>
+     <StackPanel x:Name="PreparationCard" Visibility="Collapsed" Margin="0,12,0,0">
+      <Border Style="{StaticResource Card}" Padding="16"><StackPanel><StackPanel x:Name="ReviewSummary"/>
+       <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="126"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Text="Registration name" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+        <Grid Grid.Column="1" HorizontalAlignment="Left"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <TextBlock x:Name="ReviewName" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Text, ElementName=KeyName}"/>
+         <TextBox x:Name="KeyName" AutomationProperties.Name="Registration name" Visibility="Collapsed" Padding="4,2" MinWidth="100" MinHeight="26" KeyDown="KeyName_KeyDown" MaxLength="100"/>
+         <Button Grid.Column="1" x:Name="EditNameButton" Content="Edit" Style="{StaticResource QuietButton}" Margin="8,0,0,0" Click="EditName_Click" MinHeight="24" Padding="6,1" AutomationProperties.Name="Edit registration name"/>
+        </Grid></Grid></StackPanel></Border>
+      <TextBlock x:Name="ReviewRecipient" Visibility="Collapsed"/>
+      <Border x:Name="ReviewNotice" Style="{StaticResource InfoNotice}" Margin="0,10,0,0"><StackPanel>
+       <StackPanel x:Name="ReviewWarningBox"><TextBlock x:Name="ReviewWarning" TextWrapping="Wrap" Foreground="#854018" FontWeight="SemiBold" Margin="0,0,0,3"/></StackPanel>
+       <TextBlock x:Name="ReviewTargetNotice" TextWrapping="Wrap"/>
+      </StackPanel></Border>
+      <TextBlock x:Name="RegistrationReviewNote" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0" FontSize="12"/>
+     </StackPanel>
+     <StackPanel x:Name="EnrollmentResult" Visibility="Collapsed" Margin="0,12,0,0">
+      <Border x:Name="ReceiptOutcomeBox" CornerRadius="8" Margin="0,0,0,16" AutomationProperties.LiveSetting="Polite">
+       <Border.Style><Style TargetType="Border">
+        <Style.Triggers>
+         <Trigger Property="Tag" Value="Error"><Setter Property="Background" Value="#FFF2F0"/><Setter Property="BorderBrush" Value="#D89B9B"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="14,10"/><Setter Property="TextElement.Foreground" Value="#88232A"/></Trigger>
+         <Trigger Property="Tag" Value="Warning"><Setter Property="Background" Value="#FFF4E8"/><Setter Property="BorderBrush" Value="#DCAF77"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="14,10"/><Setter Property="TextElement.Foreground" Value="#744608"/></Trigger>
+        </Style.Triggers>
+       </Style></Border.Style>
+       <StackPanel><TextBlock x:Name="ReceiptOutcomeTitle" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="18" Margin="0,0,0,4"/><TextBlock x:Name="EnrollmentResultText" TextWrapping="Wrap" FontSize="16"/></StackPanel>
+      </Border>
+      <local:RegistrationReceiptCard x:Name="SingleReceipt" Handover="CopyHandover_Click"/>
+      <TextBlock x:Name="RegistrationLogStatus" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,10"/><Button x:Name="RetryRegistrationLog" Content="Retry saving registration log" Click="RetryRegistrationLog_Click" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed"/></StackPanel>
+    </StackPanel></ScrollViewer><Grid x:Name="UserCard" Visibility="Collapsed" Margin="0,0,0,16">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <TextBlock x:Name="UserContext" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <Grid Grid.Row="1" x:Name="SearchPanel" IsEnabled="False">
+       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <DockPanel><Button Content="Search" DockPanel.Dock="Right" Click="Search_Click" Margin="12,0,0,0"/>
+        <Grid><TextBox x:Name="Query" KeyDown="Query_KeyDown" AutomationProperties.Name="Search by name or email"/>
+         <TextBlock Text="Search by name or email" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Query}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid></DockPanel>
+       <DataGrid x:Name="Users" SelectionChanged="User_Changed" Margin="0,16,0,0" Grid.Row="1" ScrollViewer.VerticalScrollBarVisibility="Auto"
+        AutomationProperties.Name="User search results" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+        CellStyle="{StaticResource UserChoiceCell}" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+        HorizontalGridLinesBrush="#EDF0F1" Background="White" AlternatingRowBackground="#F6F8F9" BorderBrush="#DCE3EB">
+        <DataGrid.Resources>
+         <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#F3F6F7"/><Setter Property="Padding" Value="10,8"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+         <Style x:Key="UserCellText" TargetType="TextBlock"><Setter Property="Margin" Value="10,7"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        </DataGrid.Resources>
+        <DataGrid.Columns>
+         <DataGridTextColumn Header="Display name" Binding="{Binding SearchResultName}" Width="1.1*" MinWidth="110" ElementStyle="{StaticResource UserCellText}"/>
+         <DataGridTextColumn Header="Sign-in name (UPN)" Binding="{Binding UserPrincipalName}" Width="1.8*" MinWidth="170" ElementStyle="{StaticResource UserCellText}"/>
+         <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.3*" MinWidth="130" ElementStyle="{StaticResource UserCellText}"/>
+        </DataGrid.Columns>
+       </DataGrid>
+       <TextBlock Grid.Row="2" x:Name="SelectedUserText" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+      </Grid></Grid></Grid></DockPanel>
+   </DockPanel>
+   <DockPanel x:Name="BatchPage" Visibility="Collapsed"><DockPanel Style="{StaticResource WizardFrame}"><StackPanel DockPanel.Dock="Top">
+    <Grid x:Name="BatchProgress" Style="{StaticResource WizardSteps}"/>
+    <TextBlock Text="SET UP MULTIPLE YUBIKEYS" Style="{StaticResource WizardEyebrow}"/><TextBlock x:Name="BatchTitle" Style="{StaticResource PageTitle}"/>
+    <TextBlock x:Name="BatchContext" Style="{StaticResource WizardIntro}"/></StackPanel><ScrollViewer x:Name="BatchScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,0,24">
+    <StackPanel x:Name="BatchSetup">
+     <DockPanel><Button x:Name="BatchConnect" DockPanel.Dock="Right" Content="Connect" Click="BatchConnect_Click" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0"/><Grid><ComboBox IsSynchronizedWithCurrentItem="False" x:Name="BatchTenant" DisplayMemberPath="Name" SelectionChanged="BatchTenant_Changed" AutomationProperties.Name="Batch tenant"/><TextBlock Text="Select a tenant..." IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,28,0" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=BatchTenant}" Value="-1"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid></DockPanel>
+     <TextBlock x:Name="BatchConnection" Foreground="{StaticResource Muted}" Margin="0,6,0,16"/>
+     </StackPanel><StackPanel x:Name="BatchProfileStep" Margin="0,0,12,0" Visibility="Collapsed"><TextBlock Text="Configuration profile" Margin="0,0,0,5"/><ListBox x:Name="BatchProfile" SelectedValuePath="Profile" IsSynchronizedWithCurrentItem="False" BorderThickness="0" Background="Transparent"
+      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+      ItemContainerStyle="{StaticResource ProfileCardItem}" ItemTemplate="{StaticResource ProfileCardContent}"
+      SelectionChanged="BatchProfile_Changed" AutomationProperties.Name="Batch profile"/>
+     <TextBlock x:Name="BatchPolicy" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,18"/>
+
+    </StackPanel>
+    <StackPanel x:Name="BatchInput" Visibility="Collapsed">
+     <DockPanel Margin="0">
+      <Button DockPanel.Dock="Right" Margin="12,0,0,0" Content="Import CSV…" Click="BatchImport_Click"/>
+      <TextBlock Text="Sign-in names (UPNs)" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TextBlock Text="Paste one sign-in name (UPN) per line, or import a CSV with a UserPrincipalName column." TextWrapping="Wrap" Margin="0,8,0,10"/>
+     <Grid Height="140"><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Border Background="#F3F6F7"/>
+     <Canvas x:Name="BatchErrorBands" Grid.ColumnSpan="2" ClipToBounds="True" IsHitTestVisible="False"/>
+     <Canvas x:Name="BatchLineNumbers" ClipToBounds="True" IsHitTestVisible="False"/>
+     <TextBox Grid.Column="1" x:Name="BatchText" Background="Transparent" VerticalContentAlignment="Top" TextWrapping="NoWrap" LayoutUpdated="BatchEditor_LayoutUpdated" AcceptsReturn="True" MaxLength="256000" VerticalScrollBarVisibility="Auto" TextChanged="BatchText_Changed" AutomationProperties.Name="Sign-in names (UPNs)"/></Grid>
+     <TextBlock x:Name="BatchProblems" Foreground="#854018" TextWrapping="Wrap" Margin="0,12,0,0"/>
+    </StackPanel>
+    <StackPanel x:Name="BatchReview" Visibility="Collapsed">
+     <TextBlock Text="Review the recipients" Style="{StaticResource SectionTitle}"/>
+     <TextBlock x:Name="BatchReviewCount" Margin="0,8,0,12" TextWrapping="Wrap"/>
+     <DataGrid x:Name="BatchReviewUsers" Style="{StaticResource BatchTable}" MaxHeight="430" AutomationProperties.Name="Verified batch recipients"><DataGrid.Columns>
+       <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="50" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTextColumn Header="Display name" Binding="{Binding User.DisplayName}" Width="*" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTextColumn Header="Sign-in name (UPN)" Binding="{Binding User.UserPrincipalName}" Width="1.4*" ElementStyle="{StaticResource BatchCellText}"/>
+     </DataGrid.Columns></DataGrid>
+     <TextBlock x:Name="BatchPinWarning" TextWrapping="Wrap" Foreground="#75431C" Margin="0,10,0,0"/>
+
+    </StackPanel>
+    <StackPanel x:Name="BatchIssue" Visibility="Collapsed">
+     <Border x:Name="BatchRecipientBox" Style="{StaticResource Card}"><DockPanel><Button x:Name="BatchSkip" Content="Skip user" DockPanel.Dock="Right" VerticalAlignment="Top" Click="BatchSkip_Click" Style="{StaticResource QuietButton}"/>
+      <StackPanel><TextBlock x:Name="BatchNumber" Foreground="{StaticResource Muted}"/><TextBlock x:Name="BatchRecipient" Style="{StaticResource SectionTitle}" Margin="0,6,0,2"/><TextBlock x:Name="BatchUpn" TextWrapping="Wrap"/></StackPanel></DockPanel></Border>
+     <Button x:Name="BatchResumeConnect" Content="Reconnect to batch tenant" Click="BatchConnect_Click" HorizontalAlignment="Left" Visibility="Collapsed" Margin="0,10,0,0"/>
+     <StackPanel x:Name="BatchChoose">
+      <DockPanel Margin="0,16,0,8"><Button Content="Refresh" DockPanel.Dock="Right" Click="RefreshKeys_Click" ContentTemplate="{StaticResource RefreshContent}" Style="{StaticResource QuietButton}"/><TextBlock Text="Choose a new YubiKey" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
+      <StackPanel x:Name="BatchReaderStatus" Visibility="Collapsed"/><ContentControl x:Name="BatchKeysPlaceholder" Template="{StaticResource EmptyKeyTemplate}" Focusable="False" IsHitTestVisible="False" Tag="Checking for YubiKeys…" AutomationProperties.LiveSetting="Polite"/>
+      <ListBox x:Name="BatchKeys" SelectedValuePath="Device" BorderThickness="0" Background="Transparent"
+       ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+       SelectionChanged="BatchKey_Changed" AutomationProperties.Name="Batch target key">
+       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource KeyChoice}"><Setter Property="IsEnabled" Value="{Binding Eligible}"/></Style></ListBox.ItemContainerStyle>
+       <ListBox.ItemTemplate><DataTemplate><StackPanel>
+        <ContentPresenter Content="{Binding Device}" ContentTemplate="{StaticResource KeyChoiceTemplate}"/>
+        <StackPanel Margin="48,8,0,0"><StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding Eligible}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+         <Border Background="#FFF1CE" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left"><TextBlock Text="Unsupported for this profile" Foreground="#75431C" FontWeight="SemiBold"/></Border>
+         <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        </StackPanel>
+       </StackPanel></DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock x:Name="BatchKeyHint" TextWrapping="Wrap" Margin="0,8,0,12" Foreground="{StaticResource Muted}"/>
+     </StackPanel>
+     <StackPanel x:Name="BatchHandoff" Visibility="Collapsed" Margin="0,16,0,0">
+      <TextBlock x:Name="BatchOutcome" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock x:Name="BatchInstructions" TextWrapping="Wrap" Margin="0,8,0,12"/>
+      <Button x:Name="BatchHandoffReview" Content="View Entra registrations" Click="BatchReviewEntra_Click" HorizontalAlignment="Left" Visibility="Collapsed"/>
+      <local:RegistrationReceiptCard x:Name="BatchReceipt" Handover="CopyHandover_Click" Visibility="Collapsed"/>
+     </StackPanel>
+     <TextBlock x:Name="BatchLogNotice" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Muted}"/>
+     <Button x:Name="BatchRetryLog" Content="Retry saving registration log" Click="BatchRetryLog_Click" HorizontalAlignment="Left" Visibility="Collapsed"/>
+    </StackPanel>
+    <StackPanel x:Name="BatchResults" Visibility="Collapsed">
+     <DockPanel Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Margin="12,0,0,0" x:Name="BatchExport" Content="Export CSV…" Click="BatchExport_Click"/>
+      <TextBlock x:Name="BatchTotals" TextWrapping="Wrap" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TextBlock x:Name="BatchResultPinNotice" TextWrapping="Wrap" Foreground="#75431C" Visibility="Collapsed" Margin="0,0,0,12"/>
+     <DataGrid x:Name="BatchRows" Style="{StaticResource BatchTable}" MaxHeight="520" AutomationProperties.Name="Issuance results"><DataGrid.Columns>
+       <DataGridTextColumn Header="Display name" Binding="{Binding User.DisplayName}" Width="1.1*" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTextColumn Header="Sign-in name (UPN)" Binding="{Binding User.UserPrincipalName}" Width="1.4*" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTextColumn Header="Serial number" Binding="{Binding Serial}" Width="110" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTemplateColumn Header="PIN" Width="140" CanUserSort="False">
+        <DataGridTemplateColumn.CellTemplate><DataTemplate><local:InitialPinCell Margin="10,4" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
+       <DataGridTemplateColumn Header="Result" Width="SizeToCells" MinWidth="130" MaxWidth="230"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+        <StackPanel VerticalAlignment="Center">
+        <Border Padding="8,3" Margin="8,3" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center"><Border.Style><Style TargetType="Border"><Setter Property="Background" Value="#EDF1F2"/>
+         <Style.Triggers><DataTrigger Binding="{Binding StatusLabel}" Value="Registered"><Setter Property="Background" Value="#EAF3D7"/></DataTrigger><DataTrigger Binding="{Binding StatusLabel}" Value="Check required"><Setter Property="Background" Value="#FFF1CE"/></DataTrigger></Style.Triggers></Style></Border.Style>
+         <TextBlock Text="{Binding StatusLabel}"/></Border>
+         <StackPanel Margin="8,0,8,4"><StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding NeedsReview}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+          <TextBlock Text="{Binding ReviewReason}" TextWrapping="Wrap" MaxWidth="210" HorizontalAlignment="Left"/>
+          <Button Content="View Entra registrations" Style="{StaticResource QuietButton}" Padding="0,3" HorizontalAlignment="Left" Click="BatchReviewEntra_Click"/>
+         </StackPanel>
+        </StackPanel>
+       </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+     </DataGrid.Columns></DataGrid>
+    </StackPanel>
+
+   </StackPanel></ScrollViewer></DockPanel></DockPanel>
+   <DockPanel x:Name="ResetPage" Visibility="Collapsed">
+
+    <DockPanel Style="{StaticResource WizardFrame}"><StackPanel DockPanel.Dock="Top"><Grid x:Name="ResetProgress" Style="{StaticResource WizardSteps}"/><TextBlock Text="CLEAR PASSKEYS &amp; PIN" Style="{StaticResource WizardEyebrow}"/><TextBlock x:Name="ResetHeading" Style="{StaticResource PageTitle}"/><TextBlock x:Name="ResetDescription" Style="{StaticResource WizardIntro}"/></StackPanel><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,12,16">
+    <StackPanel x:Name="OverviewChooser"><DockPanel Margin="0,0,0,12"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><TextBlock x:Name="ResetInventoryProgress" Text="Checking connected keys…" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed"/><Button Content="Refresh" ContentTemplate="{StaticResource RefreshContent}" Style="{StaticResource QuietButton}" Click="RefreshKeys_Click"/></StackPanel><TextBlock Text="Connected keys" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
+ <StackPanel x:Name="ResetReaderStatus" Visibility="Collapsed"/>
+ <ContentControl x:Name="OverviewKeysPlaceholder" Template="{StaticResource EmptyKeyTemplate}" Focusable="False" IsHitTestVisible="False" Tag="Checking for YubiKeys…" AutomationProperties.LiveSetting="Polite"/>
+      <ListBox x:Name="OverviewKeys" Background="Transparent" BorderThickness="0" MaxHeight="270" ItemTemplate="{StaticResource KeyChoiceTemplate}" ItemContainerStyle="{StaticResource KeyChoice}" SelectionChanged="OverviewKey_Changed" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Choose target key"/>
+     <TextBlock x:Name="ResetInventoryInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/><Border Background="#F2F4F4" CornerRadius="8" Padding="16" Margin="0,20,0,16"><TextBlock Text="This cannot be undone. You’ll review the selected YubiKey before confirming the reset." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/></Border>
+    </StackPanel>
+    <StackPanel x:Name="ResetReview" Visibility="Collapsed"><TextBlock x:Name="ResetTargetText" Foreground="{StaticResource Heading}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,12"/><TextBlock x:Name="KeyPinStatus" TextWrapping="Wrap" Margin="0,0,0,18"/><Border Background="#FFF2F0" BorderBrush="#F1C5C0" BorderThickness="1" CornerRadius="8" Padding="20"><StackPanel><TextBlock Text="This cannot be undone" Foreground="#A21C2B" FontWeight="SemiBold" FontSize="17"/><TextBlock Text="All FIDO2/U2F credentials and the FIDO PIN on this key will be erased. Existing sign-ins using those credentials will stop working." TextWrapping="Wrap" Margin="0,10,0,12"/><TextBlock Text="Entra and other service registrations remain. PIV, OATH, OpenPGP and OTP are unchanged." TextWrapping="Wrap"/></StackPanel></Border><Border Style="{StaticResource InfoNotice}" Margin="0,14,0,12"><TextBlock x:Name="ResetConnectionHelp" Text="Follow the native prompts to unplug, reinsert and touch this same key." TextWrapping="Wrap"/></Border><CheckBox x:Name="ResetAcknowledged" Checked="ResetAcknowledged_Changed" Unchecked="ResetAcknowledged_Changed"><TextBlock Text="I understand that the FIDO credentials and PIN will be erased." TextWrapping="Wrap"/></CheckBox><TextBlock x:Name="ResetAvailability" TextWrapping="Wrap" Foreground="#854018" Margin="0,14,0,0"/></StackPanel>
+    <StackPanel x:Name="ResetResult" Visibility="Collapsed"><Border Style="{StaticResource Card}"><StackPanel>
+      <TextBlock x:Name="ResetResultText" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Heading}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="ResetResultTarget" TextWrapping="Wrap" Margin="0,8,0,0"/>
+      <TextBlock x:Name="ResetPinCheck" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock Text="This reset applies only to FIDO on this key. It does not change registrations in Entra." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
+      </StackPanel></Border><Button x:Name="ResetReadButton" Content="Refresh key status" ContentTemplate="{StaticResource RefreshContent}" Click="ResetRead_Click" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,20,0,0"/></StackPanel>
+    </StackPanel></ScrollViewer></DockPanel>
+   </DockPanel>
+   <DockPanel x:Name="LocalPage" Visibility="Collapsed">
+
+    <DockPanel Style="{StaticResource WizardFrame}">
+    <StackPanel DockPanel.Dock="Top">
+     <Grid x:Name="LocalProgress" Style="{StaticResource WizardSteps}"/>
+     <TextBlock Text="PASSKEYS ON A YUBIKEY" Style="{StaticResource WizardEyebrow}"/>
+     <TextBlock x:Name="LocalTitle" Style="{StaticResource PageTitle}"/>
+     <TextBlock x:Name="LocalIntro"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource WizardIntro}">
+      <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=LocalList}" Value="Visible"><Setter Property="Margin" Value="0,10,0,12"/></DataTrigger></Style.Triggers>
+     </Style></TextBlock.Style></TextBlock>
+    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,0,24"><StackPanel x:Name="LocalChooser">
+      <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshKeys_Click" Style="{StaticResource QuietButton}" ContentTemplate="{StaticResource RefreshContent}"/><TextBlock Text="Connected keys" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
+      <StackPanel x:Name="LocalReaderStatus" Visibility="Collapsed"/>
+      <ContentControl x:Name="LocalKeysPlaceholder" Template="{StaticResource EmptyKeyTemplate}" Focusable="False" IsHitTestVisible="False" Tag="Checking for YubiKeys…" AutomationProperties.LiveSetting="Polite"/>
+      <ListBox x:Name="LocalKeys" AutomationProperties.Name="Choose a YubiKey to inspect" Margin="0,0,0,12" Background="Transparent" BorderThickness="0" SelectionChanged="LocalSelection_Changed">
+       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource KeyChoice}"><Style.Triggers><DataTrigger Binding="{Binding ListingUnsupported}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger></Style.Triggers></Style></ListBox.ItemContainerStyle>
+       <ListBox.ItemTemplate><DataTemplate><StackPanel><ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource KeyChoiceTemplate}"/><TextBlock x:Name="Unsupported" Margin="48,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" Text="Not supported: this YubiKey cannot list stored passkeys." /></StackPanel><DataTemplate.Triggers><DataTrigger Binding="{Binding ListingUnsupported}" Value="True"><Setter TargetName="Unsupported" Property="Visibility" Value="Visible"/></DataTrigger></DataTemplate.Triggers></DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock x:Name="LocalInventoryHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
+     </StackPanel>
+
+     <StackPanel x:Name="LocalUnlock" Visibility="Collapsed">
+      <TextBlock Text="FIDO PIN for this YubiKey" Margin="0,8,0,5"/>
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <PasswordBox x:Name="LocalPin" MaxLength="63" PasswordChanged="LocalPin_Changed" KeyDown="LocalPin_KeyDown" Padding="8" AutomationProperties.Name="FIDO PIN for this YubiKey"/>
+       <Button x:Name="UnlockPinButton" Grid.Column="1" Content="Unlock" Click="UnlockPin_Click" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0" IsEnabled="False"/>
+      </Grid>
+     </StackPanel>
+     <StackPanel x:Name="LocalList" Visibility="Collapsed">
+      <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Content="Remove passkey…" Click="LocalRemove_Click"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource DangerButton}"><Style.Triggers><DataTrigger Binding="{Binding SelectedItem, ElementName=LocalRows}" Value="{x:Null}"><Setter Property="IsEnabled" Value="False"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
+       <TextBlock x:Name="StoredPasskeysHeading" Text="{Binding Items.Count, ElementName=LocalRows, StringFormat='Stored passkeys ({0})'}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
+      <ListBox x:Name="LocalRows" AutomationProperties.Name="Stored passkeys" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" BorderThickness="0" Padding="0" Margin="0,8,0,0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource KeyChoice}"><ListBox.ItemTemplate><DataTemplate>
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/></Grid.ColumnDefinitions><Image Source="{StaticResource ManageGlyph}" Width="27" Height="27" HorizontalAlignment="Left" VerticalAlignment="Center"/><StackPanel Grid.Column="1"><TextBlock Foreground="{StaticResource Heading}" Text="{Binding Account}" TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold"/>
+         <TextBlock Text="{Binding Service}" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+         <Border HorizontalAlignment="Left" Background="#EDF2F3" Padding="9,3" CornerRadius="12" Margin="0,6,0,0">
+          <Border.ToolTip><ToolTip MaxWidth="440" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"><TextBlock Text="{Binding Id}" TextWrapping="Wrap"/></ToolTip></Border.ToolTip>
+          <TextBlock FontSize="12" Foreground="{StaticResource Heading}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Id, StringFormat='Credential ID · {0}'}"/>
+         </Border>
+        </StackPanel></Grid>
+      </DataTemplate></ListBox.ItemTemplate></ListBox>
+     </StackPanel>
+     <TextBlock x:Name="LocalFeedback" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock">
+      <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+     </Style></TextBlock.Style></TextBlock>
+    </StackPanel></ScrollViewer>
+    </DockPanel>
+   </DockPanel>
+   <DockPanel x:Name="ManagePage" Visibility="Collapsed"><DockPanel Style="{StaticResource WizardFrame}"><StackPanel DockPanel.Dock="Top">
+     <Grid x:Name="ManageProgress" Style="{StaticResource WizardSteps}"/>
+     <TextBlock Text="MANAGE USER PASSKEYS" Style="{StaticResource WizardEyebrow}"/><TextBlock x:Name="ManageTitle" Text="Choose a tenant" Style="{StaticResource PageTitle}"/>
+     <TextBlock x:Name="ManageContext" Style="{StaticResource WizardIntro}"/></StackPanel><Grid><ScrollViewer x:Name="ManageScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,0,24">
+     <StackPanel x:Name="ManageTenantStep">
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <ComboBox x:Name="ManageTenants" ItemsSource="{Binding ItemsSource, ElementName=Tenants}" IsSynchronizedWithCurrentItem="False" SelectionChanged="ManageTenant_Changed" DisplayMemberPath="Name" AutomationProperties.Name="Management tenant"/>
+       <TextBlock Text="Select a tenant..." IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,28,0" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=ManageTenants}" Value="-1"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+      <Button x:Name="ManageConnect" IsEnabled="False" Grid.Column="1" Margin="12,0,0,0" Content="Connect" Click="ManageConnect_Click" Style="{StaticResource PrimaryButton}"/></Grid>
+      <TextBlock x:Name="ManageTenantHint" TextWrapping="Wrap" Margin="0,10,0,0"/>
+     </StackPanel>
+     <StackPanel x:Name="ManageListStep" Visibility="Collapsed">
+      <DockPanel><Button DockPanel.Dock="Right" Content="Refresh" Click="ManageView_Click" Style="{StaticResource QuietButton}" ContentTemplate="{StaticResource RefreshContent}"/><TextBlock Text="YubiKey registrations" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
+      <ProgressBar x:Name="ManageRefreshProgress" Height="3" Margin="0,6" IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="Refreshing registrations"/><TextBlock x:Name="ManageFeedback" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,12"/>
+      <ItemsControl x:Name="ManageRows"><ItemsControl.ItemTemplate><DataTemplate>
+       <Border Style="{StaticResource Card}" Margin="0,0,0,10"><DockPanel>
+        <Button Click="ManageRemove_Click" Foreground="#A21C2B" BorderBrush="#A21C2B" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0"
+                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} from Entra'}" ToolTip="Remove this registration from Microsoft Entra">
+         <TextBlock Text="Remove" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </Button>
+        <StackPanel><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Model}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+         <TextBlock Text="{Binding DateLine}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+         <Expander Header="Registration ID" Margin="0,8,0,0"><TextBox Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"/></Expander>
+        </StackPanel></DockPanel></Border>
+      </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+     </StackPanel>
+
+    </StackPanel>
+   </ScrollViewer><Grid x:Name="ManageUserStep" Visibility="Collapsed" Margin="0,0,0,12">
+       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <DockPanel><Button Content="Search" DockPanel.Dock="Right" Click="ManageSearch_Click" Margin="12,0,0,0"/>
+        <Grid><TextBox x:Name="ManageQuery" KeyDown="ManageQuery_KeyDown" TextChanged="ManageQuery_Changed" AutomationProperties.Name="Search by name or email"/>
+         <TextBlock Text="Search by name or email" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ManageQuery}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid></DockPanel>
+       <DataGrid x:Name="ManageUsers" SelectionChanged="ManageUser_Changed" Margin="0,16,0,0" Grid.Row="1" ScrollViewer.VerticalScrollBarVisibility="Auto"
+        AutomationProperties.Name="User search results" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+        CellStyle="{StaticResource UserChoiceCell}" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+        HorizontalGridLinesBrush="#EDF0F1" Background="White" AlternatingRowBackground="#F6F8F9" BorderBrush="#DCE3EB">
+        <DataGrid.Resources>
+         <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#F3F6F7"/><Setter Property="Padding" Value="10,8"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+         <Style x:Key="UserCellText" TargetType="TextBlock"><Setter Property="Margin" Value="10,7"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        </DataGrid.Resources>
+        <DataGrid.Columns>
+         <DataGridTextColumn Header="Display name" Binding="{Binding SearchResultName}" Width="1.1*" MinWidth="110" ElementStyle="{StaticResource UserCellText}"/>
+         <DataGridTextColumn Header="Sign-in name (UPN)" Binding="{Binding UserPrincipalName}" Width="1.8*" MinWidth="170" ElementStyle="{StaticResource UserCellText}"/>
+         <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.3*" MinWidth="130" ElementStyle="{StaticResource UserCellText}"/>
+        </DataGrid.Columns>
+       </DataGrid>
+       <TextBlock Grid.Row="2" x:Name="ManageSearchHint" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+      </Grid></Grid></DockPanel></DockPanel>
+   <ContentControl x:Name="HostedPage" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed"/>
+  </Grid>
+ </DockPanel><ContentControl x:Name="TerminalOverlay" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed" Background="White"/></Grid>
+ </Grid>
+</Window>

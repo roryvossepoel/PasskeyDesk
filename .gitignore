@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+.vs/
+artifacts/
+*.user
+*.log
+yubienroll.toml
+settings.json
+*.pfx
+*.p12
+*.key
+
+__pycache__/
+*.db
+*.db-shm
+*.db-wal
+*.pdb

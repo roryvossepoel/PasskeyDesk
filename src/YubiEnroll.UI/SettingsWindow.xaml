@@ -1,0 +1,137 @@
+<Window UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Icon="pack://application:,,,/Assets/App.ico" x:Class="YubiEnroll.UI.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Settings — Passkey Desk for YubiKeys" Width="1000" Height="760" MinWidth="680" MinHeight="520" WindowStartupLocation="CenterOwner" Background="#F5F7FA" Foreground="#172B41" FontFamily="Segoe UI" FontSize="14">
+ <DockPanel TextElement.FontFamily="Segoe UI" TextElement.FontSize="14" TextElement.Foreground="#263238" Margin="28">
+  <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20"><TextBlock Text="Settings" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource Heading}"/><TextBlock Text="Manage tenants, configuration profiles and application preferences." TextWrapping="Wrap" Foreground="#617084" Margin="0,6,0,0"/><TextBlock x:Name="PolicyNotice" Visibility="Collapsed" Foreground="{StaticResource Heading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/></StackPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0"><TextBlock x:Name="Feedback" TextWrapping="Wrap" Foreground="#526277" VerticalAlignment="Center"/></DockPanel>
+  <ContentControl DockPanel.Dock="Top" Visibility="Collapsed" x:Name="TransferHolder"><StackPanel Margin="0,10,0,0">
+    <TextBlock x:Name="TransferIntro" Text="Transfer tenant and profile settings using a YubiEnroll CLI TOML configuration file." Style="{StaticResource SettingsDescription}"/>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,16"><StackPanel>
+     <TextBlock Text="Export configuration" Style="{StaticResource SectionTitle}"/>
+     <TextBlock x:Name="ExportInstructions" Text="Save your supported tenant and profile settings to a file." TextWrapping="Wrap" Foreground="#617084" Margin="0,8,0,8"/>
+     <Button Content="Export file…" Click="Export_Click" HorizontalAlignment="Left"/>
+    </StackPanel></Border>
+    <Border x:Name="ImportSection" Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Text="Import configuration" Style="{StaticResource SectionTitle}"/>
+     <TextBlock x:Name="ImportInstructions" Text="Choose a file, review its contents, then confirm replacement of your current configuration." TextWrapping="Wrap" Foreground="#617084" Margin="0,8,0,12"/>
+     <Button Content="Choose file…" Click="ChooseImport_Click" HorizontalAlignment="Left"/>
+     <StackPanel x:Name="ImportReview" Visibility="Collapsed" Margin="0,16,0,0">
+      <TextBlock x:Name="ImportFileName" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <TextBlock x:Name="ImportPreview" TextWrapping="Wrap" Margin="0,12,0,12"/>
+      <TextBlock x:Name="ImportWarning" Text="This replaces all current configuration; it does not merge. An exact backup is saved first. Sign-in caches are not imported or cleared. Reconnect afterward." TextWrapping="Wrap" Foreground="#9A4B0A" Margin="0,0,0,12"/>
+      <WrapPanel><Button x:Name="ImportButton" Content="Replace configuration…" Click="Import_Click" IsEnabled="False"/><Button Content="Cancel import" Click="CancelImport_Click"/></WrapPanel>
+     </StackPanel>
+    </StackPanel></Border>
+    <Expander Header="What is included?" Margin="0,16,0,0"><TextBlock x:Name="TransferDetails" Text="A TOML file containing supported Entra tenant fields and all seven profile settings. Authentication tokens, caches, generated PINs and key credentials are excluded. Other custom fields are not exported; this is not a complete backup of arbitrary custom configuration." TextWrapping="Wrap" Foreground="#617084" Margin="0,10,0,0"/></Expander>
+    </StackPanel></ContentControl><TabControl x:Name="SettingsTabs" SelectionChanged="SettingsTab_Changed">
+   <TabItem x:Name="TenantsTab" Header="Tenants"><DockPanel Margin="18">
+    <DockPanel DockPanel.Dock="Top"><Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+     <Button x:Name="TenantTransfer" Content="Import / export tenants &amp; profiles…" Click="Transfer_Click"/>
+     <Border x:Name="TenantPolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0" ToolTip="Tenants are managed by your organization through policy." AutomationProperties.HelpText="Tenants are managed by your organization through policy." AutomationProperties.Name="Policy mode">
+      <TextBlock Text="Policy mode"/>
+     </Border></Grid><TextBlock Text="Tenants" Style="{StaticResource SettingsTitle}"/></DockPanel><TextBlock DockPanel.Dock="Top" Text="Manage the Microsoft Entra tenants available for registration." Style="{StaticResource SettingsDescription}"/>
+    <WrapPanel x:Name="TenantActions" DockPanel.Dock="Bottom" Margin="0,16,0,0"><Button Content="Add tenant" Click="AddTenant_Click" Style="{StaticResource PrimaryButton}"/><Button x:Name="EditTenantButton" Content="Edit tenant" Click="EditTenant_Click" IsEnabled="False"/><Button x:Name="RemoveTenantButton" Content="Remove" Click="RemoveTenant_Click" IsEnabled="False"/></WrapPanel>
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,16"><TextBox x:Name="TenantFilter" TextChanged="TenantFilter_Changed" ToolTip="Search tenants by name" AutomationProperties.Name="Search tenants"/><TextBlock Text="Search tenants…" Foreground="{StaticResource Muted}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=TenantFilter}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid>
+    <ListBox AlternationCount="2" x:Name="TenantList" MouseDoubleClick="Row_DoubleClick" KeyDown="Row_KeyDown" SelectionChanged="Selection_Changed" BorderBrush="#DCE3EB" ScrollViewer.HorizontalScrollBarVisibility="Disabled"><ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Style.Triggers><MultiTrigger><MultiTrigger.Conditions><Condition Property="ItemsControl.AlternationIndex" Value="1"/><Condition Property="IsSelected" Value="False"/></MultiTrigger.Conditions><Setter Property="Background" Value="#F6F8F9"/></MultiTrigger></Style.Triggers></Style></ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="10"><TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"/><Border Background="#EDF2F3" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" Margin="0,4,0,0"><TextBlock Text="{Binding TenantId}" Foreground="{StaticResource Muted}" FontSize="12"/></Border></StackPanel></DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+   </DockPanel></TabItem>
+   <TabItem x:Name="ProfilesTab" Header="Profiles"><DockPanel Margin="18">
+    <DockPanel DockPanel.Dock="Top"><Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+     <Button x:Name="ProfileTransfer" Content="Import / export tenants &amp; profiles…" Click="Transfer_Click"/>
+     <Border x:Name="ProfilePolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0" ToolTip="Configuration profiles are managed by your organization through policy." AutomationProperties.HelpText="Configuration profiles are managed by your organization through policy." AutomationProperties.Name="Policy mode">
+      <TextBlock Text="Policy mode"/>
+     </Border></Grid><TextBlock Text="Configuration profiles" Style="{StaticResource SettingsTitle}"/></DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="Compare what each profile does when setting up a YubiKey." Style="{StaticResource SettingsDescription}"/>
+    <WrapPanel x:Name="ProfileActions" DockPanel.Dock="Bottom" Margin="0,16,0,0"><Button Content="Add profile" Click="NewProfile_Click" Style="{StaticResource PrimaryButton}"/><Button x:Name="EditProfileButton" Content="Edit profile" Click="EditProfile_Click" IsEnabled="False"/><Button x:Name="RemoveProfileButton" Content="Remove" Click="RemoveProfile_Click" IsEnabled="False"/></WrapPanel><Grid DockPanel.Dock="Top" Margin="0,0,0,16"><TextBox x:Name="ProfileFilter" TextChanged="ProfileFilter_Changed" ToolTip="Search profiles by name" AutomationProperties.Name="Search profiles"/><TextBlock Text="Search profiles…" Foreground="{StaticResource Muted}" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ProfileFilter}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid><ListBox AlternationCount="2" x:Name="ProfileList" MouseDoubleClick="Row_DoubleClick" KeyDown="Row_KeyDown" SelectionChanged="Selection_Changed" BorderBrush="#DCE3EB"><ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Style.Triggers><MultiTrigger><MultiTrigger.Conditions><Condition Property="ItemsControl.AlternationIndex" Value="1"/><Condition Property="IsSelected" Value="False"/></MultiTrigger.Conditions><Setter Property="Background" Value="#F6F8F9"/></MultiTrigger></Style.Triggers></Style></ListBox.ItemContainerStyle><ListBox.ItemTemplate><DataTemplate><StackPanel Margin="10"><TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"/><ContentControl Template="{StaticResource ProfileEffectsTemplate}" Focusable="False"/></StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
+   </DockPanel></TabItem>
+   <TabItem x:Name="AppSettingsTab" Header="App settings"><DockPanel Margin="18"><Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="#DCE3EB" Padding="0,12,0,0"><DockPanel><Button DockPanel.Dock="Right" x:Name="SaveLogSettingsButton" Content="Save changes" Click="SaveAll_Click" Style="{StaticResource PrimaryButton}"/><TextBlock x:Name="DirtyHint" VerticalAlignment="Center"/></DockPanel></Border><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock Text="App settings" Style="{StaticResource SettingsTitle}"/>
+      <DockPanel Margin="0,14,12,10">
+      <Border DockPanel.Dock="Right" x:Name="StoragePolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" Margin="10,0,0,0"><TextBlock Text="Policy mode"/></Border>
+      <TextBlock Text="Log settings" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+     </DockPanel>
+     <StackPanel x:Name="SharedLogControls" Visibility="Collapsed" Margin="0,0,12,12">
+      <TextBlock Text="Base folder" Margin="0,0,0,4"/>
+      <Grid Margin="0,0,0,12">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+       </Grid.ColumnDefinitions>
+       <TextBox x:Name="LogBase" IsReadOnly="True" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                AutomationProperties.Name="Log base folder" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+       <StackPanel Grid.Column="1" x:Name="StorageFolderControls" Orientation="Horizontal">
+        <Button Content="Change…" Click="ChooseBase_Click" Margin="0,0,8,0"/>
+        <Button Content="Use default" Click="DefaultBase_Click" Style="{StaticResource QuietButton}" Margin="0,0,8,0"/>
+       </StackPanel>
+       <Button Grid.Column="2" Content="Open log folder" Click="OpenActivityFolder_Click"/>
+      </Grid>
+      <TextBlock x:Name="StorageHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite">
+       <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Margin" Value="0,0,0,8"/><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+      </TextBlock>
+      <WrapPanel><TextBlock Text="Keep records for" VerticalAlignment="Center"/><TextBox x:Name="SharedDays" MaxLength="4" Width="70" Margin="8,0" AutomationProperties.Name="Log retention in days"/><TextBlock Text="days" VerticalAlignment="Center"/></WrapPanel>
+     </StackPanel>
+     <DockPanel x:Name="ActivitySourceRow"><Button x:Name="ActivityOpen" DockPanel.Dock="Right" Content="Open folder" Click="OpenActivityFolder_Click"/><TextBlock x:Name="ActivitySource" VerticalAlignment="Center"/></DockPanel>
+     <StackPanel x:Name="ActivityControls">
+     
+     <CheckBox x:Name="SaveActivity" Content="Log app activity"/>
+     <StackPanel x:Name="ActivityPathOptions"><TextBlock Text="Activity log folder" Margin="0,6,0,4"/>
+     <DockPanel IsEnabled="{Binding IsChecked, ElementName=SaveActivity}"><Button x:Name="ActivityDefault" DockPanel.Dock="Right" Content="Use default" Click="DefaultActivityFolder_Click" Style="{StaticResource QuietButton}" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="Change…" Click="ActivityFolder_Click" Margin="8,0,0,0"/><TextBox x:Name="ActivityFolder" IsReadOnly="True" AutomationProperties.Name="Activity log folder" VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></DockPanel>
+     <TextBlock Text="Keep activity for (days)" Margin="0,8,0,3"/><TextBox IsEnabled="{Binding IsChecked, ElementName=SaveActivity}" x:Name="ActivityDays" MaxLength="4" Width="85" HorizontalAlignment="Left" AutomationProperties.Name="Activity retention in days"/>
+     </StackPanel><TextBlock Text="Records app actions, warnings and errors." TextWrapping="Wrap" Margin="20,4,0,12" Foreground="{StaticResource Muted}"/>
+     <TextBlock x:Name="ActivitySettingsFeedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+      <TextBlock.Style>
+       <Style TargetType="TextBlock">
+        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+       </Style>
+      </TextBlock.Style>
+     </TextBlock>
+    </StackPanel>
+     <DockPanel x:Name="RegistrationSourceRow"><Button x:Name="RegistrationOpen" DockPanel.Dock="Right" Content="Open folder" Click="OpenRegistrationFolder_Click"/><TextBlock x:Name="RegistrationSource" VerticalAlignment="Center"/></DockPanel>
+     <StackPanel x:Name="RegistrationControls">
+     <CheckBox x:Name="EnabledChoice" Content="Save registration records"/>
+     <TextBlock Text="Records the recipient, YubiKey, profile and outcome." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,4,0,12"/>
+     <CheckBox x:Name="SavePinChoice" Content="Save generated PINs" IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}"/>
+     <TextBlock Text="Saves generated PINs in registration logs and CSV exports. Existing PINs are never saved." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,4,0,0"/>
+     <StackPanel x:Name="RegistrationPathOptions"><TextBlock Text="Registration log folder" Margin="0,0,0,4"/>
+     <DockPanel IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}"><Button DockPanel.Dock="Right" x:Name="DefaultFolderButton" Content="Use default" Click="DefaultLogFolder_Click" Style="{StaticResource QuietButton}" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="Change…" Click="BrowseLogFolder_Click" Margin="8,0,0,0"/><TextBox x:Name="FolderPath" IsReadOnly="True" AutomationProperties.Name="Registration log folder" VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></DockPanel>
+
+     <TextBlock Text="Keep registrations for (days)" Margin="0,8,0,3"/><TextBox IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}" x:Name="RegistrationDays" MaxLength="4" Width="85" HorizontalAlignment="Left" AutomationProperties.Name="Registration retention in days"/>
+     </StackPanel>
+     <TextBlock x:Name="LogSettingsFeedback" TextWrapping="Wrap" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Margin" Value="0,8,0,0"/><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+    </StackPanel><Separator Margin="0,16"/><DockPanel Margin="0,0,12,12">
+      <Border DockPanel.Dock="Right" x:Name="TerminalPolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="The terminal preference is managed by your organization." AutomationProperties.HelpText="The terminal preference is managed by your organization.">
+       <TextBlock Text="Policy mode"/>
+      </Border>
+      <TextBlock Text="Terminal" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+     </DockPanel>
+     <StackPanel x:Name="TerminalControls"><RadioButton x:Name="EmbeddedChoice" Content="In-app terminal"/><RadioButton x:Name="ExternalChoice" Content="External console" Margin="0,8,0,12"/></StackPanel>
+     <Separator Margin="0,20"/>
+     <DockPanel Margin="0,0,12,0">
+      <Border DockPanel.Dock="Right" x:Name="HandoverPolicyBadge" Style="{StaticResource VersionPill}"
+              Visibility="Collapsed" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="Policy mode"/></Border>
+      <Button x:Name="EditHandoverTemplate" Click="EditHandoverTemplate_Click" DockPanel.Dock="Right" Content="Edit template…"/>
+      <TextBlock Text="Handover message" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TextBox x:Name="HandoverEditor" Visibility="Collapsed"/>
+     <TextBlock Text="Preview with example data" FontWeight="SemiBold" Margin="0,8,0,4"/>
+     <TextBlock x:Name="HandoverPreview" TextWrapping="Wrap"/>
+     <TextBlock x:Name="HandoverFeedback" TextWrapping="Wrap"/>
+     </StackPanel></ScrollViewer></DockPanel></TabItem>
+      <TabItem x:Name="ActivityTab" Header="Activity log"><ContentControl x:Name="ActivityHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
+   <TabItem x:Name="RegistrationTab" Header="Registration log"><ContentControl x:Name="RegistrationHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
+
+   <TabItem x:Name="AboutTab" Header="Help &amp; About"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
+    <TextBlock Text="Help &amp; About" Style="{StaticResource SettingsTitle}"/>
+    <TextBlock x:Name="AboutIntro" Style="{StaticResource SettingsDescription}" Text="Set up YubiKeys for Microsoft Entra users, one at a time or in batches. Use profiles to apply the same key and PIN settings across tenants. View passkeys on a YubiKey or manage a user’s registrations in Entra. Passkey Desk is an independent community project, not affiliated with Yubico."/>
+    <TextBlock Text="Version" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+    <WrapPanel Margin="8,4,0,4">
+     <TextBlock Text="Passkey Desk for YubiKeys" VerticalAlignment="Center"/>
+     <Border Style="{StaticResource VersionPill}" Margin="12,0,8,0"><TextBlock x:Name="AppVersionLine"/></Border>
+     <Border x:Name="UpdatePill" Style="{StaticResource VersionPill}"><TextBlock x:Name="UpdateStatus" Text="Checking…" AutomationProperties.LiveSetting="Polite"/></Border>
+    </WrapPanel>
+    <DockPanel Margin="8,8,0,0">
+     <Border DockPanel.Dock="Right" x:Name="UpdatesPolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" Margin="10,0,0,0" VerticalAlignment="Center"><TextBlock Text="Policy mode"/></Border>
+     <CheckBox x:Name="UpdateChoice" Content="Automatically check for updates" Click="UpdateChoice_Click" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+    </DockPanel>
+    <StackPanel Margin="0,20,0,0" Grid.IsSharedSizeScope="True"><TextBlock Text="System requirements" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/><Grid HorizontalAlignment="Left" Margin="8,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="YubiEnroll CLI" VerticalAlignment="Center"/><Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="VersionInfo"/></Border><Border Grid.Column="2" x:Name="EnrollmentStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="EnrollmentStatus" Text="Checking…"/></Border><Button Grid.Column="3" x:Name="EnrollmentAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://www.yubico.com/support/download/#h-yubienroll"/></Grid><Grid HorizontalAlignment="Left" Margin="8,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="YubiKey Manager CLI (ykman)" VerticalAlignment="Center"/><Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerInfo"/></Border><Border Grid.Column="2" x:Name="ManagerStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerStatus" Text="Checking…"/></Border><Button Grid.Column="3" x:Name="ManagerAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://developers.yubico.com/yubikey-manager/Releases/"/></Grid><Grid HorizontalAlignment="Left" Margin="8,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text=".NET Desktop Runtime (x64)" VerticalAlignment="Center"/><Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeVersion"/></Border><Border Grid.Column="2" x:Name="RuntimeStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeStatus" Text="Installed"/></Border></Grid></StackPanel><TextBlock Text="Help &amp; support" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://github.com/roryvossepoel/PasskeyDesk" Click="Link_Click"><TextBlock Text="Passkey Desk for YubiKeys on GitHub" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://github.com/roryvossepoel/PasskeyDesk/issues" Click="Link_Click"><TextBlock Text="Report an issue" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://docs.yubico.com/software/yubikey/tools/yubienroll/index.html" Click="Link_Click"><TextBlock Text="YubiEnroll CLI documentation" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://docs.yubico.com/software/yubikey/tools/ykman/Using_the_ykman_CLI.html" Click="Link_Click"><TextBlock Text="YubiKey Manager CLI documentation" TextDecorations="Underline"/></Button><TextBlock Text="License &amp; notices" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/><TextBlock TextWrapping="Wrap" Text="Independent MIT-licensed community project. Not affiliated with or endorsed by Yubico. YubiKey and Yubico are trademarks of Yubico. See LICENSE and THIRD-PARTY-NOTICES.md included with the download."/></StackPanel></ScrollViewer></TabItem>
+  </TabControl>
+ </DockPanel>
+</Window>
