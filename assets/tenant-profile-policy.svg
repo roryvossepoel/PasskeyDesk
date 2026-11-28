@@ -1,11 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="242" viewBox="0 0 1040 242" role="img" aria-labelledby="t d">
-<title id="t">Tenant and YubiKey profile supplied by policy</title>
-<desc id="d">Example values for two independent ADMX entries. The tenant selects the Entra directory. The profile sets a six-digit temporary PIN and requires a change on first use.</desc>
-<rect width="1040" height="242" rx="14" fill="#edf4f3"/>
-<g fill="#fff" stroke="#ccdcdf"><rect x="16" y="16" width="492" height="210" rx="10"/><rect x="532" y="16" width="492" height="210" rx="10"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="338" viewBox="0 0 1080 338" role="img" aria-labelledby="title desc">
+<title id="title">Example tenants and YubiKey profiles in Policy mode</title>
+<desc id="desc">Three fictional Entra tenants and three example profiles for issuing a key with a manual or temporary PIN, or adding a passkey to an existing key.</desc>
+<rect width="1080" height="338" rx="10" fill="#f3f6f7"/>
 <g font-family="Segoe UI, Arial, sans-serif" fill="#0b536f">
-<g font-size="18" fill="#426670"><text x="40" y="55">Entra tenant 1</text><text x="556" y="55">Configuration profile 1</text></g>
-<g font-size="28" font-weight="bold"><text x="40" y="98">Demo tenant</text><text x="556" y="98">New key – temporary PIN</text></g>
-<path d="M40 120h444 M556 120h444" stroke="#d6e2e3"/>
-<g font-size="19"><text x="40" y="157">Tenant ID of the target directory</text><text x="40" y="192">Client ID and redirect URI for YubiEnroll</text><text x="556" y="157">Generate a 6-digit temporary PIN</text><text x="556" y="192">Require a PIN change on first use</text></g>
+<rect x="12" y="12" width="403" height="314" rx="5" fill="white" stroke="#cfdae0"/><text x="30" y="50" font-size="24" font-weight="600">Tenants</text><rect x="300" y="27" width="99" height="26" rx="13" fill="#e7f3f8"/><text x="311" y="45" font-size="14">Policy mode</text><path d="M13 72h401" stroke="#d6dfe3"/><rect x="13" y="157" width="401" height="82" fill="#f5f7f8"/>
+<rect x="427" y="12" width="641" height="314" rx="5" fill="white" stroke="#cfdae0"/><text x="445" y="50" font-size="24" font-weight="600">Configuration profiles</text><rect x="953" y="27" width="99" height="26" rx="13" fill="#e7f3f8"/><text x="964" y="45" font-size="14">Policy mode</text><path d="M428 72h639" stroke="#d6dfe3"/><rect x="428" y="157" width="639" height="82" fill="#f5f7f8"/>
+<text x="30" y="104" font-size="19">Demo production</text><rect x="30" y="116" width="303" height="26" rx="13" fill="#edf2f3"/><text x="41" y="134" font-size="14">11111111-0000-4000-8000-000000000001</text>
+<text x="30" y="188" font-size="19">Demo sandbox</text><rect x="30" y="200" width="303" height="26" rx="13" fill="#edf2f3"/><text x="41" y="218" font-size="14">22222222-0000-4000-8000-000000000002</text>
+<text x="30" y="272" font-size="19">Demo training</text><rect x="30" y="284" width="303" height="26" rx="13" fill="#edf2f3"/><text x="41" y="302" font-size="14">33333333-0000-4000-8000-000000000003</text>
+<text x="446" y="104" font-size="19">New YubiKey – manual PIN</text><rect x="446" y="116" width="176" height="26" rx="13" fill="#fff0ce"/><text x="457" y="134" font-size="14">Clears passkeys on key</text><rect x="630" y="116" width="162" height="26" rx="13" fill="#edf2f3"/><text x="641" y="134" font-size="14">Set PIN during setup</text>
+<text x="446" y="188" font-size="19">New YubiKey – temporary PIN</text><rect x="446" y="200" width="176" height="26" rx="13" fill="#fff0ce"/><text x="457" y="218" font-size="14">Clears passkeys on key</text><rect x="630" y="200" width="183" height="26" rx="13" fill="#edf2f3"/><text x="641" y="218" font-size="14">Generated PIN · 6 chars</text><rect x="821" y="200" width="183" height="26" rx="13" fill="#edf2f3"/><text x="832" y="218" font-size="14">Change PIN at first use</text>
+<text x="446" y="272" font-size="19">Add a passkey</text><rect x="446" y="284" width="169" height="26" rx="13" fill="#edf2f3"/><text x="457" y="302" font-size="14">Keeps passkeys on key</text><rect x="623" y="284" width="134" height="26" rx="13" fill="#edf2f3"/><text x="634" y="302" font-size="14">Use existing PIN</text>
 </g></svg>
