@@ -13,7 +13,12 @@ Check the app’s installation status in Intune. On the device, look for **Passk
 
 ### MSI detection and upgrades
 
-For **0.11.20**, the MSI product code is `{C50101DB-084C-40D9-BF85-8434CBE7F6CB}`. Intune reads the MSI metadata when you upload a line-of-business app. If you package the installer as a **Win32 app** instead, use an MSI detection rule with the product code from the MSI you are deploying.
+For a **Win32 app**, choose one detection rule:
+
+- **File version** — Select **File**, enter `%ProgramFiles%\Passkey Desk` as the path and `PasskeyDesk.exe` as the file. Select **Version** and **Greater than or equal to**. Use the **File version** shown under the executable’s **Properties → Details** for the build you are deploying. Set **Associated with a 32-bit app on 64-bit clients** to **No**. A newer installed version also satisfies this rule.
+- **MSI product code** — Select **MSI** and enter the product code for the MSI you are deploying. For **0.11.20**, the product code is `{C50101DB-084C-40D9-BF85-8434CBE7F6CB}`.
+
+For a **line-of-business app**, Intune reads the detection metadata from the uploaded MSI.
 
 For a line-of-business app upgrade, edit the app and replace its package with the newer MSI. After device sync, verify the new version in **Help & About**. For Win32 deployments, update the detection rule for the new package.
 
