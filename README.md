@@ -1,4 +1,4 @@
-![Passkey Desk – YubiKey enrollment for Microsoft Entra ID on Windows via USB or NFC](assets/passkey-desk-social.jpg)
+![Passkey Desk – YubiKey enrollment for Microsoft Entra ID on Windows via USB or NFC](assets/passkey-desk-header.svg)
 
 # Passkey Desk for YubiKeys
 
