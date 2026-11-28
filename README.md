@@ -58,12 +58,13 @@ Passkey Desk supports the **HID OMNIKEY 5022**. On Windows, we tested key detect
 
 ## Configure settings with Group Policy or Intune
 
-Optionally deploy Entra tenants and YubiKey profiles through Group Policy or an Intune configuration profile using the same [ADMX](policy/PasskeyDesk.admx) and [English ADML](policy/en-US/PasskeyDesk.adml).
+Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/en-US/PasskeyDesk.adml) to configure Passkey Desk through Group Policy or an Intune configuration profile.
 
-- **Entra tenants** — Demo production, Demo sandbox and Demo training.
-- **New YubiKey with a manual PIN** — Clear existing passkeys and set the PIN during setup.
-- **New YubiKey with a temporary PIN** — Clear existing passkeys, generate a temporary PIN and require a PIN change on first use.
-- **Add a passkey** — Keep the existing passkeys and PIN.
+- **Entra tenants** — Define which tenants operators can select for registration.
+- **YubiKey configuration profiles** — Create your own named profiles and choose settings such as FIDO reset, temporary PIN generation and PIN change on first use.
+- **Logging** — Choose the log folder and retention period, enable activity and registration logging independently, and decide whether to save generated PINs in registration records.
+
+Passkey Desk writes the configured tenants and profiles to the YubiEnroll TOML file for the current Windows user. Those entries are also available when running YubiEnroll CLI directly.
 
 [Policy and deployment FAQ](docs/FAQ.md#deployment-and-policy)
 
