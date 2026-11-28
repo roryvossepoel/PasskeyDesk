@@ -4,6 +4,10 @@
 
 ## Setup and sign-in
 
+### Can I run Passkey Desk with Intune Endpoint Privilege Management (EPM)?
+
+Passkey Desk requires local administrator rights. In our test, running the app through Microsoft Intune Endpoint Privilege Management (EPM) did not work. The cause is under investigation.
+
 ### Why might I be asked to sign in twice?
 
 Passkey Desk uses Microsoft Graph to look up users and registrations. YubiEnroll runs its own sign-in flow for enrollment. Once administrator sign-in is complete, disconnect the administrator key and check the recipient’s key serial before confirming setup.
