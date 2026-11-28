@@ -1,4 +1,4 @@
-![Passkey Desk for YubiKeys, Windows USB and NFC enrollment](assets/project-banner.svg)
+![Passkey Desk for YubiKeys, Windows USB and NFC enrollment](assets/passkey-desk-header.svg)
 
 # Passkey Desk for YubiKeys
 
