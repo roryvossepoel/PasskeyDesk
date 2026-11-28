@@ -52,9 +52,13 @@ Passkey Desk runs YubiEnroll for enrollment and YubiKey Manager for key operatio
 | YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
 | .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
 
-## Tested NFC reader
+## Connect a YubiKey for setup
 
-Passkey Desk supports the **[HID OMNIKEY 5022](https://www.hidglobal.com/products/omnikey-5022-reader)**. On Windows, we tested key detection, batch enrollment and FIDO reset with a **YubiKey 5C NFC (firmware 5.7.4)**. [NFC test results](docs/FAQ.md#which-nfc-reader-has-been-tested)
+Connect the YubiKey you want to register directly to the workstation via **USB**. For an **NFC-enabled YubiKey**, you can also place it on the [HID OMNIKEY 5022 NFC reader](https://www.hidglobal.com/products/omnikey-5022-reader).
+
+NFC can speed up batch enrollment: after each registration, lift the issued key off the reader and place the next one on it. The reader stays connected throughout the batch.
+
+We tested NFC key detection, batch enrollment and FIDO reset on Windows with a **YubiKey 5C NFC (firmware 5.7.4)**. [NFC test results](docs/FAQ.md#which-nfc-reader-has-been-tested)
 
 ## Configure settings with Group Policy or Intune
 
