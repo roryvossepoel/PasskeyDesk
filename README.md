@@ -54,7 +54,7 @@ Passkey Desk runs YubiEnroll for enrollment and YubiKey Manager for key operatio
 
 ## Tested NFC reader
 
-Passkey Desk supports the **HID OMNIKEY 5022**. On Windows, we tested key detection, batch enrollment and FIDO reset with a **YubiKey 5C NFC (firmware 5.7.4)**. [NFC test results](docs/FAQ.md#which-nfc-reader-has-been-tested)
+Passkey Desk supports the **[HID OMNIKEY 5022](https://www.hidglobal.com/products/omnikey-5022-reader)**. On Windows, we tested key detection, batch enrollment and FIDO reset with a **YubiKey 5C NFC (firmware 5.7.4)**. [NFC test results](docs/FAQ.md#which-nfc-reader-has-been-tested)
 
 ## Configure settings with Group Policy or Intune
 
