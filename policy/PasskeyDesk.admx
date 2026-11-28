@@ -1,0 +1,914 @@
+<?xml version='1.0' encoding='utf-8'?>
+<policyDefinitions revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="pdesk" namespace="PasskeyDesk.Policies" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="PolicyPreview" displayName="$(string.SupportedVersion)" />
+      <definition name="UpdatePolicyVersion" displayName="$(string.UpdatePolicyVersionLabel)" />
+      <definition name="ExtendedProfileSlots" displayName="$(string.ExtendedProfileSlotsVersion)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="PasskeyDesk" displayName="$(string.CategoryName)" />
+    <category name="CliConfig" displayName="$(string.CliConfigLabelCategory)">
+      <parentCategory ref="PasskeyDesk" />
+    </category>
+    <category name="TenantsCategory" displayName="$(string.TenantsCategoryLabelCategory)">
+      <parentCategory ref="CliConfig" />
+    </category>
+    <category name="Profiles" displayName="$(string.ProfilesLabelCategory)">
+      <parentCategory ref="CliConfig" />
+    </category>
+    <category name="AppSettings" displayName="$(string.AppSettingsLabelCategory)">
+      <parentCategory ref="PasskeyDesk" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="Tenants" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants" displayName="$(string.TenantsLabel)" explainText="$(string.TenantsHelp)" presentation="$(presentation.Tenants)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="TenantsTenantsJson" valueName="TenantsJson" required="true" maxLength="1048576" />
+      </elements>
+    </policy>
+    <policy name="Tenant1" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant1" displayName="$(string.Tenant1Label)" explainText="$(string.Tenant1Help)" presentation="$(presentation.Tenant1)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant1Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant1TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant1ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant1RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant2" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant2" displayName="$(string.Tenant2Label)" explainText="$(string.Tenant2Help)" presentation="$(presentation.Tenant2)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant2Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant2TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant2ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant2RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant3" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant3" displayName="$(string.Tenant3Label)" explainText="$(string.Tenant3Help)" presentation="$(presentation.Tenant3)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant3Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant3TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant3ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant3RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant4" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant4" displayName="$(string.Tenant4Label)" explainText="$(string.Tenant4Help)" presentation="$(presentation.Tenant4)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant4Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant4TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant4ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant4RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant5" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant5" displayName="$(string.Tenant5Label)" explainText="$(string.Tenant5Help)" presentation="$(presentation.Tenant5)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant5Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant5TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant5ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant5RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant6" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant6" displayName="$(string.Tenant6Label)" explainText="$(string.Tenant6Help)" presentation="$(presentation.Tenant6)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant6Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant6TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant6ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant6RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant7" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant7" displayName="$(string.Tenant7Label)" explainText="$(string.Tenant7Help)" presentation="$(presentation.Tenant7)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant7Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant7TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant7ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant7RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant8" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant8" displayName="$(string.Tenant8Label)" explainText="$(string.Tenant8Help)" presentation="$(presentation.Tenant8)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant8Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant8TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant8ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant8RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant9" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant9" displayName="$(string.Tenant9Label)" explainText="$(string.Tenant9Help)" presentation="$(presentation.Tenant9)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant9Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant9TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant9ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant9RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="Tenant10" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Tenants\Tenant10" displayName="$(string.Tenant10Label)" explainText="$(string.Tenant10Help)" presentation="$(presentation.Tenant10)">
+      <parentCategory ref="TenantsCategory" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Tenant10Name" valueName="Name" required="true" maxLength="80" />
+        <text id="Tenant10TenantId" valueName="TenantId" required="true" maxLength="36" />
+        <text id="Tenant10ClientId" valueName="ClientId" required="true" maxLength="36" />
+        <text id="Tenant10RedirectUri" valueName="RedirectUri" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="ProfileList" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles" displayName="$(string.ProfileListLabel)" explainText="$(string.ProfileListHelp)" presentation="$(presentation.ProfileList)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="ProfileListProfilesJson" valueName="ProfilesJson" required="true" maxLength="1048576" />
+      </elements>
+    </policy>
+    <policy name="LogSettings" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Logging" displayName="$(string.LogSettingsLabel)" explainText="$(string.LogSettingsHelp)" presentation="$(presentation.LogSettings)">
+      <parentCategory ref="AppSettings" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="LogSettingsStorageFolder" valueName="Folder" key="Software\Policies\PasskeyDesk\AppSettings\Logging\Storage" required="false" maxLength="32767" />
+        <decimal id="LogSettingsStorageRetentionDays" valueName="RetentionDays" key="Software\Policies\PasskeyDesk\AppSettings\Logging\Storage" required="true" minValue="1" maxValue="3650" />
+        <enum id="LogSettingsActivityEnabled" valueName="Enabled" key="Software\Policies\PasskeyDesk\AppSettings\Logging\Activity" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="LogSettingsRegistrationEnabled" valueName="Enabled" key="Software\Policies\PasskeyDesk\AppSettings\Logging\Registration" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="LogSettingsRegistrationSaveGeneratedPin" valueName="SaveGeneratedPin" key="Software\Policies\PasskeyDesk\AppSettings\Logging\Registration" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Handover" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Handover" displayName="$(string.HandoverLabel)" explainText="$(string.HandoverHelp)" presentation="$(presentation.Handover)">
+      <parentCategory ref="AppSettings" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="HandoverTemplate" valueName="Template" required="true" maxLength="8192" />
+      </elements>
+    </policy>
+    <policy name="Terminal" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Terminal" displayName="$(string.TerminalLabel)" explainText="$(string.TerminalHelp)" presentation="$(presentation.Terminal)">
+      <parentCategory ref="AppSettings" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <enum id="TerminalEmbeddedTerminal" valueName="EmbeddedTerminal" required="true">
+          <item displayName="$(string.External)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.Internal)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="AutomaticUpdateChecks" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Updates" valueName="Enabled" displayName="$(string.AutomaticUpdatesLabel)" explainText="$(string.AutomaticUpdatesHelp)">
+      <parentCategory ref="AppSettings" />
+      <supportedOn ref="UpdatePolicyVersion" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="Profile1" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile1" displayName="$(string.Profile1Label)" explainText="$(string.Profile1Help)" presentation="$(presentation.Profile1)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Profile1Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile1Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile1RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile1RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile1MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile1ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile1AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile1RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile2" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile2" displayName="$(string.Profile2Label)" explainText="$(string.Profile2Help)" presentation="$(presentation.Profile2)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Profile2Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile2Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile2RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile2RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile2MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile2ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile2AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile2RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile3" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile3" displayName="$(string.Profile3Label)" explainText="$(string.Profile3Help)" presentation="$(presentation.Profile3)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Profile3Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile3Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile3RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile3RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile3MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile3ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile3AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile3RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile4" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile4" displayName="$(string.Profile4Label)" explainText="$(string.Profile4Help)" presentation="$(presentation.Profile4)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Profile4Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile4Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile4RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile4RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile4MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile4ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile4AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile4RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile5" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile5" displayName="$(string.Profile5Label)" explainText="$(string.Profile5Help)" presentation="$(presentation.Profile5)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="PolicyPreview" />
+      <elements>
+        <text id="Profile5Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile5Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile5RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile5RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile5MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile5ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile5AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile5RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile6" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile6" displayName="$(string.Profile6Label)" explainText="$(string.Profile6Help)" presentation="$(presentation.Profile6)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="ExtendedProfileSlots" />
+      <elements>
+        <text id="Profile6Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile6Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile6RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile6RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile6MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile6ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile6AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile6RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile7" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile7" displayName="$(string.Profile7Label)" explainText="$(string.Profile7Help)" presentation="$(presentation.Profile7)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="ExtendedProfileSlots" />
+      <elements>
+        <text id="Profile7Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile7Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile7RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile7RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile7MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile7ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile7AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile7RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile8" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile8" displayName="$(string.Profile8Label)" explainText="$(string.Profile8Help)" presentation="$(presentation.Profile8)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="ExtendedProfileSlots" />
+      <elements>
+        <text id="Profile8Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile8Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile8RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile8RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile8MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile8ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile8AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile8RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile9" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile9" displayName="$(string.Profile9Label)" explainText="$(string.Profile9Help)" presentation="$(presentation.Profile9)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="ExtendedProfileSlots" />
+      <elements>
+        <text id="Profile9Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile9Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile9RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile9RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile9MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile9ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile9AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile9RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Profile10" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile10" displayName="$(string.Profile10Label)" explainText="$(string.Profile10Help)" presentation="$(presentation.Profile10)">
+      <parentCategory ref="Profiles" />
+      <supportedOn ref="ExtendedProfileSlots" />
+      <elements>
+        <text id="Profile10Name" valueName="Name" required="true" maxLength="80" />
+        <enum id="Profile10Reset" valueName="Reset" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile10RandomPin" valueName="RandomPin" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <decimal id="Profile10RandomPinLength" valueName="RandomPinLength" required="true" minValue="0" maxValue="63" />
+        <decimal id="Profile10MinPinLength" valueName="MinPinLength" required="true" minValue="0" maxValue="63" />
+        <enum id="Profile10ForcePinChange" valueName="ForcePinChange" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile10AlwaysUv" valueName="AlwaysUv" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+        <enum id="Profile10RequireEa" valueName="RequireEa" required="true">
+          <item displayName="$(string.Off)">
+            <value>
+              <decimal value="0" />
+            </value>
+          </item>
+          <item displayName="$(string.On)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

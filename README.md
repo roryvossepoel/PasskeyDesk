@@ -38,7 +38,7 @@ Customise the message in Settings or distribute a template by policy. Fields suc
 
 ## Optional central management
 
-On one workstation you can manage tenants, profiles and preferences directly in the GUI. Across provisioning stations, import the supplied **ADMX and English ADML** into Intune or deploy them through Active Directory Group Policy. Passkey Desk reads machine policy at startup. The **Policy mode** indicator identifies managed settings, while settings outside the policy remain editable.
+On one workstation you can manage tenants, profiles and preferences directly in the GUI. Across provisioning stations, import the [ADMX](policy/PasskeyDesk.admx) and its [English ADML](policy/en-US/PasskeyDesk.adml) into Intune or deploy them through Active Directory Group Policy. Passkey Desk reads machine policy at startup. The **Policy mode** indicator identifies managed settings, while settings outside the policy remain editable.
 
 | Policy area | Available settings |
 | --- | --- |
@@ -54,6 +54,18 @@ For example, deploy one approved profile across your issuing desks while allowin
 2. Prepare the Entra app registration and permissions for the tenant. [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html)
 3. Install Passkey Desk using the Windows x64 MSI, or extract the portable ZIP and keep its files together. Launch the app with administrator rights. **Settings → Help & About** lists the detected prerequisites.
 4. Add a tenant and configuration profile in Settings, or start the app with those entries supplied by policy. Select **Set up a YubiKey** for your first registration.
+
+## How it works
+
+```mermaid
+flowchart TD
+    Desk["Passkey Desk GUI"] -->|Find users and registrations| Graph["Microsoft Graph"]
+    Desk -->|Run enrollment profile| Enroll["YubiEnroll CLI"]
+    Desk -->|Inspect or reset FIDO| Manager["YubiKey Manager CLI"]
+    Enroll -->|Create credential| Key["Selected YubiKey"]
+    Manager --> Key
+    Enroll -->|Register for recipient| Entra["Microsoft Entra ID"]
+```
 
 ## Common questions
 

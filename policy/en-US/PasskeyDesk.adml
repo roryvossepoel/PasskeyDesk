@@ -1,0 +1,363 @@
+<?xml version='1.0' encoding='utf-8'?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Passkey Desk for YubiKeys</displayName>
+  <description>Machine policy for the independent Passkey Desk application.</description>
+  <resources>
+    <stringTable>
+      <string id="SupportedVersion">Passkey Desk 0.11.7 or later</string>
+      <string id="CategoryName">Passkey Desk for YubiKeys</string>
+      <string id="CliConfigLabelCategory">YubiEnroll CLI configuration (TOML)</string>
+      <string id="TenantsCategoryLabelCategory">Tenants</string>
+      <string id="ProfilesLabelCategory">Configuration profiles</string>
+      <string id="AppSettingsLabelCategory">Passkey Desk app settings</string>
+      <string id="Off">Off</string>
+      <string id="On">On</string>
+      <string id="Internal">In-app terminal</string>
+      <string id="External">External console</string>
+      <string id="TenantsLabel">Entra tenants (JSON)</string>
+      <string id="TenantsHelp">Replaces the Entra tenants in the current user's yubienroll.toml when Passkey Desk starts. Profiles are managed separately. Supply a JSON array with name, tenantId, clientId and redirectUri for each tenant. An explicit [] clears the Entra list. This JSON replaces all ten tenant slots, including when empty. Remove the JSON policy to use the configured slots. Do not enter credentials.</string>
+      <string id="Tenant1Label">Entra tenant 1</string>
+      <string id="Tenant1Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant2Label">Entra tenant 2</string>
+      <string id="Tenant2Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant3Label">Entra tenant 3</string>
+      <string id="Tenant3Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant4Label">Entra tenant 4</string>
+      <string id="Tenant4Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant5Label">Entra tenant 5</string>
+      <string id="Tenant5Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant6Label">Entra tenant 6</string>
+      <string id="Tenant6Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant7Label">Entra tenant 7</string>
+      <string id="Tenant7Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant8Label">Entra tenant 8</string>
+      <string id="Tenant8Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant9Label">Entra tenant 9</string>
+      <string id="Tenant9Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="Tenant10Label">Entra tenant 10</string>
+      <string id="Tenant10Help">Configure an Entra tenant. Slots can be used in any order. Entra tenants (JSON) overrides all tenant slots.</string>
+      <string id="ProfileListLabel">Configuration profiles (JSON)</string>
+      <string id="ProfileListHelp">Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.</string>
+      <string id="LogSettingsLabel">Log settings</string>
+      <string id="LogSettingsHelp">Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\Passkey Desk. Generated PINs are saved only with registration logging enabled.</string>
+      <string id="HandoverLabel">Handover message template</string>
+      <string id="HandoverHelp">Set the read-only message copied from a successful registration. Use \n for line breaks. Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}, {PinLabel}, {PinChangeInstruction}.</string>
+      <string id="TerminalLabel">Terminal preference</string>
+      <string id="TerminalHelp">App setting only; does not change yubienroll.toml. Choose the preferred terminal. Enrollment with generated PIN capture still uses the in-app terminal. Only the terminal preference becomes read-only. Other settings, tenants and profiles remain editable unless managed separately.</string>
+      <string id="AutomaticUpdatesLabel">Automatically check for updates</string>
+      <string id="AutomaticUpdatesHelp">When enabled, opening Help &amp; About checks GitHub for a newer release. When disabled, the app skips the check. When not configured, users can choose in Help &amp; About. Checks are on by default.</string>
+      <string id="UpdatePolicyVersionLabel">Passkey Desk 0.11.16 or later</string>
+      <string id="ExtendedProfileSlotsVersion">Passkey Desk 0.11.17 or later</string>
+      <string id="Profile1Label">Configuration profile 1</string>
+      <string id="Profile1Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile2Label">Configuration profile 2</string>
+      <string id="Profile2Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile3Label">Configuration profile 3</string>
+      <string id="Profile3Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile4Label">Configuration profile 4</string>
+      <string id="Profile4Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile5Label">Configuration profile 5</string>
+      <string id="Profile5Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile6Label">Configuration profile 6</string>
+      <string id="Profile6Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile7Label">Configuration profile 7</string>
+      <string id="Profile7Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile8Label">Configuration profile 8</string>
+      <string id="Profile8Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile9Label">Configuration profile 9</string>
+      <string id="Profile9Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+      <string id="Profile10Label">Configuration profile 10</string>
+      <string id="Profile10Help">Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="Tenants">
+        <textBox refId="TenantsTenantsJson">
+          <label>Tenant list (single-line JSON)</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant1">
+        <textBox refId="Tenant1Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant1TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant1ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant1RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant2">
+        <textBox refId="Tenant2Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant2TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant2ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant2RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant3">
+        <textBox refId="Tenant3Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant3TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant3ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant3RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant4">
+        <textBox refId="Tenant4Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant4TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant4ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant4RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant5">
+        <textBox refId="Tenant5Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant5TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant5ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant5RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant6">
+        <textBox refId="Tenant6Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant6TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant6ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant6RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant7">
+        <textBox refId="Tenant7Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant7TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant7ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant7RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant8">
+        <textBox refId="Tenant8Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant8TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant8ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant8RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant9">
+        <textBox refId="Tenant9Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant9TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant9ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant9RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="Tenant10">
+        <textBox refId="Tenant10Name">
+          <label>Tenant name</label>
+        </textBox>
+        <textBox refId="Tenant10TenantId">
+          <label>Tenant ID</label>
+        </textBox>
+        <textBox refId="Tenant10ClientId">
+          <label>Client ID</label>
+        </textBox>
+        <textBox refId="Tenant10RedirectUri">
+          <label>Redirect URI</label>
+        </textBox>
+      </presentation>
+      <presentation id="ProfileList">
+        <textBox refId="ProfileListProfilesJson">
+          <label>Profile list (single-line JSON)</label>
+        </textBox>
+      </presentation>
+      <presentation id="LogSettings">
+        <textBox refId="LogSettingsStorageFolder">
+          <label>Base folder</label>
+          <defaultValue>%ProgramData%\Passkey Desk</defaultValue>
+        </textBox>
+        <decimalTextBox refId="LogSettingsStorageRetentionDays" defaultValue="30">Keep records for (days)</decimalTextBox>
+        <dropdownList refId="LogSettingsActivityEnabled" defaultItem="1">Log app activity</dropdownList>
+        <dropdownList refId="LogSettingsRegistrationEnabled" defaultItem="1">Save registration records</dropdownList>
+        <dropdownList refId="LogSettingsRegistrationSaveGeneratedPin" defaultItem="1">Save generated PINs</dropdownList>
+      </presentation>
+      <presentation id="Handover">
+        <textBox refId="HandoverTemplate">
+          <label>Message template</label>
+        </textBox>
+      </presentation>
+      <presentation id="Terminal">
+        <dropdownList refId="TerminalEmbeddedTerminal" defaultItem="1">Terminal</dropdownList>
+      </presentation>
+      <presentation id="Profile1">
+        <textBox refId="Profile1Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile1Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile1RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile1RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile1MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile1ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile1AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile1RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile2">
+        <textBox refId="Profile2Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile2Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile2RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile2RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile2MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile2ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile2AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile2RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile3">
+        <textBox refId="Profile3Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile3Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile3RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile3RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile3MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile3ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile3AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile3RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile4">
+        <textBox refId="Profile4Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile4Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile4RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile4RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile4MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile4ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile4AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile4RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile5">
+        <textBox refId="Profile5Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile5Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile5RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile5RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile5MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile5ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile5AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile5RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile6">
+        <textBox refId="Profile6Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile6Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile6RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile6RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile6MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile6ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile6AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile6RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile7">
+        <textBox refId="Profile7Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile7Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile7RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile7RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile7MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile7ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile7AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile7RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile8">
+        <textBox refId="Profile8Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile8Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile8RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile8RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile8MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile8ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile8AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile8RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile9">
+        <textBox refId="Profile9Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile9Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile9RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile9RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile9MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile9ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile9AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile9RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+      <presentation id="Profile10">
+        <textBox refId="Profile10Name">
+          <label>Profile name</label>
+        </textBox>
+        <dropdownList refId="Profile10Reset" defaultItem="0">Reset FIDO before setup</dropdownList>
+        <dropdownList refId="Profile10RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
+        <decimalTextBox refId="Profile10RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
+        <decimalTextBox refId="Profile10MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
+        <dropdownList refId="Profile10ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile10AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
+        <dropdownList refId="Profile10RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>
