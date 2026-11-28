@@ -14,10 +14,12 @@ The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykm
 
 1. Install the [system requirements](#system-requirements) on the issuing workstation.
 2. Prepare the Entra app registration and permissions for the tenant. [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html)
-3. Install Passkey Desk using the Windows x64 MSI, or extract the portable ZIP and keep its files together. Launch the app with administrator rights. Open **Settings → Help & About → System requirements** to check the detected versions and installation status.
+3. Install Passkey Desk using the Windows x64 MSI, or extract the portable ZIP and keep its files together. Right-click **Passkey Desk** and select **Run as administrator**. Open **Settings → Help & About → System requirements** to check the detected versions and installation status.
 4. Add a tenant and configuration profile in Settings, or start the app with those entries supplied by policy. Select **Set up a YubiKey** for your first registration.
 
 ## System requirements
+
+**Local administrator rights are required to use Passkey Desk.**
 
 Install these three prerequisites on the Windows x64 workstation that runs Passkey Desk.
 
