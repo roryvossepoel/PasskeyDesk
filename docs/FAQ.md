@@ -68,6 +68,8 @@ After each successful registration, the summary identifies the recipient and key
 
 Include `{Pin}` only when your handover process calls for including the generated PIN.
 
+![Example pickup message in the handover dialog for a fictional recipient](../assets/handover-example.svg)
+
 ### What happens to a temporary PIN?
 
 The registration summary masks the PIN and offers **Show PIN** for handover. The profile can require the recipient to change it on first use. The PIN logging setting controls whether generated PINs are saved in the registration log and included in its CSV exports. Existing PINs are never recorded there.
