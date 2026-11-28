@@ -78,7 +78,7 @@ The registration summary masks the PIN and offers **Show PIN** for handover. The
 
 ### Which NFC reader has been tested?
 
-Passkey Desk supports the **HID OMNIKEY 5022** for contactless YubiKey enrollment and FIDO reset on Windows. We tested the reader with a **YubiKey 5C NFC (firmware 5.7.4)**.
+Passkey Desk supports the **[HID OMNIKEY 5022](https://www.hidglobal.com/products/omnikey-5022-reader)** for contactless YubiKey enrollment and FIDO reset on Windows. We tested the reader with a **YubiKey 5C NFC (firmware 5.7.4)**.
 
 | Workflow | Observed in testing |
 | --- | --- |
