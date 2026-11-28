@@ -19,7 +19,7 @@ The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykm
 
 ## System requirements
 
-**Local administrator rights are required to use Passkey Desk.**
+**Local administrator rights are required to use Passkey Desk.** Running the app through Microsoft Intune Endpoint Privilege Management (EPM) did not work in our test. The cause is under investigation.
 
 Install these three prerequisites on the Windows x64 workstation that runs Passkey Desk.
 
