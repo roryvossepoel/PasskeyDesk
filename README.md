@@ -6,7 +6,7 @@ Passkey Desk is a Windows GUI for IT teams that issue YubiKeys to Microsoft Entr
 
 The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykman`) for key operations. Both are required and remain available for independent command-line use. **Intune and Group Policy are optional.**
 
-[Releases](../../releases) · [System requirements](#system-requirements) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report a bug](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml)
+[Releases](../../releases) · [System requirements](#system-requirements) · [Tested NFC reader](#tested-nfc-reader) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report a bug](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml)
 
 ![Passkey Desk Home screen with single and batch setup, passkey management and FIDO reset actions](assets/home.png)
 
@@ -56,11 +56,21 @@ For a pickup-only template, a service desk could use:
 
 | Task | What the operator can do |
 | --- | --- |
-| Inspect a YubiKey | View passkeys on the connected key. The key selection shows its serial, firmware and connection. NFC has been tested with the HID OMNIKEY 5022. |
+| Inspect a YubiKey | View passkeys on the connected key. The key selection shows its serial, firmware and connection. |
 | Manage a user’s passkeys | Find a user in the selected Entra tenant, review their registered keys and remove a registration when needed. |
 | Clear passkeys and PIN | Reset FIDO on the selected physical key, then verify its PIN status. A reset erases the key’s FIDO credentials. Existing registrations in Entra require separate removal. |
 | Choose a configuration profile | Set options such as generated PIN length or a mandatory PIN change at first use. The app flags profiles that require capabilities the selected key lacks. |
 | Review issuance history | Search the activity and registration logs and export filtered records. Configure the log location, retention and whether generated PINs are saved. |
+
+## Tested NFC reader
+
+Passkey Desk supports the **HID OMNIKEY 5022** for contactless YubiKey enrollment and FIDO reset on Windows. We tested the reader with a **YubiKey 5C NFC (firmware 5.7.4)**.
+
+| Workflow | Observed in testing |
+| --- | --- |
+| Key selection | Passkey Desk showed the model, firmware and serial number of the key on the reader and identified its connection as **NFC via OMNIKEY 5022**. |
+| Batch enrollment | The operator registered keys for two recipients. The batch summary showed both registrations as **Registered**. |
+| FIDO reset | The operator removed and replaced the key when prompted. After the reset, Passkey Desk verified that the key had no FIDO PIN set. |
 
 ## Optional central management
 
