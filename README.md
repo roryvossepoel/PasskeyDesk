@@ -1,4 +1,4 @@
-![Passkey Desk for Windows, with USB and NFC support](assets/passkey-desk-header.svg)
+![Passkey Desk – YubiKey enrollment for Microsoft Entra ID on Windows via USB or NFC](assets/passkey-desk-social.jpg)
 
 # Passkey Desk for YubiKeys
 
