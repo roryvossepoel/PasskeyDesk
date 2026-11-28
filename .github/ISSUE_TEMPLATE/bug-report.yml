@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible problem in Passkey Desk.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Use fictional users and tenants. Redact PINs, tokens, addresses, tenant IDs and key serial numbers from text and attachments.
+  - type: input
+    id: version
+    attributes:
+      label: Passkey Desk version
+      description: See Settings → Help & About. If the app will not start, use the executable’s Properties → Details → Product version.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Which screen were you on, and what did you do? If it happened only once, describe your last actions.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the exact error text if available.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Relevant environment details (optional)
+      description: Include what applies, such as Windows build, CLI versions, key model and firmware, USB or NFC reader, or whether the setting is managed by policy.

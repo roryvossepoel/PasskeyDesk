@@ -6,7 +6,7 @@ Passkey Desk is a Windows GUI for IT teams that issue YubiKeys to Microsoft Entr
 
 The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykman`) for key operations. Both are required and remain available for independent command-line use. **Intune and Group Policy are optional.**
 
-[Releases](../../releases) · [System requirements](#system-requirements) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report an issue](../../issues)
+[Releases](../../releases) · [System requirements](#system-requirements) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report a bug](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml)
 
 ![Passkey Desk Home screen with single and batch setup, passkey management and FIDO reset actions](assets/home.png)
 
@@ -118,6 +118,16 @@ flowchart TD
 **Does a key reset also remove the user’s Entra registration?** Resetting FIDO acts on the physical key. To remove a registration from a user’s account, use **Manage user passkeys** and review the registration before confirming removal.
 
 **Does the app install updates automatically?** The optional check on Help & About reports release availability. The operator or deployment administrator installs the chosen release.
+
+## Report a bug
+
+[Open the bug report form](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml) or go to **Issues → New issue → Bug report**. From the app, **Settings → Help & About → Report an issue** opens the same issue tracker.
+
+1. [Check existing issues](https://github.com/roryvossepoel/PasskeyDesk/issues) for the same problem. If you find a match, add your version and any new steps there.
+2. For a new report, give it a short title, list the steps leading up to the problem and describe what you expected and what actually happened. Copy your Passkey Desk version from **Help & About**.
+3. For a key-specific problem, include the model, firmware and connection (USB or NFC). For an enrollment or CLI error, the tool versions in **Help & About → System requirements** and the exact error text are useful.
+
+Issues are public. Use fictional users and tenant names. Remove PINs, tokens, email addresses, tenant IDs and key serial numbers from text, screenshots and log excerpts before submitting.
 
 ## Project
 
