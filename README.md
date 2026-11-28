@@ -6,7 +6,7 @@ Passkey Desk is a Windows GUI for IT teams that issue YubiKeys to Microsoft Entr
 
 The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykman`) for key operations. Both are required and remain available for independent command-line use. **Intune and Group Policy are optional.**
 
-[Releases](../../releases) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report an issue](../../issues)
+[Releases](../../releases) · [System requirements](#system-requirements) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report an issue](../../issues)
 
 ## From a blank key to a handover
 
@@ -76,11 +76,21 @@ For example, deploy one approved profile across your issuing desks while allowin
 
 **Example rollout.** Import the ADMX and its matching en-US ADML, create a device configuration profile and assign it to an issuing workstation. Configure **Configuration profile 10** on its own and restart Passkey Desk after policy sync. Its configured name appears under **Settings → Profiles**. The slots can be used independently. A configured profile JSON list takes precedence over the numbered profile slots.
 
+## System requirements
+
+Install these three prerequisites on the Windows x64 workstation that runs Passkey Desk.
+
+| Required component | Tested version | Used for | Download |
+| --- | --- | --- | --- |
+| YubiEnroll CLI | 1.2.0 | Applies enrollment profiles and registers YubiKeys for Entra users. | [Yubico downloads](https://www.yubico.com/support/download/#h-yubienroll) |
+| YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
+| .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
+
 ## Quick start
 
-1. On a Windows x64 workstation, install **YubiEnroll CLI**, **YubiKey Manager CLI** and the **.NET 10 Desktop Runtime (x64)**. The tested CLI versions are YubiEnroll 1.2.0 and ykman 5.9.2. [Yubico downloads](https://www.yubico.com/support/download/) · [.NET Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+1. Install the [system requirements](#system-requirements) on the issuing workstation.
 2. Prepare the Entra app registration and permissions for the tenant. [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html)
-3. Install Passkey Desk using the Windows x64 MSI, or extract the portable ZIP and keep its files together. Launch the app with administrator rights. **Settings → Help & About** lists the detected prerequisites.
+3. Install Passkey Desk using the Windows x64 MSI, or extract the portable ZIP and keep its files together. Launch the app with administrator rights. Open **Settings → Help & About → System requirements** to check the detected versions and installation status.
 4. Add a tenant and configuration profile in Settings, or start the app with those entries supplied by policy. Select **Set up a YubiKey** for your first registration.
 
 ## How it works
