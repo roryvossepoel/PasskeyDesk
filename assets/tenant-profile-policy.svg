@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="242" viewBox="0 0 1040 242" role="img" aria-labelledby="t d">
+<title id="t">Tenant and YubiKey profile supplied by policy</title>
+<desc id="d">Example values for two independent ADMX entries. The tenant selects the Entra directory. The profile sets a six-digit temporary PIN and requires a change on first use.</desc>
+<rect width="1040" height="242" rx="14" fill="#edf4f3"/>
+<g fill="#fff" stroke="#ccdcdf"><rect x="16" y="16" width="492" height="210" rx="10"/><rect x="532" y="16" width="492" height="210" rx="10"/></g>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#0b536f">
+<g font-size="18" fill="#426670"><text x="40" y="55">Entra tenant 1</text><text x="556" y="55">Configuration profile 1</text></g>
+<g font-size="28" font-weight="bold"><text x="40" y="98">Demo tenant</text><text x="556" y="98">New key – temporary PIN</text></g>
+<path d="M40 120h444 M556 120h444" stroke="#d6e2e3"/>
+<g font-size="19"><text x="40" y="157">Tenant ID of the target directory</text><text x="40" y="192">Client ID and redirect URI for YubiEnroll</text><text x="556" y="157">Generate a 6-digit temporary PIN</text><text x="556" y="192">Require a PIN change on first use</text></g>
+</g></svg>
