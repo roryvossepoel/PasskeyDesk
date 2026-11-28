@@ -4,9 +4,12 @@ Deploy the Windows x64 MSI to the workstations where operators issue keys. Devic
 
 ## Install the app
 
-1. Deploy **.NET Desktop Runtime 10 (x64)**, **YubiEnroll CLI** and **YubiKey Manager CLI** to the workstation. The [requirements table](../README.md#system-requirements) lists the tested versions and downloads.
-2. Download the MSI from [GitHub Releases](https://github.com/roryvossepoel/PasskeyDesk/releases). In Intune, add a **Windows line-of-business app**, select the MSI, review its details and assign it to the issuing devices. The MSI installs per machine. [Microsoft’s MSI deployment guide](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-lob-windows)
-3. Check the app’s installation status in Intune. On the device, look for **Passkey Desk for YubiKeys** in Installed apps. Launch **Passkey Desk** as a local administrator and open **Settings → Help & About** to verify the installed version and prerequisites.
+Download the Passkey Desk MSI from [GitHub Releases](https://github.com/roryvossepoel/PasskeyDesk/releases). Choose the deployment method based on how your workstations receive the [prerequisites](../README.md#system-requirements).
+
+- **Win32 app with dependencies** — Use this when Intune should install missing prerequisites before Passkey Desk. Package each of the four installers separately as a `.intunewin` file: the Passkey Desk MSI, the YubiEnroll CLI MSI, the YubiKey Manager CLI MSI and the .NET Desktop Runtime 10 (x64) EXE. Add each as a Windows app (Win32), or reuse existing Win32 entries. Under **Passkey Desk → Dependencies**, add the three prerequisites and set **Automatically install** to **Yes** for each. Assign Passkey Desk to the issuing devices. [Microsoft’s Win32 deployment guide](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32)
+- **Line-of-business (LOB) app** — Use this when the three prerequisites are already installed on the issuing devices. Upload the Passkey Desk MSI directly as a Windows line-of-business app and assign it to those devices. This app type has no dependency settings. [Microsoft’s MSI deployment guide](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-lob-windows)
+
+Check the app’s installation status in Intune. On the device, look for **Passkey Desk for YubiKeys** in Installed apps. Launch **Passkey Desk** as a local administrator and open **Settings → Help & About** to verify the installed version and prerequisites.
 
 ### MSI detection and upgrades
 
