@@ -1,4 +1,4 @@
-<img src="assets/passkey-desk.svg" width="64" height="64" alt="Passkey Desk logo">
+![Passkey Desk for YubiKeys, Windows USB and NFC enrollment](assets/project-banner.svg)
 
 # Passkey Desk for YubiKeys
 
@@ -8,23 +8,47 @@ The app uses **YubiEnroll CLI** for enrollment and **YubiKey Manager CLI** (`ykm
 
 [Releases](../../releases) · [Quick start](#quick-start) · [Central management](#optional-central-management) · [Report an issue](../../issues)
 
-## Issue a key or a batch
+## From a blank key to a handover
+
+![Illustrated registration summary for a fictional user with a masked PIN and a handover button](assets/registration-summary.svg)
+
+Start at **Home** and choose the job in front of you. **Set up a YubiKey** prepares a key for one recipient. **Set up multiple YubiKeys** keeps the tenant and profile selected while you move between recipients. **Add a passkey** is the starting point for adding a credential to an existing key. To investigate an issued key, open **Passkeys on a YubiKey** or **Manage user passkeys**.
+
+### Register one key
 
 For a single registration, select the target key and a compatible profile, choose the tenant and user, then review the operation. The summary identifies the key, recipient, registration name and completion time. On USB or NFC, check the target serial before confirming a reset or registration.
+
+A profile can generate a temporary PIN, require a PIN change on first use, or clear existing FIDO credentials before setup. Select a profile that matches the job: issuing a clean key and adding a credential to a key already in service have different consequences. The app checks key capabilities and asks for confirmation when the selected profile calls for a reset.
+
+### Issue keys in batches
 
 For a batch, select a tenant and profile once. Paste one sign-in name (UPN) per line or import a CSV with a `UserPrincipalName` column. Review the verified recipients and correct any highlighted rows. Connect a target key for each recipient in turn. After each success you can label the key and complete the handover while that recipient is still on screen.
 
 ![Illustrated batch results for two fictional recipients, with a separate key and registration status for each](assets/batch-example.svg)
 
+For a CSV import, keep the literal column name shown here. In the interface this field is labelled **Sign-in name (UPN)**.
+
+```csv
+UserPrincipalName
+demo.user1@example.com
+demo.user2@example.com
+```
+
 The final results show which serial went to which user and can be exported as CSV.
 
-## Hand over the key
+## Give the recipient a handover message
 
 When a successful setup produces a temporary PIN, select **Handover message** from the single-registration summary or the current batch recipient. Review the recipient, subject and message. **Copy message** copies the body. **Open email draft** opens it in the configured mail app for review and sending.
 
 ![Illustrated handover message addressed to a fictional user, with an example pickup instruction](assets/handover-example.svg)
 
 Customise the message in Settings or distribute a template by policy. Fields such as `{DisplayName}`, `{SerialNumber}` and `{PinChangeInstruction}` let the same template describe each handover. Include `{Pin}` only if your process calls for the generated PIN in the message.
+
+For a pickup-only template, a service desk could use:
+
+> Hello {DisplayName},  
+> Your YubiKey is ready for pickup. Please bring your staff ID to the service desk.  
+> {PinChangeInstruction}
 
 ## Manage keys and registrations
 
@@ -40,6 +64,8 @@ Customise the message in Settings or distribute a template by policy. Fields suc
 
 On one workstation you can manage tenants, profiles and preferences directly in the GUI. Across provisioning stations, import the [ADMX](policy/PasskeyDesk.admx) and its [English ADML](policy/en-US/PasskeyDesk.adml) into Intune or deploy them through Active Directory Group Policy. Passkey Desk reads machine policy at startup. The **Policy mode** indicator identifies managed settings, while settings outside the policy remain editable.
 
+![Illustrated App settings showing Policy mode beside centrally managed settings](assets/managed-settings.svg)
+
 | Policy area | Available settings |
 | --- | --- |
 | Tenants and configuration profiles | Ten slots for tenants and ten for profiles. A JSON list can replace the slots for either section independently. |
@@ -47,6 +73,8 @@ On one workstation you can manage tenants, profiles and preferences directly in 
 | Operator preferences | Handover message template, terminal preference and automatic update checks when opening Help & About. |
 
 For example, deploy one approved profile across your issuing desks while allowing each operator to choose their terminal. Passkey Desk writes managed tenants and profiles to the operator’s regular YubiEnroll TOML configuration, so those entries are available when running YubiEnroll CLI directly.
+
+**Example rollout.** Import the ADMX and its matching en-US ADML, create a device configuration profile and assign it to an issuing workstation. Configure **Configuration profile 10** on its own and restart Passkey Desk after policy sync. Its configured name appears under **Settings → Profiles**. The slots can be used independently. A configured profile JSON list takes precedence over the numbered profile slots.
 
 ## Quick start
 
@@ -72,6 +100,10 @@ flowchart TD
 **Why might I be asked to sign in twice?** Passkey Desk uses Microsoft Graph for directory lookups. YubiEnroll handles enrollment through its own sign-in flow. After administrator sign-in, disconnect the administrator key before selecting the recipient’s target key.
 
 **What happens to a generated PIN?** The registration summary masks the PIN and lets the operator reveal it. Saving generated PINs in the registration log and its CSV exports is configurable. Existing PINs are never recorded there.
+
+**Can I keep using the CLI?** Yes. Passkey Desk and the standalone YubiEnroll CLI use the same tenant and profile configuration for the Windows account running the tools. If those entries are centrally managed, the app reapplies policy when it starts.
+
+**Does a key reset also remove the user’s Entra registration?** Resetting FIDO acts on the physical key. To remove a registration from a user’s account, use **Manage user passkeys** and review the registration before confirming removal.
 
 **Does the app install updates automatically?** The optional check on Help & About reports release availability. The operator or deployment administrator installs the chosen release.
 
