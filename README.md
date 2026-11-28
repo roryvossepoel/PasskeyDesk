@@ -2,11 +2,11 @@
 
 # Passkey Desk for YubiKeys
 
-Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, register it on their behalf and hand it over with a personal message. At a service desk, you can issue one key at a time or work through a CSV of recipients. You can also inspect an existing key or manage a user’s registered passkeys.
+Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, register it on their behalf and hand it over with a personal message. At a service desk, you can issue one key at a time or work through a CSV of recipients. Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI into one Windows interface for service desks.
 
 **[Download the Windows x64 MSI for 0.11.20](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.20/PasskeyDesk-0.11.20-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
-[Quick start](#quick-start) · [System requirements](#system-requirements) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [FAQ](docs/FAQ.md) · [Report a bug](#report-a-bug)
+[Quick start](#quick-start) · [System requirements](#system-requirements) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [Help & feedback](#help--feedback)
 
 ![Passkey Desk Home screen showing single-key setup, batch setup and passkey management](assets/home.png)
 
@@ -17,6 +17,18 @@ Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, registe
 3. **Open Passkey Desk.** Install the MSI, then right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
 4. **Choose your settings.** Add your tenant and a configuration profile under **Settings**, or use the entries your organisation supplies by policy. The profile determines what happens to the key, including whether setup resets FIDO or generates a temporary PIN.
 
+## System requirements
+
+**Windows x64 and local administrator rights are required.**
+
+Both CLIs can also be used independently.
+
+| Required component | Tested version | Used for | Download |
+| --- | --- | --- | --- |
+| YubiEnroll CLI | 1.2.0 | Applies enrollment profiles and registers YubiKeys for Entra users. | [Yubico downloads](https://www.yubico.com/support/download/#h-yubienroll) |
+| YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
+| .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
+
 ## Your first registration
 
 1. From **Home**, choose **Set up a YubiKey**. Sign in to the intended tenant and verify the recipient’s sign-in name.
@@ -25,6 +37,8 @@ Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, registe
 4. Choose **Handover message** to review the recipient and instructions. Copy the text or open an email draft for review and sending.
 
 ![Illustrated registration summary showing the recipient, key serial, masked temporary PIN and handover action](assets/registration-summary.svg)
+
+[See an example handover message](docs/FAQ.md#does-the-handover-message-send-an-email)
 
 ### Issuing several keys?
 
@@ -40,18 +54,6 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 | Clear all FIDO passkeys and the PIN on the physical key | **Clear passkeys & PIN**. Entra registrations remain on the account. |
 | Trace an operation or look up an issued key | **Settings → Activity log** for actions and errors, or **Registration log** for issuance records |
 
-## System requirements
-
-**Windows x64 and local administrator rights are required.**
-
-Passkey Desk runs YubiEnroll for enrollment and YubiKey Manager for key operations. Both CLIs can also be used independently.
-
-| Required component | Tested version | Used for | Download |
-| --- | --- | --- | --- |
-| YubiEnroll CLI | 1.2.0 | Applies enrollment profiles and registers YubiKeys for Entra users. | [Yubico downloads](https://www.yubico.com/support/download/#h-yubienroll) |
-| YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
-| .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
-
 ## Connect a YubiKey for setup
 
 Connect the target YubiKey via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). For batches, leave the reader connected and swap keys between recipients.
@@ -66,17 +68,15 @@ Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/
 
 Passkey Desk writes the configured tenants and profiles to the YubiEnroll TOML file for the current Windows user. Those entries are also available when running YubiEnroll CLI directly.
 
-[Policy and deployment FAQ](docs/FAQ.md#deployment-and-policy)
+[Deploy Passkey Desk with Intune](docs/INTUNE.md)
 
-## Common questions
+## Help & feedback
 
-[Why am I asked to sign in twice?](docs/FAQ.md#why-might-i-be-asked-to-sign-in-twice) · [What happens to a temporary PIN?](docs/FAQ.md#what-happens-to-a-temporary-pin) · [Browse the full FAQ](docs/FAQ.md)
+- [FAQ](docs/FAQ.md) — Answers about sign-in, PINs, hardware and deployment.
+- [Discussions](https://github.com/roryvossepoel/PasskeyDesk/discussions) — Ask a question, share a deployment experience or suggest a feature.
+- [Report a bug](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml) — Describe a reproducible problem. You can also open the tracker from **Settings → Help & About → Report an issue**.
 
-## Report a bug
-
-[Check existing issues](https://github.com/roryvossepoel/PasskeyDesk/issues), then [open a bug report](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml). You can also use **Settings → Help & About → Report an issue**. Include the app version, steps to reproduce, expected outcome and actual result. For hardware issues, include the model, firmware and connection type.
-
-Issues are public. Replace user and tenant details with fictional examples and remove PINs, tokens and serial numbers from text, screenshots and log excerpts.
+Remove PINs, tokens, serial numbers and identifying user or tenant details before posting screenshots or logs.
 
 ## Project
 
