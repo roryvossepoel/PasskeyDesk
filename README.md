@@ -6,7 +6,7 @@ Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, registe
 
 **[Download the Windows x64 MSI for 0.11.20](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.20/PasskeyDesk-0.11.20-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
-[Quick start](#quick-start) · [System requirements](#system-requirements) · [Intune and Group Policy](#optional-central-management) · [FAQ](docs/FAQ.md) · [Report a bug](#report-a-bug)
+[Quick start](#quick-start) · [System requirements](#system-requirements) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [FAQ](docs/FAQ.md) · [Report a bug](#report-a-bug)
 
 ![Passkey Desk Home screen showing single-key setup, batch setup and passkey management](assets/home.png)
 
@@ -56,9 +56,16 @@ Passkey Desk runs YubiEnroll for enrollment and YubiKey Manager for key operatio
 
 Passkey Desk supports the **HID OMNIKEY 5022**. On Windows, we tested key detection, batch enrollment and FIDO reset with a **YubiKey 5C NFC (firmware 5.7.4)**. [NFC test results](docs/FAQ.md#which-nfc-reader-has-been-tested)
 
-## Optional central management
+## Configure settings with Group Policy or Intune
 
-Configure one workstation in **Settings**, or distribute the [ADMX](policy/PasskeyDesk.admx) and [English ADML](policy/en-US/PasskeyDesk.adml) through Intune or Active Directory Group Policy. At startup, Passkey Desk applies machine policy. **Policy mode** shows operators which settings their organisation manages.
+You can configure Passkey Desk locally in **Settings**. To apply the same settings across issuing workstations, use the [Passkey Desk ADMX template](policy/PasskeyDesk.admx) and its [English ADML language file](policy/en-US/PasskeyDesk.adml). Both deployment options use these same files.
+
+| Deployment option | How to apply the settings |
+| --- | --- |
+| **Active Directory Group Policy** | Add the template and language file to your administrative templates. Configure the Passkey Desk computer settings in a Group Policy Object (GPO) and link it to the organisational unit containing the issuing workstations. |
+| **Microsoft Intune** | Import the template and language file, then create a Windows configuration profile using **Imported Administrative templates**. Configure the Passkey Desk settings and assign the profile to the issuing devices. |
+
+After the device receives the policy, start or restart Passkey Desk. **Policy mode** identifies the settings your organisation controls. Operators can still change settings that the policy leaves unconfigured.
 
 You can deploy up to ten numbered tenant entries and ten configuration profiles, or supply JSON lists. Policy also covers log retention, PIN logging, the handover template, terminal preference and update checks. [Policy and deployment FAQ](docs/FAQ.md#deployment-and-policy)
 
