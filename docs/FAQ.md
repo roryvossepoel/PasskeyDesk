@@ -1,6 +1,6 @@
 # Passkey Desk FAQ
 
-[Back to the quick start](../README.md#quick-start) · [Report a bug](../README.md#report-a-bug)
+[Back to the quick start](../README.md#quick-start) · [Report a bug](https://github.com/roryvossepoel/PasskeyDesk/issues/new?template=bug-report.yml)
 
 ## Setup and sign-in
 
