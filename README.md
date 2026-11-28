@@ -58,24 +58,11 @@ Passkey Desk supports the **HID OMNIKEY 5022**. On Windows, we tested key detect
 
 ## Configure settings with Group Policy or Intune
 
-You can configure Passkey Desk locally in **Settings**. To apply the same settings across issuing workstations, use the [Passkey Desk ADMX template](policy/PasskeyDesk.admx) and its [English ADML language file](policy/en-US/PasskeyDesk.adml). Both deployment options use these same files.
+Optionally deploy Entra tenants and YubiKey profiles through Group Policy or an Intune configuration profile using the same [ADMX](policy/PasskeyDesk.admx) and [English ADML](policy/en-US/PasskeyDesk.adml).
 
-| Deployment option | How to apply the settings |
-| --- | --- |
-| **Active Directory Group Policy** | Add the template and language file to your administrative templates. Configure the Passkey Desk computer settings in a Group Policy Object (GPO) and link it to the organisational unit containing the issuing workstations. |
-| **Microsoft Intune** | Import the template and language file, then create a Windows configuration profile using **Imported Administrative templates**. Configure the Passkey Desk settings and assign the profile to the issuing devices. |
+![Demo tenants and three YubiKey profiles in Policy mode: set a PIN during setup, generate a temporary PIN, or add a passkey while keeping the existing PIN.](assets/tenant-profile-policy.svg)
 
-### Example: give every issuing desk the same tenant and YubiKey profile
-
-In your GPO or Intune policy, enable **Entra tenant 1** and name it **Demo tenant**. Enter your directory’s **Tenant ID**, then the **Client ID** and **Redirect URI** from the Entra app registration used for YubiEnroll.
-
-Enable **Configuration profile 1** and name it **New key – temporary PIN**. Turn on **Generate a random PIN**, set **Generated PIN length** to **6**, and enable **Require PIN change at first use** for compatible keys.
-
-![Example ADMX entries: Demo tenant supplies the Entra connection and New key – temporary PIN supplies the settings applied to each YubiKey.](assets/tenant-profile-policy.svg)
-
-After policy sync, restart Passkey Desk. The operator can find **Demo tenant** under **Settings → Tenants** and **New key – temporary PIN** under **Settings → Profiles**, then select both for a single registration or a batch. **Policy mode** identifies the centrally managed settings.
-
-You can deploy up to ten numbered tenant entries and ten configuration profiles, or supply JSON lists. Policy also covers log retention, PIN logging, the handover template, terminal preference and update checks. [Policy and deployment FAQ](docs/FAQ.md#deployment-and-policy)
+[Policy and deployment FAQ](docs/FAQ.md#deployment-and-policy)
 
 ## Common questions
 
