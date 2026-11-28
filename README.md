@@ -42,7 +42,7 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 
 ## System requirements
 
-**Windows x64 and local administrator rights are required.** Elevation through Intune Endpoint Privilege Management (EPM) did not work in our test. The cause is under investigation.
+**Windows x64 and local administrator rights are required.**
 
 Passkey Desk runs YubiEnroll for enrollment and YubiKey Manager for key operations. Both CLIs can also be used independently.
 
