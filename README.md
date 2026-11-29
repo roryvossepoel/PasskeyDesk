@@ -15,7 +15,7 @@ Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows
 1. **Prepare your workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements), then install the Passkey Desk MSI linked above.
 2. **Prepare your tenant.** Configure the Entra app registration and permissions following [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html).
 3. **Open Passkey Desk.** Right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
-4. **Choose your settings.** Add your tenant and a configuration profile under **Settings**, or use the entries your organisation supplies by policy. The profile determines what happens to the key, including whether setup resets FIDO or generates a temporary PIN.
+4. [Set up your tenants and YubiKey profiles](#set-up-tenants-and-yubikey-profiles) before registering your first key.
 
 ## System requirements
 
@@ -28,6 +28,15 @@ Both CLIs can also be used independently.
 | YubiEnroll CLI | 1.2.0 | Applies enrollment profiles and registers YubiKeys for Entra users. | [Yubico downloads](https://www.yubico.com/support/download/#h-yubienroll) |
 | YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
 | .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
+
+## Set up tenants and YubiKey profiles
+
+You can configure both directly in Passkey Desk:
+
+1. **Settings → Tenants** — Add the Microsoft Entra tenant where you want to register keys. Give it a recognisable name and enter the tenant ID, client ID and redirect URI from your Entra setup.
+2. **Settings → Profiles** — Create and name a YubiKey configuration profile. Choose what happens during setup, for example whether to keep existing passkeys or reset FIDO, and whether to generate a temporary PIN.
+
+**ADMX is optional.** If your organisation supplies tenants or profiles through policy, you can select those entries during registration. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
 
 ## Your first registration
 
