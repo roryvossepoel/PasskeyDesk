@@ -94,6 +94,16 @@ A FIDO reset clears the passkeys and FIDO PIN on the physical key. The Entra reg
 
 Open **Settings → Activity log** and search for the serial to find actions such as key selection and reset completion. Use **Registration log** to look up issuance by user, tenant or serial. When sharing a problem publicly, use a redacted excerpt and remove PINs and identifying details.
 
+## Privacy
+
+### What data does Passkey Desk process and share?
+
+- **Usage reporting.** Passkey Desk has no built-in telemetry or analytics service that reports usage to the project maintainers.
+- **Sign-in and enrollment.** Passkey Desk uses Microsoft Entra ID and Microsoft Graph to find recipients and manage their registrations in the selected tenant. YubiEnroll CLI performs enrollment. These operations use the account and key details needed for the task.
+- **Logs and exports.** On a fresh installation with no policy or saved preferences, activity logging, registration logging and saving generated PINs are enabled, with a 30-day log retention period. Logs default to the workstation and can include names, sign-in names, tenant details and key serial numbers. To omit generated PINs from new registration records, turn off **Save generated PINs** before issuing keys. When included, PINs can also appear in registration CSV exports. [Storage locations](#where-does-passkey-desk-store-files-and-which-locations-can-i-change)
+- **Update checks.** When enabled, the app requests release information from GitHub and includes the installed app version in the request. This request contains no tenant, recipient, key or PIN details. [Update check settings](#when-does-the-app-check-for-updates)
+- **Handover.** Choosing **Copy message** places the message on the clipboard. Choosing **Open email draft** passes it to your email app. The template can include the temporary PIN, so review the message before sharing it.
+
 ## Deployment and policy
 
 ### Where does Passkey Desk store files, and which locations can I change?
