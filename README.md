@@ -40,7 +40,7 @@ To make the same tenants and profiles available on multiple workstations, you ca
 ## Your first registration
 
 1. From **Home**, choose **Set up a YubiKey**. Sign in to the intended tenant and verify the recipient’s sign-in name.
-2. After administrator sign-in, disconnect the administrator key. Connect the recipient’s key via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). Check the serial number and review the profile before confirming. A FIDO reset erases the selected key’s existing FIDO passkeys and PIN.
+2. Connect the recipient’s key via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). Select the recipient’s YubiKey in Passkey Desk. Check its serial number and review the profile before confirming. A FIDO reset erases the selected key’s existing FIDO passkeys and PIN.
 3. Follow the prompts. On success, check the recipient and serial number together on the summary, then label the key. If the profile generated a temporary PIN, you can reveal it here.
 4. Choose **Handover message** to review the recipient and instructions. Copy the text or open an email draft for review and sending.
 
