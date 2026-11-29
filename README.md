@@ -35,7 +35,7 @@ Passkey Desk provides a graphical way to configure YubiEnroll CLI. It writes you
 1. **Settings → Tenants** — Add the Microsoft Entra tenant where you want to register keys. Give it a recognisable name and enter the tenant ID, client ID and redirect URI from your Entra setup.
 2. **Settings → Profiles** — Create and name a YubiKey configuration profile. Choose what happens during setup, for example whether to keep existing passkeys or reset FIDO, and whether to generate a temporary PIN.
 
-**ADMX is optional.** If your organisation supplies tenants or profiles through policy, you can select those entries during registration. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
+To make the same tenants and profiles available on multiple workstations, you can distribute them centrally with the optional ADMX template through Group Policy or an Intune configuration profile. They then appear in Passkey Desk, ready to select during registration. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
 
 ## Your first registration
 
