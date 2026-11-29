@@ -52,7 +52,13 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 | Inspect or remove a passkey stored on a connected key | **Passkeys on a YubiKey** |
 | Inspect or remove a user’s registration in Microsoft Entra | **Manage user passkeys** |
 | Clear all FIDO passkeys and the PIN on the physical key | **Clear passkeys & PIN**. Entra registrations remain on the account. |
-| Trace an operation or look up an issued key | **Settings → Activity log** for actions and errors, or **Registration log** for issuance records |
+
+## Activity and registration logs
+
+- **Settings → Activity log** records actions, warnings and errors. Search by key serial number to trace an operation, such as a FIDO reset.
+- **Settings → Registration log** shows which key was registered for which recipient, when, and with what result. Search by user, tenant or serial number, then export the filtered records to CSV.
+
+Under **Settings → App settings → Log settings**, you can enable each log independently. To keep generated temporary PINs, enable **Save registration records** and **Save generated PINs**. Generated PINs from subsequent registrations are then stored in the registration log and included in its CSV exports. Existing PINs are never recorded.
 
 ## Connect a YubiKey for setup
 
