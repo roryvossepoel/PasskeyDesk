@@ -36,7 +36,7 @@ You can configure both directly in Passkey Desk:
 1. **Settings → Tenants** — Add the Microsoft Entra tenant where you want to register keys. Give it a recognisable name and enter the tenant ID, client ID and redirect URI from your Entra setup.
 2. **Settings → Profiles** — Create and name a YubiKey configuration profile. Choose what happens during setup, for example whether to keep existing passkeys or reset FIDO, and whether to generate a temporary PIN.
 
-**ADMX is optional.** If your organisation supplies tenants or profiles through policy, you can select those entries during registration. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
+**ADMX is optional.** If your organisation supplies tenants or profiles through policy, you can select those entries during registration. Passkey Desk reads the current policy settings from the Windows registry each time it starts. Once Group Policy or Intune has applied a change to the device, reopen Passkey Desk to use the updated settings. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
 
 ## Your first registration
 
