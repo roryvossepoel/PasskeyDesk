@@ -96,6 +96,20 @@ Open **Settings → Activity log** and search for the serial to find actions suc
 
 ## Deployment and policy
 
+### Where does Passkey Desk store files, and which locations can I change?
+
+| What | Default Windows location | Can I change the location? |
+| --- | --- | --- |
+| Activity and registration logs | `%ProgramData%\Passkey Desk\Logs\activity.db` and `%ProgramData%\Passkey Desk\Logs\registrations.db` | Yes. Both databases share one base folder. Set it under **Settings → App settings → Log settings**, or distribute it using the ADMX log settings. |
+| YubiEnroll tenants and profiles | `%APPDATA%\Yubico\yubienroll\yubienroll.toml` | Passkey Desk detects the file automatically. If this file is absent, it also checks for an existing `%APPDATA%\yubienroll\yubienroll.toml`. |
+| Automatic TOML backups | Beside the active TOML file, as `yubienroll.toml.*.bak` | The backup folder follows the TOML file. Passkey Desk keeps the ten most recent backups. |
+| Local app preferences | `%LOCALAPPDATA%\Passkey Desk\Settings\settings.json` | Fixed per Windows user. Change the preferences themselves in **Settings**. |
+| Manual exports | The location you select in the save dialog | Yes, each time you export an activity log (TXT), registration or batch results (CSV), or configuration (TOML). |
+
+For example, a log base folder of `D:\PasskeyDesk` puts both databases in `D:\PasskeyDesk\Logs`. Choose **Open log folder** in **Log settings** to see the active location. If your organisation manages the base folder, change it in Group Policy or Intune.
+
+The app reads device policy from the fixed registry key `HKLM\SOFTWARE\Policies\PasskeyDesk` at startup. The per-user paths above belong to the Windows account running Passkey Desk.
+
 ### Do I need Intune or Group Policy?
 
 You can configure a standalone workstation in Settings. For centrally managed workstations, import the [ADMX](../policy/PasskeyDesk.admx) and matching [English ADML](../policy/en-US/PasskeyDesk.adml) into Intune, or deploy them using Group Policy. **Policy mode** marks settings controlled by the organisation.
