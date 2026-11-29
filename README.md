@@ -2,7 +2,7 @@
 
 # Passkey Desk for YubiKeys
 
-Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, register it on their behalf and hand it over with a personal message. At a service desk, you can issue one key at a time or work through a CSV of recipients. Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI into one Windows interface for service desks.
+Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows GUI. You can prepare and register a YubiKey on behalf of a Microsoft Entra ID user, or issue keys to a list of recipients imported from a CSV. After each registration, you can personalise the handover message for the recipient.
 
 **[Download the Windows x64 MSI for 0.11.20](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.20/PasskeyDesk-0.11.20-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
@@ -12,7 +12,7 @@ Use this Windows GUI to prepare a YubiKey for a Microsoft Entra ID user, registe
 
 ## Quick start
 
-1. **Prepare the issuing workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements).
+1. **Prepare your workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements).
 2. **Prepare your tenant.** Configure the Entra app registration and permissions following [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html).
 3. **Open Passkey Desk.** Install the MSI, then right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
 4. **Choose your settings.** Add your tenant and a configuration profile under **Settings**, or use the entries your organisation supplies by policy. The profile determines what happens to the key, including whether setup resets FIDO or generates a temporary PIN.
@@ -62,7 +62,7 @@ Connect the target YubiKey via **USB**, or place an NFC-enabled key on the [HID 
 
 Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/en-US/PasskeyDesk.adml) to configure Passkey Desk through Group Policy or an Intune configuration profile.
 
-- **Entra tenants** — Define which tenants operators can select for registration.
+- **Entra tenants** — Choose which tenants are available for registration.
 - **YubiKey configuration profiles** — Create your own named profiles and choose settings such as FIDO reset, temporary PIN generation and PIN change on first use.
 - **Logging** — Choose the log folder and retention period, enable activity and registration logging independently, and decide whether to save generated PINs in registration records.
 
