@@ -30,7 +30,7 @@ Both CLIs can also be used independently.
 
 ## Set up tenants and YubiKey profiles
 
-You can configure both directly in Passkey Desk:
+Passkey Desk provides a graphical way to configure YubiEnroll CLI. It writes your Entra tenants and YubiKey profiles to `yubienroll.toml`, the configuration file YubiEnroll CLI uses for the current Windows user. The same tenants and profiles are available when you run the CLI directly.
 
 1. **Settings → Tenants** — Add the Microsoft Entra tenant where you want to register keys. Give it a recognisable name and enter the tenant ID, client ID and redirect URI from your Entra setup.
 2. **Settings → Profiles** — Create and name a YubiKey configuration profile. Choose what happens during setup, for example whether to keep existing passkeys or reset FIDO, and whether to generate a temporary PIN.
@@ -75,8 +75,6 @@ Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/
 - **Entra tenants** — Choose which tenants are available for registration.
 - **YubiKey configuration profiles** — Create your own named profiles and choose settings such as FIDO reset, temporary PIN generation and PIN change on first use.
 - **Logging** — Choose the log folder and retention period, enable activity and registration logging independently, and decide whether to save generated PINs in registration records.
-
-Passkey Desk writes the configured tenants and profiles to the YubiEnroll TOML file for the current Windows user. Those entries are also available when running YubiEnroll CLI directly.
 
 Passkey Desk reads the current policy settings from the Windows registry each time it starts. Once Group Policy or Intune has applied a change to the device, reopen Passkey Desk to use the updated settings.
 
