@@ -12,9 +12,9 @@ Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows
 
 ## Quick start
 
-1. **Prepare your workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements).
+1. **Prepare your workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements), then install the Passkey Desk MSI linked above.
 2. **Prepare your tenant.** Configure the Entra app registration and permissions following [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html).
-3. **Open Passkey Desk.** Install the MSI, then right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
+3. **Open Passkey Desk.** Right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
 4. **Choose your settings.** Add your tenant and a configuration profile under **Settings**, or use the entries your organisation supplies by policy. The profile determines what happens to the key, including whether setup resets FIDO or generates a temporary PIN.
 
 ## System requirements
