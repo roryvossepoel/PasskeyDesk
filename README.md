@@ -67,7 +67,7 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 
 ## Privacy
 
-Passkey Desk has no built-in usage analytics and does not send registration records or PINs to the project maintainers. It uses Microsoft Entra ID and Microsoft Graph to perform the actions you request. [Data handling, logging defaults and update checks](docs/FAQ.md#what-data-does-passkey-desk-process-and-share)
+Passkey Desk does not collect or send usage telemetry. [Data handling, logging defaults and update checks](docs/FAQ.md#what-data-does-passkey-desk-process-and-share)
 
 ## Activity and registration logs
 
