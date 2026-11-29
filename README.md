@@ -6,16 +6,9 @@ Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows
 
 **[Download the Windows x64 MSI for 0.11.20](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.20/PasskeyDesk-0.11.20-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
-[Quick start](#quick-start) · [System requirements](#system-requirements) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [Help & feedback](#help--feedback)
+[System requirements](#system-requirements) · [Quick start](#quick-start) · [Your first registration](#your-first-registration) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [Help & feedback](#help--feedback)
 
 ![Passkey Desk Home screen showing single-key setup, batch setup and passkey management](assets/home.png)
-
-## Quick start
-
-1. **Prepare your workstation.** Use Windows x64 with local administrator rights. Install the three [required components](#system-requirements), then install the Passkey Desk MSI linked above.
-2. **Prepare your tenant.** Configure the Entra app registration and permissions following [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html).
-3. **Open Passkey Desk.** Right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
-4. [Set up your tenants and YubiKey profiles](#set-up-tenants-and-yubikey-profiles) before registering your first key.
 
 ## System requirements
 
@@ -29,6 +22,12 @@ Both CLIs can also be used independently.
 | YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
 | .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
 
+## Quick start
+
+1. **Prepare your workstation.** Install the three components listed above, then install the Passkey Desk MSI linked above.
+2. **Prepare your tenant.** Configure the Entra app registration and permissions following [Yubico’s Entra setup guide](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html).
+3. **Open Passkey Desk.** Right-click **Passkey Desk** and select **Run as administrator**. Under **Settings → Help & About**, check that all three components appear as installed.
+
 ## Set up tenants and YubiKey profiles
 
 You can configure both directly in Passkey Desk:
@@ -36,12 +35,12 @@ You can configure both directly in Passkey Desk:
 1. **Settings → Tenants** — Add the Microsoft Entra tenant where you want to register keys. Give it a recognisable name and enter the tenant ID, client ID and redirect URI from your Entra setup.
 2. **Settings → Profiles** — Create and name a YubiKey configuration profile. Choose what happens during setup, for example whether to keep existing passkeys or reset FIDO, and whether to generate a temporary PIN.
 
-**ADMX is optional.** If your organisation supplies tenants or profiles through policy, you can select those entries during registration. Passkey Desk reads the current policy settings from the Windows registry each time it starts. Once Group Policy or Intune has applied a change to the device, reopen Passkey Desk to use the updated settings. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
+**ADMX is optional.** If your organisation supplies tenants or profiles through policy, you can select those entries during registration. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
 
 ## Your first registration
 
 1. From **Home**, choose **Set up a YubiKey**. Sign in to the intended tenant and verify the recipient’s sign-in name.
-2. After administrator sign-in, disconnect the administrator key. Connect the recipient’s key over USB or place it on the NFC reader. Check the serial number and review the profile before confirming. A FIDO reset erases the selected key’s existing FIDO passkeys and PIN.
+2. After administrator sign-in, disconnect the administrator key. Connect the recipient’s key via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). Check the serial number and review the profile before confirming. A FIDO reset erases the selected key’s existing FIDO passkeys and PIN.
 3. Follow the prompts. On success, check the recipient and serial number together on the summary, then label the key. If the profile generated a temporary PIN, you can reveal it here.
 4. Choose **Handover message** to review the recipient and instructions. Copy the text or open an email draft for review and sending.
 
@@ -51,7 +50,7 @@ You can configure both directly in Passkey Desk:
 
 ### Issuing several keys?
 
-Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste sign-in names or import a CSV, then review the verified recipients. Complete the registration and handover for each person before choosing **Next user**. The results table records which key went to whom and can be exported. [CSV example](docs/FAQ.md#how-do-i-import-a-batch-and-what-if-a-row-is-highlighted) · [Batch results example](docs/FAQ.md#what-happens-between-recipients-in-a-batch)
+Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste sign-in names or import a CSV, then review the verified recipients. Complete the registration and handover for each person before choosing **Next user**. When using NFC, leave the reader connected and swap keys between recipients. The results table records which key went to whom and can be exported. [CSV example](docs/FAQ.md#how-do-i-import-a-batch-and-what-if-a-row-is-highlighted) · [Batch results example](docs/FAQ.md#what-happens-between-recipients-in-a-batch)
 
 ## Manage keys and registrations
 
@@ -69,10 +68,6 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 
 Under **Settings → App settings → Log settings**, you can enable each log independently. To keep generated temporary PINs, enable **Save registration records** and **Save generated PINs**. Generated PINs from subsequent registrations are then stored in the registration log and included in its CSV exports. Existing PINs are never recorded.
 
-## Connect a YubiKey for setup
-
-Connect the target YubiKey via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). For batches, leave the reader connected and swap keys between recipients.
-
 ## Configure settings with Group Policy or Intune
 
 Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/en-US/PasskeyDesk.adml) to configure Passkey Desk through Group Policy or an Intune configuration profile.
@@ -82,6 +77,8 @@ Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/
 - **Logging** — Choose the log folder and retention period, enable activity and registration logging independently, and decide whether to save generated PINs in registration records.
 
 Passkey Desk writes the configured tenants and profiles to the YubiEnroll TOML file for the current Windows user. Those entries are also available when running YubiEnroll CLI directly.
+
+Passkey Desk reads the current policy settings from the Windows registry each time it starts. Once Group Policy or Intune has applied a change to the device, reopen Passkey Desk to use the updated settings.
 
 [Deploy Passkey Desk with Intune](docs/INTUNE.md)
 
