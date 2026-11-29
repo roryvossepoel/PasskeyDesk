@@ -65,6 +65,10 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 | Inspect or remove a user’s registration in Microsoft Entra | **Manage user passkeys** |
 | Clear all FIDO passkeys and the PIN on the physical key | **Clear passkeys & PIN**. Entra registrations remain on the account. |
 
+## Privacy
+
+Passkey Desk has no built-in usage analytics and does not send registration records or PINs to the project maintainers. It uses Microsoft Entra ID and Microsoft Graph to perform the actions you request. [Data handling, logging defaults and update checks](docs/FAQ.md#what-data-does-passkey-desk-process-and-share)
+
 ## Activity and registration logs
 
 - **Settings → Activity log** records actions, warnings and errors. Search by key serial number to trace an operation, such as a FIDO reset.
