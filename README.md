@@ -33,6 +33,10 @@ Both CLIs can also be used independently.
 Passkey Desk provides a graphical way to configure YubiEnroll CLI. It writes your Entra tenants and YubiKey profiles to `yubienroll.toml`, the configuration file YubiEnroll CLI uses for the current Windows user. The same tenants and profiles are available when you run the CLI directly.
 
 1. **Settings → Tenants** — Add the Microsoft Entra tenant where you want to register keys. Give it a recognisable name and enter the tenant ID, client ID and redirect URI from your Entra setup.
+   - **One multitenant app registration** — Register YubiEnroll in your management tenant for accounts in any organisational directory. Grant admin consent for the app’s delegated Microsoft Graph permissions in each customer tenant. In Passkey Desk, add one entry per customer using that customer’s **tenant ID** and the central app’s **client ID and redirect URI**. Selecting the entry signs you in to that customer tenant using the shared app. [Microsoft’s guide to cross-tenant consent](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/create-service-principal-cross-tenant)
+   - **One app registration per tenant** — Register YubiEnroll separately in each tenant and grant consent there. For each Passkey Desk entry, use that tenant’s **tenant ID** and its own app’s **client ID and redirect URI**.
+
+   In both setups, the person registering keys needs the appropriate Entra role in the target tenant. [YubiEnroll permissions](https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html#configuring-permissions)
 2. **Settings → Profiles** — Create and name a YubiKey configuration profile. Choose what happens during setup, for example whether to keep existing passkeys or reset FIDO, and whether to generate a temporary PIN.
 
 To make the same tenants and profiles available on multiple workstations, you can distribute them centrally with the optional ADMX template through Group Policy or an Intune configuration profile. They then appear in Passkey Desk, ready to select during registration. [Configure settings with Group Policy or Intune](#configure-settings-with-group-policy-or-intune)
