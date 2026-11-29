@@ -10,7 +10,7 @@ Passkey Desk requires local administrator rights. In our test, running the app t
 
 ### Why might I be asked to sign in twice?
 
-Passkey Desk uses Microsoft Graph to look up users and registrations. YubiEnroll runs its own sign-in flow for enrollment. Once administrator sign-in is complete, disconnect the administrator key and check the recipient’s key serial before confirming setup.
+Passkey Desk uses Microsoft Graph to look up users and registrations. YubiEnroll runs its own sign-in flow for enrollment.
 
 ```mermaid
 flowchart TD
