@@ -79,12 +79,6 @@ public static class ConfigTransfer
             foreach (var profile in local.Profiles) known.Add(profile.Name, new TomlTable());
             subset["profiles"] = known;
             if (transfer.TryGetValue("active_provider", out var requested)) subset["active_provider"] = requested;
-            if (transfer.TryGetValue(ProfileConfigWriter.HandoverSection, out var handovers))
-            {
-                subset[ProfileConfigWriter.HandoverSection] = handovers;
-                working[ProfileConfigWriter.HandoverSection] = handovers;
-            }
-            else working.Remove(ProfileConfigWriter.HandoverSection);
             ValidateImport(Toml.FromModel(subset));
             foreach (var p in local.Providers) providers.Remove(p.Name);
             var reserved = providers.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
