@@ -70,6 +70,7 @@ public partial class MainWindow
         RenderBatch();
         Assert(BatchHandoff.IsVisible && !BatchRegister.IsVisible && VisualDescendants<TextBlock>(BatchReceipt.ReceiptDetails).Any(text => text.Text.Contains(key.Serial)), "Handoff stays on the completed recipient");
         UpdateLayout();
+        CheckHandoverDialog(BatchReceipt, "Your key is ready", "Hello Alex Example / 004815");
         var handoffValue = BatchReceipt.ReceiptPin;
         Assert(handoffValue.IsVisible && handoffValue.Text == "••••••", "The current recipient's handoff PIN starts masked");
         BatchReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));

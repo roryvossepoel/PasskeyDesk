@@ -33,6 +33,8 @@ public static class ConfigTransfer
                 }
             result[key] = target;
         }
+        if (profiles && source.TryGetValue(ProfileConfigWriter.HandoverSection, out var handovers))
+            result[ProfileConfigWriter.HandoverSection] = handovers;
         // Tenant-only files may refer to a managed profile by name, without exporting its settings.
         return ValidateImport(Toml.FromModel(result), profiles ? null : config.Profiles.Select(p => p.Name).ToHashSet(StringComparer.Ordinal));
     }
@@ -58,6 +60,12 @@ public static class ConfigTransfer
         var providers = items as TomlTable ?? new();
         if (tenantsManaged)
         {
+            if (transfer.TryGetValue(ProfileConfigWriter.HandoverSection, out var handovers))
+            {
+                subset[ProfileConfigWriter.HandoverSection] = handovers;
+                working[ProfileConfigWriter.HandoverSection] = handovers;
+            }
+            else working.Remove(ProfileConfigWriter.HandoverSection);
             ValidateImport(Toml.FromModel(subset));
             foreach (var t in providers.Values.OfType<TomlTable>())
                 if (t.TryGetValue("profile", out var reference) && reference is string name && name.Length > 0 && !list.ContainsKey(name))
@@ -92,7 +100,7 @@ public static class ConfigTransfer
     {
         var config = ConfigReader.Parse(text);
         var model = Toml.ToModel(text);
-        if (model.Keys.Any(x => x is not "active_provider" and not "providers" and not "profiles"))
+        if (model.Keys.Any(x => x is not "active_provider" and not "providers" and not "profiles" and not ProfileConfigWriter.HandoverSection))
             throw new InvalidDataException("Import supports tenants, profiles and active_provider only. Remove other top-level settings first.");
         foreach (var (key, allowed) in new[] { ("providers", ProviderKeys), ("profiles", ProfileKeys) })
         {
@@ -104,7 +112,7 @@ public static class ConfigTransfer
             {
                 if (entry.Value is not TomlTable table || table.Keys.Any(x => !allowed.Contains(x)))
                     throw new InvalidDataException("Import contains unsupported settings. Only public Entra tenant and enrollment profile fields are accepted.");
-                if (key == "profiles") ProfileConfigWriter.Read(text, entry.Key).Validate();
+                if (key == "profiles") ProfileConfigWriter.Read(model, entry.Key).Validate();
                 else
                 {
                     string Get(string k) => table.TryGetValue(k, out var value) && value is string s ? s : "";
@@ -117,6 +125,10 @@ public static class ConfigTransfer
                 }
             }
         }
+        foreach (var (name, value) in ProfileConfigWriter.Table(model, ProfileConfigWriter.HandoverSection))
+            if (!config.Profiles.Any(profile => profile.Name == name) || value is not TomlTable fields ||
+                fields.Keys.Any(key => key is not ("subject" or "message")))
+                throw new InvalidDataException("A profile handover must reference an imported profile and contain only subject or message.");
         if (model.ContainsKey("active_provider") && !config.Providers.Any(x => x.Name == config.ActiveProvider))
             throw new InvalidDataException("Active provider must refer to an imported tenant.");
         if (config.Providers.Count == 0 && config.Profiles.Count == 0) throw new InvalidDataException("No tenants or profiles found.");

@@ -33,7 +33,9 @@
                        Name="DisplayIcon" Type="string" Value="&quot;[#PasskeyDeskExe]&quot;,0" />
       </Component>
       <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\PasskeyDesk.ConsoleHost.exe" />
-      <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\e_sqlite3.dll" />
+      <Component Directory="INSTALLFOLDER" Id="SqliteLibrary" Guid="*" Bitness="always64">
+        <File Source="$(PayloadDir)\e_sqlite3.dll" KeyPath="yes" DefaultLanguage="0" />
+      </Component>
       <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\LICENSE" />
       <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\THIRD-PARTY-NOTICES.md" />
       <Files Directory="PolicyFolder" Include="$(PayloadDir)\policy\**" />

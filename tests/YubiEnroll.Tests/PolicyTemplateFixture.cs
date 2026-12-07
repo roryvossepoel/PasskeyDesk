@@ -73,6 +73,10 @@ internal static class PolicyTemplateFixture
                     case "decimal": scoped.Add(field, (int)input.Attribute("defaultValue")!); break;
                     case "text" when field == "TenantsJson": scoped.Add(field, File.ReadAllText(Path.Combine(folder,"tenants.example.json"))); break;
                     case "text" when field == "Template": scoped.Add(field, "Hello {DisplayName}"); break;
+                    case "text" when field is "HandoverSubject" or "HandoverMessage":
+                        check(A(f, "required") == "false" && input.Name == ns + "textBox", "Optional handover field on " + A(p, "name"));
+                        scoped.Add(field, field == "HandoverSubject" ? A(p, "name") + " subject" : @"Hello {DisplayName}\n{Pin}");
+                        break;
                     case "text" when field == "ProfilesJson": scoped.Add(field, File.ReadAllText(Path.Combine(folder,"profiles.example.json"))); break;
                     case "text" when field is "TenantId" or "ClientId": scoped.Add(field, Guid.NewGuid().ToString()); break;
                     case "text" when field == "RedirectUri": scoped.Add(field, "http://localhost/cb"); break;
@@ -107,12 +111,21 @@ internal static class PolicyTemplateFixture
         DeskPolicy.Synchronize(ReadWith(tenantJson, profilesJson), () => fallbackFile);
         var slots = ConfigReader.Read(fallbackFile);
         check(slots.Providers.Count == 10 && slots.Profiles.Count == 10, "All tenant and profile slots work after both JSON policies are removed");
+        foreach (var profile in slots.Profiles)
+        {
+            var stored = ProfileConfigWriter.Read(File.ReadAllText(fallbackFile), profile.Name);
+            check(stored.HandoverSubject == profile.Name + " subject" && stored.HandoverMessage == "Hello {DisplayName}\n{Pin}",
+                "Numbered ADMX form round-trips both handover fields for " + profile.Name);
+        }
         DeskPolicy.Synchronize(ReadWith(profilesJson), () => fallbackFile);
         check(ConfigReader.Read(fallbackFile).Providers.Single().Name == "Pilot tenant" && ConfigReader.Read(fallbackFile).Profiles.Count == 10,
             "Tenant JSON coexists with profile slots");
         DeskPolicy.Synchronize(ReadWith(tenantJson), () => fallbackFile);
         check(ConfigReader.Read(fallbackFile).Providers.Count == 10 && ConfigReader.Read(fallbackFile).Profiles.Single().Name == "Managed PIN",
             "Profile JSON coexists with tenant slots");
+        var jsonProfile = ProfileConfigWriter.Read(File.ReadAllText(fallbackFile), "Managed PIN");
+        check(jsonProfile.HandoverSubject == "Your YubiKey is ready" && jsonProfile.HandoverMessage!.Contains("\nYour YubiKey"),
+            "Managed JSON subject and multiline message replace the numbered forms");
         var savedJson = values[profilesJson]["ProfilesJson"];
         values[profilesJson]["ProfilesJson"] = "[]";
         DeskPolicy.Synchronize(ReadWith(), () => fallbackFile);

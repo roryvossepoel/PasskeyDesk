@@ -4,7 +4,7 @@
 
 Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows GUI. You can prepare and register a YubiKey on behalf of a Microsoft Entra ID user, or issue keys to a list of recipients imported from a CSV. After each registration, you can personalise the handover message for the recipient. Already using a YubiKey? Choose **Add a passkey** to register an additional passkey without resetting the key. Its existing passkeys and PIN stay in place.
 
-**[Download the Windows x64 MSI for 0.11.20](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.20/PasskeyDesk-0.11.20-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
+**[Download the Windows x64 MSI for 0.11.21](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.21/PasskeyDesk-0.11.21-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
 [System requirements](#system-requirements) · [Quick start](#quick-start) · [Your first registration](#your-first-registration) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [Help & feedback](#help--feedback)
 

@@ -10,6 +10,7 @@ internal static class PolicyActivationFixture
         for (int i = 0; i < names.Length; i++)
             sections[$@"YubiEnroll\Profiles\Profile{i+1}"] = new Dictionary<string, object?> {
                 ["Name"] = names[i], ["MinPinLength"] = 0, ["Reset"] = i < 2 ? 1 : 0,
+                ["HandoverSubject"] = "Key for {DisplayName}", ["HandoverMessage"] = @"Hello {DisplayName}\n{SerialNumber}",
                 ["AlwaysUv"] = 0, ["RequireEa"] = 0, ["ForcePinChange"] = i == 0 ? 1 : 0,
                 ["RandomPin"] = i == 0 ? 1 : 0, ["RandomPinLength"] = i == 0 ? 6 : 0 };
         var policy = DeskPolicy.Read(k => sections.GetValueOrDefault(k), "", "");

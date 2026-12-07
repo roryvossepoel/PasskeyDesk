@@ -60,11 +60,11 @@ After each successful registration, the summary identifies the recipient and key
 
 ### Does the handover message send an email?
 
-**Copy message** copies the body. **Open email draft** opens the prepared message in the configured mail app so the operator can review and send it. Customise the template in Settings or distribute it by policy. For a pickup message, for example:
+**Copy message** copies the body. **Open email draft** opens the prepared message in the configured mail app so the operator can review and send it. Under **Settings → Profiles**, set the email subject and message for each profile. You can use {DisplayName}, {UserPrincipalName}, {SerialNumber} and {Pin}. Write any first-use PIN instructions in the message. Empty fields use the defaults. For a pickup message, for example:
 
 > Hello {DisplayName},  
 > Your YubiKey is ready for pickup. Please bring your staff ID to the service desk.  
-> {PinChangeInstruction}
+> When you first use the key, choose your own PIN.
 
 Include `{Pin}` only when your handover process calls for including the generated PIN.
 

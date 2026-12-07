@@ -16,7 +16,7 @@ Check the app’s installation status in Intune. On the device, look for **Passk
 For a **Win32 app**, choose one detection rule:
 
 - **File version** — Select **File**, enter `%ProgramFiles%\Passkey Desk` as the path and `PasskeyDesk.exe` as the file. Select **Version** and **Greater than or equal to**. Use the **File version** shown under the executable’s **Properties → Details** for the build you are deploying. Set **Associated with a 32-bit app on 64-bit clients** to **No**. A newer installed version also satisfies this rule.
-- **MSI product code** — Select **MSI** and enter the product code for the MSI you are deploying. For **0.11.20**, the product code is `{C50101DB-084C-40D9-BF85-8434CBE7F6CB}`.
+- **MSI product code** — Select **MSI** and enter the product code for the MSI you are deploying. The MSI’s **Property** table lists it as **ProductCode**.
 
 For a **line-of-business app**, Intune reads the detection metadata from the uploaded MSI.
 
@@ -29,3 +29,7 @@ For a line-of-business app upgrade, edit the app and replace its package with th
 3. Sync the device and confirm the profile was applied in Intune. Start or restart Passkey Desk. In **Settings → Tenants** or **Settings → Profiles**, verify both the configured name and the **Policy mode** indicator.
 
 If an entry is missing, verify assignment and device sync first. If you configured both numbered slots and a JSON list, [check which takes precedence](FAQ.md#can-i-use-slot-10-without-filling-the-earlier-slots).
+
+Install Passkey Desk **0.11.21 or later** before assigning profiles with handover fields. Each **Configuration profile 1–10** form includes optional **Handover email subject** and **Handover message** fields. Use `\n` for line breaks in the form. In **Configuration profiles (JSON)**, use the string properties `handoverSubject` and `handoverMessage` as shown in the [profile example](../policy/profiles.example.json). Use separate profiles for different languages and enter the PIN instructions appropriate to each profile.
+
+A managed profile message takes precedence over the global **Handover message template** policy. That global policy takes precedence over a local profile message. When neither supplies a message, the app uses the local profile message, the local global template or the built-in message, in that order. A blank subject uses the built-in subject.

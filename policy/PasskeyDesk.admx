@@ -287,6 +287,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile1HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile1HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile2" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile2" displayName="$(string.Profile2Label)" explainText="$(string.Profile2Help)" presentation="$(presentation.Profile2)">
@@ -356,6 +358,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile2HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile2HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile3" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile3" displayName="$(string.Profile3Label)" explainText="$(string.Profile3Help)" presentation="$(presentation.Profile3)">
@@ -425,6 +429,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile3HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile3HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile4" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile4" displayName="$(string.Profile4Label)" explainText="$(string.Profile4Help)" presentation="$(presentation.Profile4)">
@@ -494,6 +500,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile4HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile4HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile5" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile5" displayName="$(string.Profile5Label)" explainText="$(string.Profile5Help)" presentation="$(presentation.Profile5)">
@@ -563,6 +571,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile5HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile5HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile6" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile6" displayName="$(string.Profile6Label)" explainText="$(string.Profile6Help)" presentation="$(presentation.Profile6)">
@@ -632,6 +642,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile6HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile6HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile7" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile7" displayName="$(string.Profile7Label)" explainText="$(string.Profile7Help)" presentation="$(presentation.Profile7)">
@@ -701,6 +713,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile7HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile7HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile8" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile8" displayName="$(string.Profile8Label)" explainText="$(string.Profile8Help)" presentation="$(presentation.Profile8)">
@@ -770,6 +784,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile8HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile8HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile9" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile9" displayName="$(string.Profile9Label)" explainText="$(string.Profile9Help)" presentation="$(presentation.Profile9)">
@@ -839,6 +855,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile9HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile9HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
     <policy name="Profile10" class="Machine" key="Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile10" displayName="$(string.Profile10Label)" explainText="$(string.Profile10Help)" presentation="$(presentation.Profile10)">
@@ -908,6 +926,8 @@
             </value>
           </item>
         </enum>
+        <text id="Profile10HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
+        <text id="Profile10HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
   </policies>

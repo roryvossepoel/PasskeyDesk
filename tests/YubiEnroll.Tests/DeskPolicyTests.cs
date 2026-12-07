@@ -125,8 +125,10 @@ internal static class DeskPolicyTests
             // Simulate each section separately, including zero-valued preferences and an empty managed tenant list.
             var transfer = TenantConfigWriter.Build(null, new TenantSetup("Imported tenant","11111111-2222-3333-4444-555555555555",
                 "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","http://localhost/cb","Imported profile",true));
+            transfer = ProfileConfigWriter.Build(transfer,
+                new ProfileSetup("Imported profile", HandoverMessage: "Imported message"), "Imported profile");
             var existing = ProfileConfigWriter.Build(TenantConfigWriter.Build(null,new TenantSetup("Local tenant","11111111-2222-3333-4444-555555555555",
-                "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","http://localhost/cb","",false)),new ProfileSetup("Local profile"));
+                "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","http://localhost/cb","",false)),new ProfileSetup("Local profile", HandoverMessage: "Managed message"));
             existing += "\n[custom]\nkeep = true\n[providers.Other]\nprovider = 'OTHER'\n";
             At(activity)["Enabled"] = 0; At(activity)["RetentionDays"] = 10;
             var logging = Read()!;
@@ -141,6 +143,8 @@ internal static class DeskPolicyTests
             check(!profileExport.Contains("providers") && !profileExport.Contains("active_provider") && ConfigReader.Parse(profileExport).Profiles.Single().Name == "Imported profile",
                 "Profiles export omits the managed tenants and their active provider");
             var imported = ConfigTransfer.PrepareImport(existing, profileExport, tenantsOnly);
+            check(ProfileConfigWriter.Read(imported, "Imported profile").HandoverMessage == "Imported message",
+                "Profile-only imports include the new handover");
             var merged = ConfigReader.Parse(imported);
             check(tenantsOnly.ManagesTenants && !tenantsOnly.ManagesProfiles && merged.Providers.Single().Fingerprint == ConfigReader.Parse(existing).Providers.Single().Fingerprint &&
                 merged.ActiveProvider == "Local tenant" && merged.Profiles.Single().Name == "Imported profile" && imported.Contains("[custom]"), "Profile-only import preserves tenant contents, activation and unrelated data");
@@ -154,6 +158,9 @@ internal static class DeskPolicyTests
             check(!tenantExport.Contains("[profiles") && ConfigReader.Parse(tenantExport).Providers.Single().Profile == "Local profile",
                 "Tenant-only export retains the profile reference without transferring managed profiles");
             imported = ConfigTransfer.PrepareImport(existing, tenantExport, profilesOnly);
+            check(ProfileConfigWriter.Read(imported, "Local profile").HandoverMessage == "Managed message" &&
+                ProfileConfigWriter.Read(ConfigTransfer.PrepareImport(existing, withLocalReference, profilesOnly), "Local profile").HandoverMessage == "Managed message",
+                "Tenant-only imports retain managed handovers even when a transfer contains profile text");
             merged = ConfigReader.Parse(imported);
             check(profilesOnly.ManagesProfiles && !profilesOnly.ManagesTenants && merged.Profiles.Single().Fingerprint == ConfigReader.Parse(existing).Profiles.Single().Fingerprint &&
                 merged.Providers.Single().Name == "Imported tenant" && merged.ActiveProvider == "Imported tenant" && imported.Contains("OTHER") && imported.Contains("[custom]"),

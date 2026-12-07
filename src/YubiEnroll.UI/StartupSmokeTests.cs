@@ -106,6 +106,8 @@ public partial class MainWindow
                     Assert(!profileDialog.TrySave(), "Profile form rejects generated PIN shorter than minimum");
                     CaptureWindow(profileDialog, "profile-editor.png");
                     profileDialog.GeneratedPinLength.Text = "10";
+                    profileDialog.SubjectText.Text = "Your key is ready";
+                    profileDialog.MessageText.Text = "Hello {DisplayName} / {Pin}";
                     Assert(profileDialog.TrySave(), "Independent profile can be created");
                 }
                 finally { if (profileDialog.IsVisible) profileDialog.Close(); }
@@ -592,9 +594,11 @@ public partial class MainWindow
         EnrollmentKeys.SelectedIndex = 0; EnrollNext_Click(this, e); EnrollNext_Click(this, e);
         Users.ItemsSource = new[] { new UserCandidate("11111111-2222-3333-4444-555555555555", "Alex Example  alex@example.test  alex@example.test") { DisplayName = "Alex Example", UserPrincipalName = "alex@example.test", Email = "alex@example.test" } }; Users.SelectedIndex = 0;
         EnrollNext_Click(this, e); ApplyInventory(new[] { target }, 0);
-        _receipt = new(target.Key, SelectedProvider, SelectedUser, ProfileCompatibility.Managed("PIN"), "Office key", false);
+        _receipt = new(target.Key, SelectedProvider, SelectedUser, ProfileCompatibility.Managed("PIN") with
+            { HandoverSubject = "Je sleutel is klaar", HandoverMessage = "Beste {DisplayName} / {Pin}" }, "Office key", false);
         _receiptPin = "009876";
         ShowEnrollmentResult(0);
+        CheckHandoverDialog(SingleReceipt, "Je sleutel is klaar", "Beste Alex Example / 009876");
         Assert(SingleReceipt.ReceiptNextStep.Text == "You must change this PIN on first use." && SingleReceipt.ReceiptPin.Text == "••••••" && _receiptPin != null, "Receipt masks the PIN by default");
         SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); Assert(SingleReceipt.ReceiptPin.Text == "009876", "Reveal only on request"); SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         CaptureWindow(this, "enroll-result.png");
@@ -828,11 +832,18 @@ public partial class MainWindow
     {
         var panel = new TerminalPanel("Native CLI rendering check", false);
         TerminalOverlay.Content = panel; TerminalOverlay.Visibility = System.Windows.Visibility.Visible;
+        bool helpRendered = false;
+        // A successful CLI command clears its terminal on return. Inspect the final frame before that cleanup.
+        panel.NativeFinished = (_, _, _) =>
+        {
+            helpRendered = panel.Screen.Text.Contains("Usage:");
+            CaptureWindow(this, "terminal-native-help.png");
+            return Task.FromResult<string?>(null);
+        };
         var run = panel.RunAsync(executable, ["--help"]); // No login, configuration mutation or device operation.
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (panel.CompletedExitCode == null && DateTime.UtcNow < deadline) await Task.Delay(50);
-        CaptureWindow(this, "terminal-native-help.png");
-        Assert(panel.CompletedExitCode == 0 && panel.Screen.Text.Contains("Usage:"), "Actual YubiEnroll help renders inside the published terminal control");
+        Assert(panel.CompletedExitCode == 0 && helpRendered, "Actual YubiEnroll help renders inside the published terminal control");
         panel.DismissCompleted();
         Assert(await run == 0, "Native terminal check returns successfully");
         TerminalOverlay.Content = null; TerminalOverlay.Visibility = System.Windows.Visibility.Collapsed;
@@ -915,6 +926,19 @@ public partial class MainWindow
 
     internal static void TraceStartup(string message) =>
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-smoke-test.txt"), message + Environment.NewLine);
+
+    private void CheckHandoverDialog(RegistrationReceiptCard receipt, string expectedSubject, string expectedBody)
+    {
+        var dialog = CreateHandoverDialog(receipt) ?? throw new InvalidOperationException("Missing handover dialog.");
+        try
+        {
+            var subject = (TextBox)LogicalTreeHelper.FindLogicalNode(dialog, "HandoverSubject");
+            var body = (TextBox)LogicalTreeHelper.FindLogicalNode(dialog, "HandoverBody");
+            Assert(subject.Text == expectedSubject && body.Text == expectedBody,
+                "Handover review uses the registered profile, recipient and generated PIN");
+        }
+        finally { dialog.Close(); }
+    }
 
     private static void Assert(bool condition, string label)
     {

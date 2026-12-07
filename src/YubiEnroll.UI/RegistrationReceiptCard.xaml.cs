@@ -1,3 +1,4 @@
+using YubiEnroll.Core;
 using System.Windows;
 using System.Windows.Controls;
 
