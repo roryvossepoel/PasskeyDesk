@@ -516,6 +516,7 @@ Check(EnrollmentTargetGuard.Explain(targetKey, new[] { targetKey }, 0, true).Con
 RegistrationJournalTests.Run(Check);
 ActivityJournalTests.Run(Check);
 DeskPolicyTests.Run(Check);
+HandoverTests.Run(Check);
 await ManagementGraphTests.Run(Check);
 Workflow055Tests.Run(Check);
 Workflow056Tests.Run(Check);

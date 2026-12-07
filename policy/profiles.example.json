@@ -1,1 +1,1 @@
-[{"name":"Managed PIN","reset":false,"minPinLength":4,"alwaysUv":false,"requireEa":false,"forcePinChange":true,"randomPin":true,"randomPinLength":6}]
+[{"name":"Managed PIN","reset":false,"minPinLength":4,"alwaysUv":false,"requireEa":false,"forcePinChange":true,"randomPin":true,"randomPinLength":6,"handoverSubject":"Your YubiKey is ready","handoverMessage":"Hello {DisplayName},\nYour YubiKey is ready for {UserPrincipalName}. Choose your own PIN on first use."}]

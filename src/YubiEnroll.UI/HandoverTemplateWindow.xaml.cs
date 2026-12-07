@@ -19,8 +19,7 @@ public partial class HandoverTemplateWindow : Window
         var fields = new ContextMenu { PlacementTarget = InsertField, Placement = PlacementMode.Bottom, FontSize = 15 };
         foreach (var (label, token) in new[] {
             ("Display name", "{DisplayName}"), ("Sign-in name (UPN)", "{UserPrincipalName}"),
-            ("Serial number", "{SerialNumber}"), ("PIN label", "{PinLabel}"),
-            ("PIN", "{Pin}"), ("PIN change instruction", "{PinChangeInstruction}") })
+            ("Serial number", "{SerialNumber}"), ("PIN", "{Pin}") })
         {
             var item = new MenuItem { Header = label, ToolTip = token };
             item.Click += (_, _) => InsertToken(token);

@@ -106,6 +106,8 @@ public partial class MainWindow
                     Assert(!profileDialog.TrySave(), "Profile form rejects generated PIN shorter than minimum");
                     CaptureWindow(profileDialog, "profile-editor.png");
                     profileDialog.GeneratedPinLength.Text = "10";
+                    profileDialog.SubjectText.Text = "Your key is ready";
+                    profileDialog.MessageText.Text = "Hello {DisplayName} / {Pin}";
                     Assert(profileDialog.TrySave(), "Independent profile can be created");
                 }
                 finally { if (profileDialog.IsVisible) profileDialog.Close(); }
@@ -592,9 +594,11 @@ public partial class MainWindow
         EnrollmentKeys.SelectedIndex = 0; EnrollNext_Click(this, e); EnrollNext_Click(this, e);
         Users.ItemsSource = new[] { new UserCandidate("11111111-2222-3333-4444-555555555555", "Alex Example  alex@example.test  alex@example.test") { DisplayName = "Alex Example", UserPrincipalName = "alex@example.test", Email = "alex@example.test" } }; Users.SelectedIndex = 0;
         EnrollNext_Click(this, e); ApplyInventory(new[] { target }, 0);
-        _receipt = new(target.Key, SelectedProvider, SelectedUser, ProfileCompatibility.Managed("PIN"), "Office key", false);
+        _receipt = new(target.Key, SelectedProvider, SelectedUser, ProfileCompatibility.Managed("PIN") with
+            { HandoverSubject = "Je sleutel is klaar", HandoverMessage = "Beste {DisplayName} / {Pin}" }, "Office key", false);
         _receiptPin = "009876";
         ShowEnrollmentResult(0);
+        CheckHandoverDialog(SingleReceipt, "Je sleutel is klaar", "Beste Alex Example / 009876");
         Assert(SingleReceipt.ReceiptNextStep.Text == "You must change this PIN on first use." && SingleReceipt.ReceiptPin.Text == "••••••" && _receiptPin != null, "Receipt masks the PIN by default");
         SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); Assert(SingleReceipt.ReceiptPin.Text == "009876", "Reveal only on request"); SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         CaptureWindow(this, "enroll-result.png");
@@ -915,6 +919,19 @@ public partial class MainWindow
 
     internal static void TraceStartup(string message) =>
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-smoke-test.txt"), message + Environment.NewLine);
+
+    private void CheckHandoverDialog(RegistrationReceiptCard receipt, string expectedSubject, string expectedBody)
+    {
+        var dialog = CreateHandoverDialog(receipt) ?? throw new InvalidOperationException("Missing handover dialog.");
+        try
+        {
+            var subject = (TextBox)LogicalTreeHelper.FindLogicalNode(dialog, "HandoverSubject");
+            var body = (TextBox)LogicalTreeHelper.FindLogicalNode(dialog, "HandoverBody");
+            Assert(subject.Text == expectedSubject && body.Text == expectedBody,
+                "Handover review uses the registered profile, recipient and generated PIN");
+        }
+        finally { dialog.Close(); }
+    }
 
     private static void Assert(bool condition, string label)
     {

@@ -51,8 +51,8 @@ def policy(name, label, explain, fields, category, subkey, supported_on="PolicyP
         attrs = dict(id=field_id, valueName=field)
         if section:
             attrs["key"] = p.get("key") + "\\" + section
-        attrs["required"] = "false" if kind == "folder" else "true"
-        if kind in ("text", "folder"):
+        attrs["required"] = "false" if kind in ("folder", "optional_text") else "true"
+        if kind in ("text", "folder", "optional_text"):
             sub(els, "text", **attrs, maxLength=str(opts))
             box = sub(form, "textBox", refId=field_id)
             sub(box, "label").text = caption
@@ -79,7 +79,7 @@ for i in range(1, 11):
             ("ClientId", "Client ID", "text", 36), ("RedirectUri", "Redirect URI", "text", 2048)],
            "TenantsCategory", rf"YubiEnroll\Tenants\{name}")
 policy("ProfileList", "Configuration profiles (JSON)",
-       "Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.",
+       "Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Optional strings handoverSubject and handoverMessage set the email subject and message for this profile. Use JSON newline escapes in the message. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.",
        [("ProfilesJson", "Profile list (single-line JSON)", "text", 1048576)], "Profiles", r"YubiEnroll\Profiles")
 policy("LogSettings", "Log settings",
        "Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\\Passkey Desk. Generated PINs are saved only with registration logging enabled.",
@@ -89,7 +89,7 @@ policy("LogSettings", "Log settings",
         ("Registration/Enabled", "Save registration records", "flag", 1),
         ("Registration/SaveGeneratedPin", "Save generated PINs", "flag", 1)], "AppSettings", r"AppSettings\Logging")
 policy("Handover", "Handover message template",
-       r"Set the read-only message copied from a successful registration. Use \n for line breaks. Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}, {PinLabel}, {PinChangeInstruction}.",
+       r"Set the global handover message. A message set in a managed profile takes precedence. Use \n for line breaks. Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}.",
        [("Template", "Message template", "text", 8192)], "AppSettings", r"AppSettings\Handover")
 policy("Terminal", "Terminal preference",
        "App setting only; does not change yubienroll.toml. Choose the preferred terminal. Enrollment with generated PIN capture still uses the in-app terminal. Only the terminal preference becomes read-only. Other settings, tenants and profiles remain editable unless managed separately.",
@@ -111,9 +111,11 @@ for i in range(1, 11):
               ("RandomPinLength", "Generated PIN length (0 = CLI default, otherwise 4–63)", "number", (0, 63, 6)),
               ("MinPinLength", "Minimum PIN length (0 = no override, otherwise 4–63)", "number", (0, 63, 0)),
               ("ForcePinChange", "Require PIN change at first use", "flag", 0),
-              ("AlwaysUv", "Always require user verification", "flag", 0), ("RequireEa", "Require enterprise attestation", "flag", 0)]
+              ("AlwaysUv", "Always require user verification", "flag", 0), ("RequireEa", "Require enterprise attestation", "flag", 0),
+              ("HandoverSubject", "Handover email subject (optional)", "optional_text", 255),
+              ("HandoverMessage", r"Handover message (optional, use \n for line breaks)", "optional_text", 8192)]
     policy(name, "Configuration profile " + str(i),
-           "Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded.",
+           "Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded. Blank handover fields use the defaults. Use {DisplayName}, {UserPrincipalName}, {SerialNumber} and {Pin} in your text. Write any first-use PIN instructions for this profile.",
            fields, "Profiles", rf"YubiEnroll\Profiles\{name}",
            supported_on="ExtendedProfileSlots" if i > 5 else "PolicyPreview")
 

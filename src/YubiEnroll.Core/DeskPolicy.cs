@@ -24,7 +24,7 @@ public sealed class DeskPolicy
     public bool ManagesProfiles => _profiles != null;
     private readonly TenantSetup[]? _tenants;
     private readonly ProfileSetup[]? _profiles;
-    private static readonly string[] ProfileFields = ["Name", "Reset", "MinPinLength", "AlwaysUv", "RequireEa", "ForcePinChange", "RandomPin", "RandomPinLength"];
+    private static readonly string[] ProfileFields = ["Name", "Reset", "MinPinLength", "AlwaysUv", "RequireEa", "ForcePinChange", "RandomPin", "RandomPinLength", "HandoverSubject", "HandoverMessage"];
 
     private DeskPolicy(TenantSetup[]? tenants, ProfileSetup[]? profiles, ActivityPreferences? activity,
         RegistrationLogPreferences? registration, bool? embedded) =>
@@ -53,6 +53,12 @@ public sealed class DeskPolicy
         public bool Flag(string name) => Number(name, 0, 1) == 1;
         public string Required(string name) => Get(name) is string s && !string.IsNullOrWhiteSpace(s) ? s :
             throw new InvalidDataException($@"Policy field {path}\{name} must contain text.");
+        public string? OptionalText(string name) => Get(name) switch
+        {
+            null => null,
+            string text => text,
+            _ => throw new InvalidDataException($@"Policy field {path}\{name} must contain text.")
+        };
         public string Folder(string fallback)
         {
             var raw = Get("Folder");
@@ -116,7 +122,7 @@ public sealed class DeskPolicy
         return tenants.Count == 0 ? null : tenants.ToArray();
     }
 
-    private static ProfileSetup ReadProfileFields(Section slot, string context)
+    private static ProfileSetup ReadProfileFields(Section slot, string context, bool fromJson)
     {
         int? Length(string field)
         {
@@ -126,9 +132,11 @@ public sealed class DeskPolicy
         }
         try
         {
+            var message = slot.OptionalText("HandoverMessage");
+            if (!fromJson) message = message?.Replace(@"\n", "\n");
             return new ProfileSetup(slot.Required("Name"), slot.Flag("Reset"), Length("MinPinLength"),
                 slot.Flag("AlwaysUv"), slot.Flag("RequireEa"), slot.Flag("ForcePinChange"),
-                slot.Flag("RandomPin"), Length("RandomPinLength")).Validate();
+                slot.Flag("RandomPin"), Length("RandomPinLength"), slot.OptionalText("HandoverSubject"), message).Validate();
         }
         catch (ArgumentException ex) { throw new InvalidDataException($"{context}: {ex.Message}", ex); }
     }
@@ -139,14 +147,14 @@ public sealed class DeskPolicy
         for (var i = 1; i <= ProfileSlots; i++)
         {
             var slot = open($@"YubiEnroll\Profiles\Profile{i}");
-            if (slot.HasAny(ProfileFields)) AddProfile(profiles, slot, $"Configuration profile {i}");
+            if (slot.HasAny(ProfileFields)) AddProfile(profiles, slot, $"Configuration profile {i}", fromJson: false);
         }
         return profiles.Count == 0 ? null : profiles.ToArray();
     }
 
-    private static void AddProfile(List<ProfileSetup> profiles, Section slot, string context)
+    private static void AddProfile(List<ProfileSetup> profiles, Section slot, string context, bool fromJson)
     {
-        var profile = ReadProfileFields(slot, context);
+        var profile = ReadProfileFields(slot, context, fromJson);
         if (profiles.Any(p => string.Equals(p.Name, profile.Name, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException($"{context}: duplicate profile name.");
         profiles.Add(profile);
@@ -168,7 +176,7 @@ public sealed class DeskPolicy
                 {
                     object? value = field.Name switch
                     {
-                        "name" when field.Value.ValueKind == JsonValueKind.String => field.Value.GetString(),
+                        "name" or "handoverSubject" or "handoverMessage" when field.Value.ValueKind == JsonValueKind.String => field.Value.GetString(),
                         "minPinLength" or "randomPinLength" when field.Value.ValueKind == JsonValueKind.Number &&
                             field.Value.TryGetInt32(out var n) => n,
                         "reset" or "alwaysUv" or "requireEa" or "forcePinChange" or "randomPin"
@@ -177,7 +185,7 @@ public sealed class DeskPolicy
                     };
                     if (!values.TryAdd(field.Name, value)) throw new InvalidDataException($"{context}: duplicate {field.Name}.");
                 }
-                AddProfile(profiles, new Section(context, values), context);
+                AddProfile(profiles, new Section(context, values), context, fromJson: true);
             }
         }
         catch (JsonException ex) { throw new InvalidDataException($"Invalid ProfilesJson near line {(ex.LineNumber ?? 0) + 1}.", ex); }
@@ -230,13 +238,15 @@ public sealed class DeskPolicy
         RandomPinLength = p.RandomPinLength ?? p.MinPinLength ?? 4
     };
 
+    internal ProfileSetup? ManagedProfile(string name) => _profiles?.FirstOrDefault(p => p.Name == name);
+
     public static ProfileSetup ReadProfile(string text, string name, DeskPolicy? policy)
         => ReadProfile(Toml.ToModel(text), name, policy);
 
     public static ProfileSetup ReadProfile(TomlTable model, string name, DeskPolicy? policy)
     {
         var stored = ProfileConfigWriter.Read(model, name);
-        var managed = policy?._profiles?.FirstOrDefault(p => p.Name == name);
+        var managed = policy?.ManagedProfile(name);
         if (managed == null) return stored;
         if (stored != CliProfile(managed))
             throw new InvalidDataException("This managed profile changed since startup. Restart Passkey Desk to reapply policy.");
@@ -258,8 +268,7 @@ public sealed class DeskPolicy
     {
         var current = ConfigReader.Parse(source);
         var root = Toml.ToModel(source);
-        TomlTable Table(string key) => !root.TryGetValue(key, out var value) ? new() :
-            value as TomlTable ?? throw new InvalidDataException($"Existing TOML section {key} is not a table.");
+        TomlTable Table(string key) => ProfileConfigWriter.Table(root, key);
         var providers = Table("providers");
         var profiles = Table("profiles");
         var desiredProviders = new TomlTable();
@@ -285,10 +294,14 @@ public sealed class DeskPolicy
         foreach (var t in _tenants ?? [])
             desiredProviders.Add(t.Name, new TomlTable { ["provider"] = "ENTRA", ["tenant_id"] = t.TenantId,
                 ["client_id"] = t.ClientId, ["redirect_uri"] = t.RedirectUri });
+        var handovers = Table(ProfileConfigWriter.HandoverSection);
+        var desiredHandovers = _profiles == null ? handovers : new TomlTable();
         foreach (var p in _profiles ?? [])
         {
             var single = Toml.ToModel(ProfileConfigWriter.Build(null, CliProfile(p)));
             desiredProfiles.Add(p.Name, ((TomlTable)single["profiles"])[p.Name]);
+            var fields = ProfileConfigWriter.HandoverFields(p);
+            if (fields.Count > 0) desiredHandovers.Add(p.Name, fields);
         }
         static bool Same(object a, object b) =>
             ReferenceEquals(a,b) || (a is TomlTable x && b is TomlTable y
@@ -297,7 +310,13 @@ public sealed class DeskPolicy
         bool adjustActive = _tenants != null && !desiredProviders.ContainsKey(current.ActiveProvider)
             && (_tenants.Length > 0 || root.ContainsKey("active_provider"));
         bool providerChange = !Same(providers, desiredProviders), profileChange = !Same(profiles, desiredProfiles);
-        if (!adjustActive && !providerChange && !profileChange) return null;
+        var handoverChange = !Same(handovers, desiredHandovers);
+        if (!adjustActive && !providerChange && !profileChange && !handoverChange) return null;
+        if (handoverChange)
+        {
+            if (desiredHandovers.Count == 0) root.Remove(ProfileConfigWriter.HandoverSection);
+            else root[ProfileConfigWriter.HandoverSection] = desiredHandovers;
+        }
         if (providerChange) root["providers"] = desiredProviders;
         if (profileChange) root["profiles"] = desiredProfiles;
         if (adjustActive)

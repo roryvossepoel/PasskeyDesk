@@ -52,6 +52,7 @@ public static class ConfigReader
                         providers.Add(new(entry.Key, type, tenant, Value(table, "profile"), Hash(table)));
                     }
                 }
+        var handovers = ProfileConfigWriter.Table(model, ProfileConfigWriter.HandoverSection);
         if (model.TryGetValue("profiles", out var q) && q is TomlTable qt)
             foreach (var entry in qt)
                 if (entry.Value is TomlTable table)
@@ -60,7 +61,10 @@ public static class ConfigReader
                         "force_pin_change", "random_pin", "random_pin_length", "reset"];
                     var summary = string.Join(Environment.NewLine,
                         keys.Select(key => $"{key}: {Value(table, key, "CLI default")}"));
-                    profiles.Add(new(entry.Key, summary, Hash(table)));
+                    var fingerprint = handovers.TryGetValue(entry.Key, out var handover)
+                        ? Hash(new TomlTable { ["profile"] = table, ["handover"] = handover })
+                        : Hash(table);
+                    profiles.Add(new(entry.Key, summary, fingerprint));
                 }
         return new(path, Value(model, "active_provider"), providers, profiles);
     }

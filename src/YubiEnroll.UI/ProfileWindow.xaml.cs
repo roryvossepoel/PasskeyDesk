@@ -11,6 +11,7 @@ public partial class ProfileWindow : Window
     private readonly ConfigSnapshot _snapshot;
     private readonly string? _editName;
     private readonly DeskPolicy? _policy;
+    private readonly string? _originalMessage;
     public string? SavedProfileName { get; private set; }
     public string? BackupPath { get; private set; }
 
@@ -27,6 +28,15 @@ public partial class ProfileWindow : Window
         Heading.Text = editName == null ? "New configuration profile" : "Edit configuration profile";
         ProfileName.Text = profile.Name;
         ProfileName.IsReadOnly = false;
+        _originalMessage = profile.HandoverMessage;
+        SubjectText.Text = profile.HandoverSubject ?? "";
+        MessageText.Text = (policy?.HandoverTemplate ?? profile.HandoverMessage ?? "").ReplaceLineEndings(Environment.NewLine);
+        MessageText.IsReadOnly = policy?.HandoverTemplate != null;
+        Handover.IsExpanded = profile.HandoverSubject != null || profile.HandoverMessage != null;
+        HandoverHelp.Text = MessageText.IsReadOnly
+            ? "The message is supplied by organization policy. You can set an email subject for this profile."
+            : "Leave fields empty to use the defaults. Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}. " +
+              "Update your instructions if you change the first-use PIN setting.";
 
         UsageText.Text = "Choose this profile during key setup. It can be used with any tenant and a compatible key.";
         foreach (var box in new[] { ResetProfile, AlwaysUv, EnterpriseAttestation, ForcePinChange, RandomPin })
@@ -95,7 +105,8 @@ public partial class ProfileWindow : Window
             }
             var setup = new ProfileSetup(ProfileName.Text, ResetProfile.IsChecked, Number(MinimumPinLength.Text),
                 AlwaysUv.IsChecked, EnterpriseAttestation.IsChecked, ForcePinChange.IsChecked,
-                RandomPin.IsChecked, Number(GeneratedPinLength.Text)).Validate();
+                RandomPin.IsChecked, Number(GeneratedPinLength.Text), SubjectText.Text,
+                MessageText.IsReadOnly ? _originalMessage : MessageText.Text).Validate();
             _policy?.CheckProfileRenameOrRemoval(_snapshot, _editName, setup.Name);
             BackupPath = ProfileConfigWriter.Save(_snapshot, setup, _editName);
             SavedProfileName = setup.Name;

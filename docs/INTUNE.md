@@ -29,3 +29,7 @@ For a line-of-business app upgrade, edit the app and replace its package with th
 3. Sync the device and confirm the profile was applied in Intune. Start or restart Passkey Desk. In **Settings → Tenants** or **Settings → Profiles**, verify both the configured name and the **Policy mode** indicator.
 
 If an entry is missing, verify assignment and device sync first. If you configured both numbered slots and a JSON list, [check which takes precedence](FAQ.md#can-i-use-slot-10-without-filling-the-earlier-slots).
+
+Each **Configuration profile 1–10** form includes optional **Handover email subject** and **Handover message** fields. Use `\n` for line breaks in the form. In **Configuration profiles (JSON)**, use the string properties `handoverSubject` and `handoverMessage` as shown in the [profile example](../policy/profiles.example.json). Use separate profiles for different languages and enter the PIN instructions appropriate to each profile.
+
+A managed profile message takes precedence over the global **Handover message template** policy. That global policy takes precedence over a local profile message. When neither supplies a message, the app uses the local profile message, the local global template or the built-in message, in that order. A blank subject uses the built-in subject.
