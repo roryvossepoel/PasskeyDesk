@@ -832,11 +832,18 @@ public partial class MainWindow
     {
         var panel = new TerminalPanel("Native CLI rendering check", false);
         TerminalOverlay.Content = panel; TerminalOverlay.Visibility = System.Windows.Visibility.Visible;
+        bool helpRendered = false;
+        // A successful CLI command clears its terminal on return. Inspect the final frame before that cleanup.
+        panel.NativeFinished = (_, _, _) =>
+        {
+            helpRendered = panel.Screen.Text.Contains("Usage:");
+            CaptureWindow(this, "terminal-native-help.png");
+            return Task.FromResult<string?>(null);
+        };
         var run = panel.RunAsync(executable, ["--help"]); // No login, configuration mutation or device operation.
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (panel.CompletedExitCode == null && DateTime.UtcNow < deadline) await Task.Delay(50);
-        CaptureWindow(this, "terminal-native-help.png");
-        Assert(panel.CompletedExitCode == 0 && panel.Screen.Text.Contains("Usage:"), "Actual YubiEnroll help renders inside the published terminal control");
+        Assert(panel.CompletedExitCode == 0 && helpRendered, "Actual YubiEnroll help renders inside the published terminal control");
         panel.DismissCompleted();
         Assert(await run == 0, "Native terminal check returns successfully");
         TerminalOverlay.Content = null; TerminalOverlay.Visibility = System.Windows.Visibility.Collapsed;
