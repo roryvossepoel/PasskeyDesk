@@ -117,15 +117,18 @@ public partial class MainWindow
                     profileDialog.UpdateLayout();
                     Assert(profileDialog.AlwaysUv.IsVisible && profileDialog.EnterpriseAttestation.IsVisible,
                         "Advanced options are directly visible in a new profile");
-                    var generatedX = profileDialog.GeneratedPinLength.TranslatePoint(new Point(), profileDialog).X;
-                    var minimumX = profileDialog.MinimumPinLength.TranslatePoint(new Point(), profileDialog).X;
-                    Assert(Math.Abs(generatedX - minimumX) < 1 &&
-                        profileDialog.GeneratedLengthLabel.TranslatePoint(new Point(), profileDialog).X < generatedX &&
-                        profileDialog.MinimumLengthLabel.TranslatePoint(new Point(), profileDialog).X < minimumX,
-                        "Both PIN length fields align to the right of their labels");
+                    var generated = Center(profileDialog.GeneratedPinLength, profileDialog);
+                    var generateChoice = Center(profileDialog.RandomPin, profileDialog);
+                    var firstUse = Center(profileDialog.ForcePinChange, profileDialog);
+                    var minimum = Center(profileDialog.MinimumPinLength, profileDialog);
+                    Assert(Math.Abs(generated.Y - generateChoice.Y) < 1 && generated.X > generateChoice.X &&
+                        Math.Abs(generated.X - minimum.X) < 1 && generateChoice.Y < firstUse.Y && firstUse.Y < minimum.Y,
+                        "Generated length shares its checkbox row; the independent minimum follows the first-use choice");
                     profileDialog.RandomPin.IsChecked = false;
-                    Assert(!profileDialog.InitialLengthRow.IsVisible && profileDialog.MinimumPinLength.IsVisible &&
-                        profileDialog.MinimumPinLength.IsEnabled, "Minimum PIN length remains editable without generated PINs");
+                    profileDialog.UpdateLayout();
+                    Assert(!profileDialog.GeneratedLengthFields.IsVisible && profileDialog.MinimumPinLength.IsVisible &&
+                        profileDialog.MinimumPinLength.IsEnabled && (Center(profileDialog.MinimumPinLength, profileDialog) - minimum).Length < 1,
+                        "Disabling generated PINs keeps the minimum field editable and in place");
                     profileDialog.RandomPin.IsChecked = true;
                     profileDialog.ProfileName.Text = "Second profile";
                     profileDialog.MinimumPinLength.Text = "8";
@@ -969,6 +972,9 @@ public partial class MainWindow
             "The Windows management sign-in listener accepts the configured redirect path without a trailing slash");
     }
 
+    private static Point Center(FrameworkElement element, Window window) =>
+        element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), window);
+
     private static void CaptureWindow(System.Windows.Window window, string file, int dpi = 96)
     {
         // Let the native resize and deferred templates settle before sampling the actual client area.
@@ -1009,6 +1015,8 @@ public partial class MainWindow
             [@"YubiEnroll\Tenants\Tenant1"] = new() { ["Name"] = "Example tenant", ["TenantId"] = tenantId, ["ClientId"] = clientId, ["RedirectUri"] = redirect },
             [@"YubiEnroll\Profiles\Profile1"] = new() { ["Name"] = "Example profile", ["Reset"] = 0, ["MinPinLength"] = 4,
                 ["AlwaysUv"] = 0, ["RequireEa"] = 0, ["ForcePinChange"] = 1, ["RandomPin"] = 1, ["RandomPinLength"] = 6, ["HandoverMessage"] = "Hello {DisplayName}" },
+            [@"YubiEnroll\Profiles\Profile2"] = new() { ["Name"] = "Manual PIN", ["Reset"] = 0, ["MinPinLength"] = 4,
+                ["AlwaysUv"] = 0, ["RequireEa"] = 0, ["ForcePinChange"] = 1, ["RandomPin"] = 0, ["RandomPinLength"] = 0 },
             [@"AppSettings\Handover"] = new() { ["Enabled"] = 1 }
         };
         var policy = DeskPolicy.Read(k => entries.GetValueOrDefault(k), root, root);
@@ -1043,6 +1051,7 @@ public partial class MainWindow
             view.UpdateLayout();
             Assert(view.EditProfileButton.IsVisible && view.EditProfileButton.IsEnabled && Equals(view.EditProfileButton.Content, "View profile") &&
                 !view.AddProfileButton.IsVisible && !view.RemoveProfileButton.IsVisible, "A managed profile has a View action");
+            Point managedMinimum = default;
             var inspectProfile = Dispatcher.InvokeAsync(() =>
             {
                 var dialog = OwnedWindows.OfType<ProfileWindow>().Single();
@@ -1056,12 +1065,29 @@ public partial class MainWindow
                     dialog.MessagePreview.IsExpanded = true;
                     dialog.UpdateLayout();
                     Assert(dialog.PreviewText.IsVisible && dialog.PreviewText.Text == "Hello Alex Example", "Read-only handover preview can be expanded");
+                    managedMinimum = Center(dialog.MinimumPinLength, dialog);
                     CaptureWindow(dialog, "policy-profile-view.png");
                 }
                 finally { dialog.Close(); }
             });
             view.EditProfileButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await inspectProfile.Task;
+            view.ProfileList.SelectedIndex = 1;
+            var inspectManual = Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = OwnedWindows.OfType<ProfileWindow>().Single();
+                try
+                {
+                    dialog.UpdateLayout();
+                    Assert(dialog.ProfileName.Text == "Manual PIN" && !dialog.GeneratedLengthFields.IsVisible &&
+                        dialog.MinimumPinLength.IsReadOnly && dialog.MinimumPinLength.Text == "4" &&
+                        (Center(dialog.MinimumPinLength, dialog) - managedMinimum).Length < 1,
+                        "A managed manual-PIN profile keeps the read-only minimum in place");
+                }
+                finally { dialog.Close(); }
+            });
+            view.EditProfileButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await inspectManual.Task;
             Assert(!view.Changed && File.ReadAllText(path) == before, "Inspecting managed entries leaves the configuration intact");
 
             view.AppSettingsTab.IsSelected = true;

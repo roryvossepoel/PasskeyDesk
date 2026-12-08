@@ -19,28 +19,36 @@
    <CheckBox x:Name="ResetProfile" Content="Clear existing FIDO passkeys and PIN before setup"/>
    <TextBlock x:Name="ResetWarning" Text="This cannot be undone. The operator must confirm before the selected key is erased." TextWrapping="Wrap" Foreground="#A4262C" Margin="0,5,0,0"/>
    <TextBlock Text="PIN settings" Style="{StaticResource SectionTitle}" Margin="0,16,0,7"/>
-   <CheckBox x:Name="RandomPin" Content="Generate a random PIN" Margin="0,4"/>
-   <StackPanel Grid.IsSharedSizeScope="True" Margin="0,2,0,4">
-    <Grid x:Name="InitialLengthRow" Margin="0,2">
-     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="Auto" SharedSizeGroup="PinLengthLabel"/>
-      <ColumnDefinition Width="64"/>
-     </Grid.ColumnDefinitions>
-     <TextBlock x:Name="GeneratedLengthLabel" Text="Random PIN length" VerticalAlignment="Center" Margin="20,0,12,0"/>
-     <TextBox x:Name="GeneratedPinLength" Grid.Column="1" MaxLength="2" AutomationProperties.LabeledBy="{Binding ElementName=GeneratedLengthLabel}"/>
-    </Grid>
-    <Grid Margin="0,2">
-     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="Auto" SharedSizeGroup="PinLengthLabel"/>
-      <ColumnDefinition Width="64"/>
-      <ColumnDefinition Width="*"/>
-     </Grid.ColumnDefinitions>
-     <TextBlock x:Name="MinimumLengthLabel" Text="Minimum PIN length" VerticalAlignment="Center" Margin="0,0,12,0"/>
-     <TextBox x:Name="MinimumPinLength" Grid.Column="1" MaxLength="2" AutomationProperties.LabeledBy="{Binding ElementName=MinimumLengthLabel}"/>
-     <TextBlock Grid.Column="2" Text="4–63 characters. Leave empty for no override." VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-    </Grid>
-   </StackPanel>
-   <CheckBox x:Name="ForcePinChange" Content="Require PIN change at first use" Margin="0,4"/>
+   <Grid Margin="0,4,0,0">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+     <RowDefinition Height="Auto" MinHeight="32"/>
+     <RowDefinition Height="Auto" MinHeight="32"/>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+     <CheckBox x:Name="RandomPin" Content="Generate a random PIN"/>
+    </StackPanel>
+    <StackPanel x:Name="GeneratedLengthFields" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBox x:Name="GeneratedPinLength" Width="54" Height="32" Padding="6,3" MaxLength="2" AutomationProperties.Name="Generated PIN length in characters"/>
+     <TextBlock Text="characters" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
+    </StackPanel>
+    <StackPanel Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="0,6,0,0">
+     <CheckBox x:Name="ForcePinChange" Content="Require PIN change at first use"/>
+    </StackPanel>
+    <TextBlock x:Name="MinimumLengthLabel" Grid.Row="2" Text="Minimum PIN length" VerticalAlignment="Center" Margin="20,10,16,0"/>
+    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,0">
+     <TextBox x:Name="MinimumPinLength" Width="54" Height="32" Padding="6,3" MaxLength="2" AutomationProperties.LabeledBy="{Binding ElementName=MinimumLengthLabel}"
+              AutomationProperties.HelpText="{Binding Text, ElementName=MinimumLengthHint}"/>
+     <TextBlock Text="characters" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
+    </StackPanel>
+    <TextBlock x:Name="MinimumLengthHint" Grid.Row="3" Grid.ColumnSpan="2" Text="Enter 4–63 or leave blank to keep the key’s current minimum."
+               Margin="20,4,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+   </Grid>
    <TextBlock Text="Advanced settings" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
    <CheckBox x:Name="AlwaysUv" Content="Always require FIDO user verification"/>
    <TextBlock Text="Also require verification when the service doesn’t request it." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,3,0,10"/>

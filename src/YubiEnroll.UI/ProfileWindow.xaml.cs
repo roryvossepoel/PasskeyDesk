@@ -88,7 +88,7 @@ public partial class ProfileWindow : Window
             box.Visibility = box.IsChecked.HasValue ? Visibility.Visible : Visibility.Collapsed;
             options.Visibility = box.IsChecked.HasValue ? Visibility.Collapsed : Visibility.Visible;
         }
-        InitialLengthRow.Visibility = RandomPin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        GeneratedLengthFields.Visibility = RandomPin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ResetWarning.Visibility = ResetProfile.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         static int? Length(string text) => int.TryParse(text, out var value) ? value : null;
         var p = new ProfileSetup("", ResetProfile.IsChecked, Length(MinimumPinLength.Text), AlwaysUv.IsChecked,
