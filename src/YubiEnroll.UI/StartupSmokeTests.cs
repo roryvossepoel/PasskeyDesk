@@ -153,6 +153,12 @@ public partial class MainWindow
                     Assert(editDialog.UsageText.Text.Contains("any tenant") && !editDialog.ProfileName.IsReadOnly, "Editor describes independent profiles and permits renaming");
                     editDialog.ResetProfile.IsChecked = true;
                     editDialog.ForcePinChange.IsChecked = true;
+                    editDialog.UpdateLayout();
+                    Assert(editDialog.ResetWarning.IsVisible &&
+                        editDialog.ProfileName.TranslatePoint(new Point(), editDialog).Y < editDialog.ResetProfile.TranslatePoint(new Point(), editDialog).Y &&
+                        editDialog.ResetWarning.TranslatePoint(new Point(), editDialog).Y < editDialog.RandomPin.TranslatePoint(new Point(), editDialog).Y,
+                        "The reset option and its warning appear below the profile name and above PIN settings");
+                    CaptureWindow(editDialog, "profile-reset-before-setup.png");
                     Assert(editDialog.TrySave(), "Existing profile can be edited");
                 }
                 finally { if (editDialog.IsVisible) editDialog.Close(); }

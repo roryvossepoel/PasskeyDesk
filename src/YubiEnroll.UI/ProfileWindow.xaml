@@ -9,7 +9,10 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,12,0">
    <TextBlock Text="Profile name"/><TextBox x:Name="ProfileName" MaxLength="80" Margin="0,4,0,8"/>
    <TextBlock x:Name="UsageText" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,16"/>
-   <TextBlock Text="PIN settings" Style="{StaticResource SectionTitle}" Margin="0,0,0,7"/>
+   <TextBlock Text="Reset before setup" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+   <CheckBox x:Name="ResetProfile" Content="Clear existing FIDO passkeys and PIN before setup"/>
+   <TextBlock x:Name="ResetWarning" Text="This cannot be undone. The operator must confirm before the selected key is erased." TextWrapping="Wrap" Foreground="#A4262C" Margin="0,5,0,0"/>
+   <TextBlock Text="PIN settings" Style="{StaticResource SectionTitle}" Margin="0,16,0,7"/>
    <CheckBox x:Name="RandomPin" Content="Generate a random PIN" Margin="0,4"/>
    <StackPanel x:Name="InitialLengthRow" Margin="20,3,0,8"><TextBlock Text="Random PIN length"/><TextBox x:Name="GeneratedPinLength" Width="100" MaxLength="2" HorizontalAlignment="Left" AutomationProperties.Name="Random PIN length"/></StackPanel>
    <CheckBox x:Name="ForcePinChange" Content="Require PIN change at first use" Margin="0,4"/>
@@ -20,9 +23,6 @@
     <CheckBox x:Name="EnterpriseAttestation" Content="Require enterprise attestation"/>
     <TextBlock Text="Requires a YubiKey provisioned for enterprise attestation." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,3,0,0"/>
    </StackPanel></Expander>
-   <TextBlock Text="Reset before setup" Style="{StaticResource SectionTitle}" Margin="0,8"/>
-   <CheckBox x:Name="ResetProfile" Content="Clear existing FIDO passkeys and PIN before setup"/>
-   <TextBlock x:Name="ResetWarning" Text="This cannot be undone. The operator must confirm before the selected key is erased." TextWrapping="Wrap" Foreground="#A4262C" Margin="0,5,0,0"/>
    <StackPanel x:Name="Handover" Margin="0,16,0,0">
     <TextBlock x:Name="HandoverHeading" Text="Handover message" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
     <TextBox x:Name="MessageText" AutomationProperties.LabeledBy="{Binding ElementName=HandoverHeading}"
