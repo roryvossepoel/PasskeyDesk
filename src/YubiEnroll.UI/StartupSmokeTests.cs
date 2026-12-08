@@ -143,7 +143,23 @@ public partial class MainWindow
                     Assert(profileDialog.ValidationText.Text.Length == 0, "Correcting the PIN length clears the previous validation message");
                     Assert(profileDialog.MessageText.IsVisible && profileDialog.MessageText.Text.Length == 0 &&
                         !profileDialog.MessagePreview.IsExpanded, "An empty profile shows the handover editor with its preview collapsed");
-                    profileDialog.MessageText.Text = "Hello {DisplayName} / {Pin}";
+                    var fields = profileDialog.InsertField.ContextMenu;
+                    profileDialog.MessageText.Text = "Hello name!";
+                    profileDialog.MessageText.Select(6, 4);
+                    profileDialog.InsertField.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var items = fields.Items.Cast<MenuItem>().ToArray();
+                    Assert(fields.IsOpen && items.Select(i => i.Header).SequenceEqual(new[] { "{DisplayName}", "{UserPrincipalName}", "{SerialNumber}", "{Pin}" }),
+                        "Insert field offers all four profile placeholders");
+                    items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    fields.IsOpen = false;
+                    Assert(profileDialog.MessageText.Text == "Hello {DisplayName}!" && profileDialog.MessageText.CaretIndex == 19 &&
+                        profileDialog.PreviewText.Text == "Hello Alex Example!", "Selecting a field replaces only the selection and updates the preview");
+                    profileDialog.MessageText.Select(19, 1);
+                    profileDialog.MessageText.SelectedText = " / ";
+                    profileDialog.MessageText.Select(profileDialog.MessageText.Text.Length, 0);
+                    profileDialog.InsertField.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    items[3].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    fields.IsOpen = false;
                     profileDialog.MessagePreview.IsExpanded = true;
                     Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Live preview follows this profile's PIN length");
                     profileDialog.ForcePinChange.IsChecked = true;
@@ -283,6 +299,8 @@ public partial class MainWindow
                     CaptureWindow(settings, "settings-system.png");
                     settings.AppSettingsTab.IsSelected = true;
                     CaptureWindow(settings, "settings-transfer.png");
+                    settings.HandoverDescription.BringIntoView();
+                    CaptureWindow(settings, "settings-terminal-handover.png");
                     settings.AboutTab.IsSelected = true;
                     CaptureWindow(settings, "settings-about.png");
                     await TestRegistrationLogView(settings);
@@ -1072,7 +1090,7 @@ public partial class MainWindow
                     Assert(dialog.PolicyBadge.IsVisible && dialog.ProfileName.Text == "Example profile" && dialog.MinimumPinLength.Text == "4" &&
                         new[] { dialog.ProfileName, dialog.MinimumPinLength, dialog.GeneratedPinLength, dialog.MessageText }.All(x => x.IsEnabled && x.IsReadOnly) &&
                         new[] { dialog.ResetProfile, dialog.RandomPin, dialog.ForcePinChange, dialog.AlwaysUv, dialog.EnterpriseAttestation }.All(x => !x.IsEnabled) &&
-                        dialog.MessageText.Text == "Hello {DisplayName}" && !dialog.SaveButton.IsVisible && !dialog.TrySave(),
+                        dialog.MessageText.Text == "Hello {DisplayName}" && !dialog.InsertField.IsVisible && !dialog.SaveButton.IsVisible && !dialog.TrySave(),
                         "Managed profile shows its effective settings and policy pill with no write path");
                     dialog.MessagePreview.IsExpanded = true;
                     dialog.UpdateLayout();

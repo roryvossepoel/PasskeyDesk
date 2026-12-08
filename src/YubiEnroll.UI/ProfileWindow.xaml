@@ -55,7 +55,20 @@
    <CheckBox x:Name="EnterpriseAttestation" Content="Require enterprise attestation"/>
    <TextBlock Text="Requires a YubiKey provisioned for enterprise attestation." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,3,0,0"/>
    <StackPanel x:Name="Handover" Margin="0,16,0,0">
-    <TextBlock x:Name="HandoverHeading" Text="Handover message" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+    <DockPanel Margin="0,0,0,8">
+     <Button x:Name="InsertField" DockPanel.Dock="Right" Content="Insert field ▾" AutomationProperties.Name="Insert field"
+             Padding="10,4" Margin="12,0,0,0" Click="OpenFields_Click">
+      <Button.ContextMenu>
+       <ContextMenu Placement="Bottom" Opened="Fields_Opened" MenuItem.Click="InsertField_Click">
+        <MenuItem Header="{}{DisplayName}"/>
+        <MenuItem Header="{}{UserPrincipalName}"/>
+        <MenuItem Header="{}{SerialNumber}"/>
+        <MenuItem Header="{}{Pin}"/>
+       </ContextMenu>
+      </Button.ContextMenu>
+     </Button>
+     <TextBlock x:Name="HandoverHeading" Text="Handover message" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+    </DockPanel>
     <TextBox x:Name="MessageText" AutomationProperties.LabeledBy="{Binding ElementName=HandoverHeading}"
      MaxLength="8192" Height="128" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
     <TextBlock Text="Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>

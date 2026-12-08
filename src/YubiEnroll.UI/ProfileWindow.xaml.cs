@@ -37,6 +37,7 @@ public partial class ProfileWindow : Window
             Title = Heading.Text = "View configuration profile";
             UsageText.Text = "Your organization manages these profile settings.";
             PolicyBadge.Visibility = Visibility.Visible;
+            InsertField.Visibility = Visibility.Collapsed;
             foreach (var field in new[] { ProfileName, MinimumPinLength, GeneratedPinLength, MessageText }) field.IsReadOnly = true;
             SaveButton.Visibility = Visibility.Collapsed;
             DismissButton.Content = "Close";
@@ -105,6 +106,29 @@ public partial class ProfileWindow : Window
     }
 
     private void Save_Click(object sender, RoutedEventArgs e) => TrySave();
+
+    private void OpenFields_Click(object sender, RoutedEventArgs e)
+    {
+        InsertField.ContextMenu.PlacementTarget = InsertField;
+        InsertField.ContextMenu.IsOpen = true;
+    }
+
+    private void Fields_Opened(object sender, RoutedEventArgs e)
+    {
+        var space = MessageText.MaxLength - (MessageText.Text.Length - MessageText.SelectionLength);
+        foreach (MenuItem item in InsertField.ContextMenu.Items)
+            item.IsEnabled = ((string)item.Header).Length <= space;
+    }
+
+    private void InsertField_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReadOnly || !Handover.IsVisible || e.OriginalSource is not MenuItem { Header: string field }) return;
+        if (MessageText.Text.Length - MessageText.SelectionLength + field.Length > MessageText.MaxLength) return;
+        int start = MessageText.SelectionStart;
+        MessageText.SelectedText = field;
+        MessageText.Focus();
+        MessageText.Select(start + field.Length, 0);
+    }
 
     internal bool TrySave()
     {

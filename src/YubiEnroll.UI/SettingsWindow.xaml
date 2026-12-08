@@ -96,12 +96,13 @@
      <TextBlock Text="Keep registrations for (days)" Margin="0,8,0,3"/><TextBox IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}" x:Name="RegistrationDays" MaxLength="4" Width="85" HorizontalAlignment="Left" AutomationProperties.Name="Registration retention in days"/>
      </StackPanel>
      <TextBlock x:Name="LogSettingsFeedback" TextWrapping="Wrap" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Margin" Value="0,8,0,0"/><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-    </StackPanel><Separator Margin="0,16"/><DockPanel Margin="0,0,12,12">
+    </StackPanel><Separator Margin="0,16"/><DockPanel Margin="0,0,12,4">
       <Border DockPanel.Dock="Right" x:Name="TerminalPolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="The terminal preference is managed by your organization." AutomationProperties.HelpText="The terminal preference is managed by your organization.">
        <TextBlock Text="Policy mode"/>
       </Border>
       <TextBlock Text="Terminal" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
      </DockPanel>
+     <TextBlock Text="Respond to YubiEnroll prompts in Passkey Desk or in a separate console window." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
      <StackPanel x:Name="TerminalControls"><RadioButton x:Name="EmbeddedChoice" Content="In-app terminal"/><RadioButton x:Name="ExternalChoice" Content="External console" Margin="0,8,0,12"/></StackPanel>
      <Separator Margin="0,20"/>
      <DockPanel Margin="0,0,12,0">
@@ -110,6 +111,7 @@
       <TextBlock Text="Handover messages" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
      </DockPanel>
      <CheckBox x:Name="HandoverChoice" Content="Enable handover messages" Margin="0,8,0,4"/>
+     <TextBlock x:Name="HandoverDescription" Text="Each profile can have its own message. After a successful key setup, you can copy it for the recipient." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,0,0,0"/>
      </StackPanel></ScrollViewer></DockPanel></TabItem>
       <TabItem x:Name="ActivityTab" Header="Activity log"><ContentControl x:Name="ActivityHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
    <TabItem x:Name="RegistrationTab" Header="Registration log"><ContentControl x:Name="RegistrationHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
