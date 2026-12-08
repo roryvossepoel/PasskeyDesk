@@ -10,6 +10,7 @@ public partial class MainWindow
     private async Task TestBatchPageAsync()
     {
         var e = new RoutedEventArgs();
+        var previousPreferences = _localPreferences;
         _localPreferences = new(new(System.IO.Path.GetTempPath(), 30), true, true, false, AllowHandoverMessages: true);
         _addPasskey = false; _enrollStep = 0;
         ShowPage(PreparePage);
@@ -151,6 +152,7 @@ public partial class MainWindow
         _registrationJournal.Configure(preferences.Enabled, preferences.Directory, preferences.SaveGeneratedPin, preferences.RetentionDays);
         _connectedProvider = null;
         BatchRows.ItemsSource = null; BatchReviewUsers.ItemsSource = null; BatchText.Clear();
+        _localPreferences = previousPreferences;
         ShowPage(OverviewPage); BeginNextKey();
     }
 }

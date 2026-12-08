@@ -618,6 +618,7 @@ public partial class MainWindow
         _receipt = new(target.Key, SelectedProvider, SelectedUser, ProfileCompatibility.Managed("PIN") with
             { HandoverMessage = "Beste {DisplayName} / {Pin}" }, "Office key", false);
         _receiptPin = "009876";
+        var previousPreferences = _localPreferences;
         _localPreferences = new(new(Path.GetTempPath(), 30), true, true, false);
         ShowEnrollmentResult(0);
         Assert(SingleReceipt.ReceiptCopyHandover.Visibility == Visibility.Collapsed && CreateHandoverDialog(SingleReceipt) == null, "Disabled feature hides and blocks handover");
@@ -670,6 +671,7 @@ public partial class MainWindow
         Assert(VisualDescendants<TextBlock>(SingleReceipt.ReceiptDetails).Any(t => t.Text == additionReceipt.User.Id),
             "An account without a returned sign-in name is identified by its Entra object ID");
         _receipt = additionReceipt;
+        _localPreferences = previousPreferences;
         ShowEnrollmentResult(1, InteractiveFailure.Describe("fido2.ctap.CtapError: CTAP error: 0x33 - PIN_AUTH_INVALID"));
         UpdateLayout();
         Assert(ReceiptOutcomeTitle.IsVisible && ReceiptOutcomeTitle.Text == "Passkey registration failed" && Equals(ReceiptOutcomeBox.Tag, "Error") &&
