@@ -116,7 +116,6 @@ public partial class SettingsWindow : Window
     }
     private void OpenRow(ListBox list)
     {
-        if (list == TenantList && TenantsManaged || list == ProfileList && ProfilesManaged) return;
         if (list.SelectedItem is Provider tenant) EditTenant(tenant.Name);
         else if (list.SelectedItem is ProfileRow profile) EditProfile(profile.Name);
     }
@@ -218,8 +217,18 @@ public partial class SettingsWindow : Window
             HandoverPolicyBadge.Visibility = Visibility.Visible;
             managed.Add("handover message");
         }
-        if (TenantsManaged) { TenantActions.Visibility = Visibility.Collapsed; managed.Add("tenants"); }
-        if (ProfilesManaged) { ProfileActions.Visibility = Visibility.Collapsed; managed.Add("configuration profiles"); }
+        if (TenantsManaged)
+        {
+            AddTenantButton.Visibility = RemoveTenantButton.Visibility = Visibility.Collapsed;
+            EditTenantButton.Content = "View tenant";
+            managed.Add("tenants");
+        }
+        if (ProfilesManaged)
+        {
+            AddProfileButton.Visibility = RemoveProfileButton.Visibility = Visibility.Collapsed;
+            EditProfileButton.Content = "View profile";
+            managed.Add("configuration profiles");
+        }
         void MarkManaged(bool isManaged, StackPanel controls, Border badge, string section)
         {
             if (!isManaged) return;
@@ -435,11 +444,14 @@ public partial class SettingsWindow : Window
     }
 
     private void AddTenant_Click(object sender, RoutedEventArgs e) => EditTenant(null);
-    private void EditTenant_Click(object sender, RoutedEventArgs e) => EditTenant((TenantList.SelectedItem as Provider)?.Name);
+    private void EditTenant_Click(object sender, RoutedEventArgs e)
+    {
+        if (TenantList.SelectedItem is Provider tenant) EditTenant(tenant.Name);
+    }
     private void EditTenant(string? name) => Attempt(() =>
     {
-        RequireEditable(TenantsManaged, "Tenants are");
-        var dialog = new AddTenantWindow(ConfigSnapshot.Read(_path), name) { Owner = DialogOwner };
+        if (name == null) RequireEditable(TenantsManaged, "Tenants are");
+        var dialog = new AddTenantWindow(ConfigSnapshot.Read(_path), name, readOnly: TenantsManaged) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;
         ActivityRecorded?.Invoke("Tenant configuration saved.");
         Changed = true;
@@ -452,7 +464,7 @@ public partial class SettingsWindow : Window
     }
     private void EditProfile(string? name) => Attempt(() =>
     {
-        RequireEditable(ProfilesManaged, "Configuration profiles are");
+        if (name == null) RequireEditable(ProfilesManaged, "Configuration profiles are");
         var dialog = new ProfileWindow(ConfigSnapshot.Read(_path), name, _policy, _localPreferences?.AllowHandoverMessages == true) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;
         ActivityRecorded?.Invoke("Configuration profile saved.");

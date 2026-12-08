@@ -9,13 +9,15 @@ public partial class AddTenantWindow : Window
 {
     private readonly ConfigSnapshot _snapshot;
     private readonly string? _editName;
+    private readonly bool _readOnly;
     public string? SavedTenantName { get; private set; }
     public string? BackupPath { get; private set; }
 
-    public AddTenantWindow(ConfigSnapshot snapshot, string? editName = null)
+    public AddTenantWindow(ConfigSnapshot snapshot, string? editName = null, bool readOnly = false)
     {
         _snapshot = snapshot;
         _editName = editName;
+        _readOnly = readOnly;
         InitializeComponent();
         MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
 
@@ -25,10 +27,18 @@ public partial class AddTenantWindow : Window
             Heading.Text = "Edit Microsoft Entra tenant";
             Title = Heading.Text;
             TenantName.Text = tenant.Name;
-            TenantName.IsReadOnly = false;
             TenantId.Text = tenant.TenantId;
             ClientId.Text = tenant.ClientId;
             RedirectUri.Text = tenant.RedirectUri;
+        }
+        if (_readOnly)
+        {
+            Title = Heading.Text = "View Microsoft Entra tenant";
+            Introduction.Text = "Your organization manages these tenant settings.";
+            PolicyBadge.Visibility = Visibility.Visible;
+            foreach (var field in new[] { TenantName, TenantId, ClientId, RedirectUri }) field.IsReadOnly = true;
+            SaveButton.Visibility = SaveHelp.Visibility = Visibility.Collapsed;
+            DismissButton.Content = "Close";
         }
     }
 
@@ -43,6 +53,7 @@ public partial class AddTenantWindow : Window
 
     internal bool TrySave()
     {
+        if (_readOnly) return false;
         try
         {
             var setup = new TenantSetup(TenantName.Text, TenantId.Text, ClientId.Text, RedirectUri.Text, "", false).Validate();

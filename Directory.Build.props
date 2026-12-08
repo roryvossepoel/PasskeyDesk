@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.11.23</Version>
+    <Version>0.11.24</Version>
     <Product>Passkey Desk for YubiKeys</Product>
     <Company>Rory Vossepoel</Company>
   </PropertyGroup>

@@ -11,6 +11,7 @@ public partial class ProfileWindow : Window
     private readonly ConfigSnapshot _snapshot;
     private readonly string? _editName;
     private readonly DeskPolicy? _policy;
+    private bool ReadOnly => _policy?.ManagesProfiles == true;
     public string? SavedProfileName { get; private set; }
     public string? BackupPath { get; private set; }
 
@@ -23,26 +24,38 @@ public partial class ProfileWindow : Window
         _editName = editName;
         InitializeComponent();
         MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
-        var profile = editName == null ? ProfileCompatibility.Basic("") : ProfileConfigWriter.Read(snapshot.Text ?? "", editName);
+        var profile = editName == null ? ProfileCompatibility.Basic("") : DeskPolicy.ReadProfile(snapshot.Text ?? "", editName, policy);
         Heading.Text = editName == null ? "New configuration profile" : "Edit configuration profile";
         ProfileName.Text = profile.Name;
-        ProfileName.IsReadOnly = false;
         Handover.Visibility = (policy?.AllowHandoverMessages ?? allowHandoverMessages) ? Visibility.Visible : Visibility.Collapsed;
         MessageText.Text = (profile.HandoverMessage ?? "").ReplaceLineEndings(Environment.NewLine);
         MessageText.TextChanged += (_, _) => UpdatePreview();
 
         UsageText.Text = "Choose this profile during key setup. It can be used with any tenant and a compatible key.";
+        if (ReadOnly)
+        {
+            Title = Heading.Text = "View configuration profile";
+            UsageText.Text = "Your organization manages these profile settings.";
+            PolicyBadge.Visibility = Visibility.Visible;
+            foreach (var field in new[] { ProfileName, MinimumPinLength, GeneratedPinLength, MessageText }) field.IsReadOnly = true;
+            SaveButton.Visibility = Visibility.Collapsed;
+            DismissButton.Content = "Close";
+        }
         foreach (var box in new[] { ResetProfile, AlwaysUv, EnterpriseAttestation, ForcePinChange, RandomPin })
         {
             // Imported flags may be absent. Display a deliberate choice instead of a mixed checkbox.
+            box.IsEnabled = !ReadOnly;
             var parent = (Panel)box.Parent;
             var options = new WrapPanel { Margin = box.Margin };
             options.Children.Add(new TextBlock { Text = box.Content + " · Not specified", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,8,0) });
-            foreach (var value in new[] {true,false})
+            if (!ReadOnly)
             {
-                var choice = new Button { Content = value ? "On" : "Off", Padding = new Thickness(9,3,9,3) };
-                choice.Click += (_, _) => box.IsChecked = value;
-                options.Children.Add(choice);
+                foreach (var value in new[] { true, false })
+                {
+                    var choice = new Button { Content = value ? "On" : "Off", Padding = new Thickness(9,3,9,3) };
+                    choice.Click += (_, _) => box.IsChecked = value;
+                    options.Children.Add(choice);
+                }
             }
             parent.Children.Insert(parent.Children.IndexOf(box) + 1, options);
             _missing.Add(box, options);
@@ -52,7 +65,6 @@ public partial class ProfileWindow : Window
         MinimumPinLength.TextChanged += (_, _) => UpdateRequirements();
         GeneratedPinLength.TextChanged += (_, _) => UpdateRequirements();
         ApplySettings(profile);
-        Advanced.IsExpanded = profile.RequireEa != false || profile.RequireAlwaysUv != false;
     }
 
     private void ApplySettings(ProfileSetup profile)
@@ -96,6 +108,7 @@ public partial class ProfileWindow : Window
 
     internal bool TrySave()
     {
+        if (ReadOnly) return false;
         try
         {
             static int? Number(string value)

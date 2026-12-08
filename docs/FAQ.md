@@ -124,7 +124,7 @@ The app reads device policy from the fixed registry key `HKLM\SOFTWARE\Policies\
 
 ### Do I need Intune or Group Policy?
 
-You can configure a standalone workstation in Settings. For centrally managed workstations, import the [ADMX](../policy/PasskeyDesk.admx) and matching [English ADML](../policy/en-US/PasskeyDesk.adml) into Intune, or deploy them using Group Policy. **Policy mode** marks settings controlled by the organisation.
+You can configure a standalone workstation in Settings. For centrally managed workstations, import the [ADMX](../policy/PasskeyDesk.admx) and matching [English ADML](../policy/en-US/PasskeyDesk.adml) into Intune, or deploy them using Group Policy. **Policy mode** marks settings controlled by the organisation. Select a managed tenant or profile and choose **View tenant** or **View profile** to inspect its settings. Double-clicking an entry or pressing Enter opens the same read-only view.
 
 ### Can I use slot 10 without filling the earlier slots?
 

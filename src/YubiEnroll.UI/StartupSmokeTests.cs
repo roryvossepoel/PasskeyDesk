@@ -114,6 +114,19 @@ public partial class MainWindow
                     Assert(profileDialog.RequirementsText.Text.Contains("forced PIN change") && profileDialog.MinimumPinLength.Text.Length == 0,
                         "Changing one PIN option updates compatibility without changing other options");
                     profileDialog.ForcePinChange.IsChecked = false;
+                    profileDialog.UpdateLayout();
+                    Assert(profileDialog.AlwaysUv.IsVisible && profileDialog.EnterpriseAttestation.IsVisible,
+                        "Advanced options are directly visible in a new profile");
+                    var generatedX = profileDialog.GeneratedPinLength.TranslatePoint(new Point(), profileDialog).X;
+                    var minimumX = profileDialog.MinimumPinLength.TranslatePoint(new Point(), profileDialog).X;
+                    Assert(Math.Abs(generatedX - minimumX) < 1 &&
+                        profileDialog.GeneratedLengthLabel.TranslatePoint(new Point(), profileDialog).X < generatedX &&
+                        profileDialog.MinimumLengthLabel.TranslatePoint(new Point(), profileDialog).X < minimumX,
+                        "Both PIN length fields align to the right of their labels");
+                    profileDialog.RandomPin.IsChecked = false;
+                    Assert(!profileDialog.InitialLengthRow.IsVisible && profileDialog.MinimumPinLength.IsVisible &&
+                        profileDialog.MinimumPinLength.IsEnabled, "Minimum PIN length remains editable without generated PINs");
+                    profileDialog.RandomPin.IsChecked = true;
                     profileDialog.ProfileName.Text = "Second profile";
                     profileDialog.MinimumPinLength.Text = "8";
                     profileDialog.GeneratedPinLength.Text = "6";
@@ -130,7 +143,7 @@ public partial class MainWindow
                     Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Custom text is unchanged by the first-use setting");
                     profileDialog.ForcePinChange.IsChecked = false;
                     profileDialog.UpdateLayout();
-                    profileDialog.PreviewText.BringIntoView();
+                    profileDialog.MessagePreview.BringIntoView();
                     CaptureWindow(profileDialog, "profile-handover-preview.png");
                     Assert(profileDialog.TrySave(), "Independent profile can be created");
                 }
@@ -219,8 +232,8 @@ public partial class MainWindow
             logView.Close();
             scopedValues.Clear(); scopedValues[@"YubiEnroll\Tenants"] = new() { ["TenantsJson"] = "[]" };
             var tenantView = PolicySettings();
-            Assert(tenantView.PolicyNotice.Visibility == Visibility.Visible && tenantView.TenantActions.Visibility == Visibility.Collapsed
-                && tenantView.ProfileActions.Visibility == Visibility.Visible && tenantView.TerminalControls.IsEnabled && tenantView.ActivityControls.IsEnabled,
+            Assert(tenantView.PolicyNotice.Visibility == Visibility.Visible && tenantView.AddTenantButton.Visibility == Visibility.Collapsed && Equals(tenantView.EditTenantButton.Content, "View tenant")
+                && tenantView.AddProfileButton.Visibility == Visibility.Visible && tenantView.TerminalControls.IsEnabled && tenantView.ActivityControls.IsEnabled,
                 "Empty tenant policy locks only tenant edits; profiles and all preferences remain editable");
             Assert(tenantView.TenantTransfer.Visibility == Visibility.Collapsed && tenantView.TenantPolicyBadge.Visibility == Visibility.Visible
                 && tenantView.ProfileTransfer.IsEnabled && tenantView.ProfilePolicyBadge.Visibility == Visibility.Collapsed, "Tenant badge replaces only the tenant transfer action");
@@ -237,6 +250,7 @@ public partial class MainWindow
             Assert(!bothView.ProfileTransfer.IsEnabled && !bothView.TenantTransfer.IsEnabled
                 && bothView.ProfilePolicyBadge.Visibility == Visibility.Visible && bothView.TenantPolicyBadge.Visibility == Visibility.Visible, "Both managed lists show only their badge");
             bothView.Close();
+            await TestManagedDetailViewsAsync(root, mockExecutable);
             var settings = new SettingsWindow(path, mockExecutable, "Mock CLI", _registrationJournal) { Owner = this };
             var settingsOperation = settings.Dispatcher.InvokeAsync(async () =>
             {
@@ -984,6 +998,80 @@ public partial class MainWindow
 
     internal static void TraceStartup(string message) =>
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-smoke-test.txt"), message + Environment.NewLine);
+
+    private async Task TestManagedDetailViewsAsync(string root, string mockExecutable)
+    {
+        const string tenantId = "11111111-2222-3333-4444-555555555555";
+        const string clientId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+        const string redirect = "http://localhost/cb";
+        var entries = new Dictionary<string, Dictionary<string, object?>>
+        {
+            [@"YubiEnroll\Tenants\Tenant1"] = new() { ["Name"] = "Example tenant", ["TenantId"] = tenantId, ["ClientId"] = clientId, ["RedirectUri"] = redirect },
+            [@"YubiEnroll\Profiles\Profile1"] = new() { ["Name"] = "Example profile", ["Reset"] = 0, ["MinPinLength"] = 4,
+                ["AlwaysUv"] = 0, ["RequireEa"] = 0, ["ForcePinChange"] = 1, ["RandomPin"] = 1, ["RandomPinLength"] = 6, ["HandoverMessage"] = "Hello {DisplayName}" },
+            [@"AppSettings\Handover"] = new() { ["Enabled"] = 1 }
+        };
+        var policy = DeskPolicy.Read(k => entries.GetValueOrDefault(k), root, root);
+        var path = Path.Combine(root, "managed-details.toml");
+        DeskPolicy.Synchronize(policy, () => path);
+        var before = File.ReadAllText(path);
+        var view = new SettingsWindow(path, mockExecutable, "Mock CLI", _registrationJournal, _activityJournal,
+            policy: policy, localPreferences: new AppPreferences(new(root, 30), true, true, false)) { Owner = this };
+        view.Show();
+        try
+        {
+            view.TenantList.SelectedIndex = 0;
+            Assert(view.EditTenantButton.IsVisible && view.EditTenantButton.IsEnabled && Equals(view.EditTenantButton.Content, "View tenant") &&
+                !view.AddTenantButton.IsVisible && !view.RemoveTenantButton.IsVisible, "A managed tenant has a View action");
+            var inspectTenant = Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = OwnedWindows.OfType<AddTenantWindow>().Single();
+                try
+                {
+                    Assert(dialog.PolicyBadge.IsVisible && new[] { dialog.TenantName, dialog.TenantId, dialog.ClientId, dialog.RedirectUri }.All(x => x.IsEnabled && x.IsReadOnly) &&
+                        dialog.TenantId.Text == tenantId && dialog.ClientId.Text == clientId && dialog.RedirectUri.Text == redirect &&
+                        !dialog.SaveButton.IsVisible && !dialog.TrySave(), "Managed tenant details show the policy pill and selectable read-only identifiers");
+                    CaptureWindow(dialog, "policy-tenant-view.png");
+                }
+                finally { dialog.Close(); }
+            });
+            view.EditTenantButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await inspectTenant.Task;
+
+            view.ProfilesTab.IsSelected = true;
+            view.ProfileList.SelectedIndex = 0;
+            view.UpdateLayout();
+            Assert(view.EditProfileButton.IsVisible && view.EditProfileButton.IsEnabled && Equals(view.EditProfileButton.Content, "View profile") &&
+                !view.AddProfileButton.IsVisible && !view.RemoveProfileButton.IsVisible, "A managed profile has a View action");
+            var inspectProfile = Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = OwnedWindows.OfType<ProfileWindow>().Single();
+                try
+                {
+                    Assert(dialog.PolicyBadge.IsVisible && dialog.ProfileName.Text == "Example profile" && dialog.MinimumPinLength.Text == "4" &&
+                        new[] { dialog.ProfileName, dialog.MinimumPinLength, dialog.GeneratedPinLength, dialog.MessageText }.All(x => x.IsEnabled && x.IsReadOnly) &&
+                        new[] { dialog.ResetProfile, dialog.RandomPin, dialog.ForcePinChange, dialog.AlwaysUv, dialog.EnterpriseAttestation }.All(x => !x.IsEnabled) &&
+                        dialog.MessageText.Text == "Hello {DisplayName}" && !dialog.SaveButton.IsVisible && !dialog.TrySave(),
+                        "Managed profile shows its effective settings and policy pill with no write path");
+                    dialog.MessagePreview.IsExpanded = true;
+                    dialog.UpdateLayout();
+                    Assert(dialog.PreviewText.IsVisible && dialog.PreviewText.Text == "Hello Alex Example", "Read-only handover preview can be expanded");
+                    CaptureWindow(dialog, "policy-profile-view.png");
+                }
+                finally { dialog.Close(); }
+            });
+            view.EditProfileButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await inspectProfile.Task;
+            Assert(!view.Changed && File.ReadAllText(path) == before, "Inspecting managed entries leaves the configuration intact");
+
+            view.AppSettingsTab.IsSelected = true;
+            view.UpdateLayout();
+            view.RestoreBaseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(view.RestoreBaseButton.IsVisible && view.LogBase.Text == AppPreferences.DefaultBase, "Use default restores the log base folder");
+            CaptureWindow(view, "app-settings-default-folder.png");
+        }
+        finally { view.Close(); }
+    }
 
     private void CheckHandoverDialog(RegistrationReceiptCard receipt, string expectedBody)
     {
