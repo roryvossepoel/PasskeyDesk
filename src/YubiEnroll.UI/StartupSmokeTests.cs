@@ -126,6 +126,8 @@ public partial class MainWindow
                     profileDialog.ForcePinChange.IsChecked = true;
                     Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Custom text is unchanged by the first-use setting");
                     profileDialog.ForcePinChange.IsChecked = false;
+                    profileDialog.UpdateLayout();
+                    profileDialog.PreviewText.BringIntoView();
                     CaptureWindow(profileDialog, "profile-handover-preview.png");
                     Assert(profileDialog.TrySave(), "Independent profile can be created");
                 }
@@ -662,6 +664,12 @@ public partial class MainWindow
             VisualDescendants<TextBlock>(SingleReceipt.ReceiptDetails).Any(t => t.Text.Contains(existing.Key.Serial)) &&
             VisualDescendants<TextBlock>(SingleReceipt.ReceiptDetails).Any(t => t.Text.Contains(SelectedUser.UserPrincipalName)),
             "Add a passkey confirms account and serial without a handover action");
+        var additionReceipt = _receipt!;
+        _receipt = additionReceipt with { User = additionReceipt.User with { UserPrincipalName = "" } };
+        ShowEnrollmentResult(0);
+        Assert(VisualDescendants<TextBlock>(SingleReceipt.ReceiptDetails).Any(t => t.Text == additionReceipt.User.Id),
+            "An account without a returned sign-in name is identified by its Entra object ID");
+        _receipt = additionReceipt;
         ShowEnrollmentResult(1, InteractiveFailure.Describe("fido2.ctap.CtapError: CTAP error: 0x33 - PIN_AUTH_INVALID"));
         UpdateLayout();
         Assert(ReceiptOutcomeTitle.IsVisible && ReceiptOutcomeTitle.Text == "Passkey registration failed" && Equals(ReceiptOutcomeBox.Tag, "Error") &&

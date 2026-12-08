@@ -348,7 +348,10 @@ public partial class MainWindow
         details.Children.Clear();
         if (_receiptSuccess && _receipt is { Adding: true } addition)
         {
-            SummaryRow(details, "Account", addition.User.UserPrincipalName);
+            if (string.IsNullOrWhiteSpace(addition.User.UserPrincipalName))
+                SummaryRow(details, "Account object ID", addition.User.Id);
+            else
+                SummaryRow(details, "Account", addition.User.UserPrincipalName);
             SummaryRow(details, "YubiKey serial", addition.Key.Serial);
         }
         else if (_receipt is { } r)
