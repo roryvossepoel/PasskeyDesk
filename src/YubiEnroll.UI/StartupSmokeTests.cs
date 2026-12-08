@@ -124,6 +124,10 @@ public partial class MainWindow
                     Assert(Math.Abs(generated.Y - generateChoice.Y) < 1 && generated.X > generateChoice.X &&
                         Math.Abs(generated.X - minimum.X) < 1 && generateChoice.Y < firstUse.Y && firstUse.Y < minimum.Y,
                         "Generated length shares its checkbox row; the independent minimum follows the first-use choice");
+                    var pinLeft = profileDialog.RandomPin.TranslatePoint(new Point(), profileDialog).X;
+                    Assert(Math.Abs(profileDialog.MinimumLengthLabel.TranslatePoint(new Point(), profileDialog).X - pinLeft) < 1 &&
+                        Math.Abs(profileDialog.MinimumLengthHint.TranslatePoint(new Point(), profileDialog).X - pinLeft) < 1,
+                        "The minimum PIN label and hint align with the section's checkboxes");
                     profileDialog.RandomPin.IsChecked = false;
                     profileDialog.UpdateLayout();
                     Assert(!profileDialog.GeneratedLengthFields.IsVisible && profileDialog.MinimumPinLength.IsVisible &&
@@ -518,6 +522,14 @@ public partial class MainWindow
         CaptureWindow(this, "prerequisites-ready.png");
         await CheckRequirementsAsync(() => Task.FromResult(missing with { Administrator = true }));
         Assert(settings.ManagerStatus.Text == "Missing" && ((System.Windows.Controls.Border)settings.ManagerInfo.Parent).Visibility == System.Windows.Visibility.Collapsed, "Removal is reflected in the prerequisite cards");
+        UpdateLayout();
+        foreach (var (pill, action) in new[] { (settings.EnrollmentStatusPill, settings.EnrollmentAction), (settings.ManagerStatusPill, settings.ManagerAction) })
+        {
+            Assert(action.IsVisible && pill.ActualHeight > 0 && pill.ActualHeight < action.ActualHeight &&
+                Math.Abs(pill.ActualHeight - settings.RuntimeStatusPill.ActualHeight) < 1 &&
+                Math.Abs(Center(pill, this).Y - Center(action, this).Y) < 1,
+                "Missing prerequisite badges match the installed badge height and are centered beside Download");
+        }
         CaptureWindow(this, "prerequisites-missing.png");
         _requirements = null; _startupChecksComplete = false;
         ShowPage(OverviewPage);

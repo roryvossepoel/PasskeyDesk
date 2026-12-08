@@ -40,14 +40,14 @@
     <StackPanel Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="0,6,0,0">
      <CheckBox x:Name="ForcePinChange" Content="Require PIN change at first use"/>
     </StackPanel>
-    <TextBlock x:Name="MinimumLengthLabel" Grid.Row="2" Text="Minimum PIN length" VerticalAlignment="Center" Margin="20,10,16,0"/>
+    <TextBlock x:Name="MinimumLengthLabel" Grid.Row="2" Text="Minimum PIN length" VerticalAlignment="Center" Margin="0,10,16,0"/>
     <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,0">
      <TextBox x:Name="MinimumPinLength" Width="54" Height="32" Padding="6,3" MaxLength="2" AutomationProperties.LabeledBy="{Binding ElementName=MinimumLengthLabel}"
               AutomationProperties.HelpText="{Binding Text, ElementName=MinimumLengthHint}"/>
      <TextBlock Text="characters" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
     </StackPanel>
     <TextBlock x:Name="MinimumLengthHint" Grid.Row="3" Grid.ColumnSpan="2" Text="Enter 4–63 or leave blank to keep the key’s current minimum."
-               Margin="20,4,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+               Margin="0,4,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
    </Grid>
    <TextBlock Text="Advanced settings" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
    <CheckBox x:Name="AlwaysUv" Content="Always require FIDO user verification"/>
