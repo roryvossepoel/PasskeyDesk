@@ -8,12 +8,12 @@
     <Border Style="{StaticResource Card}" Margin="0,0,0,16"><StackPanel>
      <TextBlock Text="Export configuration" Style="{StaticResource SectionTitle}"/>
      <TextBlock x:Name="ExportInstructions" Text="Save your supported tenant and profile settings to a file." TextWrapping="Wrap" Foreground="#617084" Margin="0,8,0,8"/>
-     <Button Content="Export file…" Click="Export_Click" HorizontalAlignment="Left"/>
+     <Button x:Name="ExportFileButton" Content="Export file…" Click="Export_Click" HorizontalAlignment="Left"/>
     </StackPanel></Border>
     <Border x:Name="ImportSection" Style="{StaticResource Card}"><StackPanel>
      <TextBlock Text="Import configuration" Style="{StaticResource SectionTitle}"/>
      <TextBlock x:Name="ImportInstructions" Text="Choose a file, review its contents, then confirm replacement of your current configuration." TextWrapping="Wrap" Foreground="#617084" Margin="0,8,0,12"/>
-     <Button Content="Choose file…" Click="ChooseImport_Click" HorizontalAlignment="Left"/>
+     <Button x:Name="ChooseFileButton" Content="Choose file…" Click="ChooseImport_Click" HorizontalAlignment="Left"/>
      <StackPanel x:Name="ImportReview" Visibility="Collapsed" Margin="0,16,0,0">
       <TextBlock x:Name="ImportFileName" FontWeight="SemiBold" TextWrapping="Wrap"/>
       <TextBlock x:Name="ImportPreview" TextWrapping="Wrap" Margin="0,12,0,12"/>
@@ -105,13 +105,13 @@
      <TextBlock Text="Respond to YubiEnroll prompts in Passkey Desk or in a separate console window." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
      <StackPanel x:Name="TerminalControls"><RadioButton x:Name="EmbeddedChoice" Content="In-app terminal"/><RadioButton x:Name="ExternalChoice" Content="External console" Margin="0,8,0,12"/></StackPanel>
      <Separator Margin="0,20"/>
-     <DockPanel Margin="0,0,12,0">
+     <DockPanel Margin="0,0,12,4">
       <Border DockPanel.Dock="Right" x:Name="HandoverPolicyBadge" Style="{StaticResource VersionPill}"
               Visibility="Collapsed" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="Policy mode"/></Border>
       <TextBlock Text="Handover messages" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
      </DockPanel>
-     <CheckBox x:Name="HandoverChoice" Content="Enable handover messages" Margin="0,8,0,4"/>
-     <TextBlock x:Name="HandoverDescription" Text="Each profile can have its own message. After a successful key setup, you can copy it for the recipient." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,0,0,0"/>
+     <TextBlock x:Name="HandoverDescription" Text="Each profile can have its own message. After a successful key setup, you can copy it for the recipient." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
+     <CheckBox x:Name="HandoverChoice" Content="Enable handover messages" Margin="0,0,0,4"/>
      </StackPanel></ScrollViewer></DockPanel></TabItem>
       <TabItem x:Name="ActivityTab" Header="Activity log"><ContentControl x:Name="ActivityHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
    <TabItem x:Name="RegistrationTab" Header="Registration log"><ContentControl x:Name="RegistrationHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
@@ -129,7 +129,54 @@
      <Border DockPanel.Dock="Right" x:Name="UpdatesPolicyBadge" Style="{StaticResource VersionPill}" Visibility="Collapsed" Margin="10,0,0,0" VerticalAlignment="Center"><TextBlock Text="Policy mode"/></Border>
      <CheckBox x:Name="UpdateChoice" Content="Automatically check for updates" Click="UpdateChoice_Click" HorizontalAlignment="Left" VerticalAlignment="Center"/>
     </DockPanel>
-    <StackPanel Margin="0,20,0,0" Grid.IsSharedSizeScope="True"><TextBlock Text="System requirements" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/><Grid HorizontalAlignment="Left" Margin="8,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="YubiEnroll CLI" VerticalAlignment="Center"/><Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="VersionInfo"/></Border><Border Grid.Column="2" x:Name="EnrollmentStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="EnrollmentStatus" Text="Checking…"/></Border><Button Grid.Column="3" x:Name="EnrollmentAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://www.yubico.com/support/download/#h-yubienroll"/></Grid><Grid HorizontalAlignment="Left" Margin="8,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="YubiKey Manager CLI (ykman)" VerticalAlignment="Center"/><Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerInfo"/></Border><Border Grid.Column="2" x:Name="ManagerStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerStatus" Text="Checking…"/></Border><Button Grid.Column="3" x:Name="ManagerAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://developers.yubico.com/yubikey-manager/Releases/"/></Grid><Grid HorizontalAlignment="Left" Margin="8,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/><ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text=".NET Desktop Runtime (x64)" VerticalAlignment="Center"/><Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeVersion"/></Border><Border Grid.Column="2" x:Name="RuntimeStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeStatus" Text="Installed"/></Border></Grid></StackPanel><TextBlock Text="Help &amp; support" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://github.com/roryvossepoel/PasskeyDesk" Click="Link_Click"><TextBlock Text="Passkey Desk for YubiKeys on GitHub" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://github.com/roryvossepoel/PasskeyDesk/issues" Click="Link_Click"><TextBlock Text="Report an issue" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://docs.yubico.com/software/yubikey/tools/yubienroll/index.html" Click="Link_Click"><TextBlock Text="YubiEnroll CLI documentation" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://docs.yubico.com/software/yubikey/tools/ykman/Using_the_ykman_CLI.html" Click="Link_Click"><TextBlock Text="YubiKey Manager CLI documentation" TextDecorations="Underline"/></Button><TextBlock Text="License &amp; notices" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/><TextBlock TextWrapping="Wrap" Text="Independent MIT-licensed community project. Not affiliated with or endorsed by Yubico. YubiKey and Yubico are trademarks of Yubico. See LICENSE and THIRD-PARTY-NOTICES.md included with the download."/></StackPanel></ScrollViewer></TabItem>
+    <StackPanel Margin="0,20,0,0" Grid.IsSharedSizeScope="True">
+     <TextBlock Text="System requirements" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+     <Grid HorizontalAlignment="Left" Margin="8,4,0,4">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto" SharedSizeGroup="RequirementRow"/>
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/>
+       <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="YubiEnroll CLI" VerticalAlignment="Center"/>
+      <Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="VersionInfo"/></Border>
+      <Border Grid.Column="2" x:Name="EnrollmentStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="EnrollmentStatus" Text="Checking…"/></Border>
+      <Button Grid.Column="3" x:Name="EnrollmentAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://www.yubico.com/support/download/#h-yubienroll"/>
+     </Grid>
+     <Grid HorizontalAlignment="Left" Margin="8,4,0,4">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto" SharedSizeGroup="RequirementRow"/>
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/>
+       <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="YubiKey Manager CLI (ykman)" VerticalAlignment="Center"/>
+      <Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerInfo"/></Border>
+      <Border Grid.Column="2" x:Name="ManagerStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerStatus" Text="Checking…"/></Border>
+      <Button Grid.Column="3" x:Name="ManagerAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://developers.yubico.com/yubikey-manager/Releases/"/>
+     </Grid>
+     <Grid HorizontalAlignment="Left" Margin="8,4,0,4">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto" SharedSizeGroup="RequirementRow"/>
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentName"/>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentVersion"/>
+       <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/>
+       <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Text=".NET Desktop Runtime (x64)" VerticalAlignment="Center"/>
+      <Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeVersion"/></Border>
+      <Border Grid.Column="2" x:Name="RuntimeStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeStatus" Text="Installed"/></Border>
+     </Grid>
+    </StackPanel>
+    <TextBlock Text="Help &amp; support" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://github.com/roryvossepoel/PasskeyDesk" Click="Link_Click"><TextBlock Text="Passkey Desk for YubiKeys on GitHub" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://github.com/roryvossepoel/PasskeyDesk/issues" Click="Link_Click"><TextBlock Text="Report an issue" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://docs.yubico.com/software/yubikey/tools/yubienroll/index.html" Click="Link_Click"><TextBlock Text="YubiEnroll CLI documentation" TextDecorations="Underline"/></Button><Button HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Tag="https://docs.yubico.com/software/yubikey/tools/ykman/Using_the_ykman_CLI.html" Click="Link_Click"><TextBlock Text="YubiKey Manager CLI documentation" TextDecorations="Underline"/></Button><TextBlock Text="License &amp; notices" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/><TextBlock TextWrapping="Wrap" Text="Independent MIT-licensed community project. Not affiliated with or endorsed by Yubico. YubiKey and Yubico are trademarks of Yubico. See LICENSE and THIRD-PARTY-NOTICES.md included with the download."/></StackPanel></ScrollViewer></TabItem>
   </TabControl>
  </DockPanel>
 </Window>

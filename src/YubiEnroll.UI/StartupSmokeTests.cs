@@ -121,9 +121,11 @@ public partial class MainWindow
                     var generateChoice = Center(profileDialog.RandomPin, profileDialog);
                     var firstUse = Center(profileDialog.ForcePinChange, profileDialog);
                     var minimum = Center(profileDialog.MinimumPinLength, profileDialog);
+                    var minimumHint = Center(profileDialog.MinimumLengthHint, profileDialog);
                     Assert(Math.Abs(generated.Y - generateChoice.Y) < 1 && generated.X > generateChoice.X &&
-                        Math.Abs(generated.X - minimum.X) < 1 && generateChoice.Y < firstUse.Y && firstUse.Y < minimum.Y,
-                        "Generated length shares its checkbox row; the independent minimum follows the first-use choice");
+                        Math.Abs(generated.X - minimum.X) < 1 && minimum.Y < minimumHint.Y &&
+                        minimumHint.Y < generateChoice.Y && generateChoice.Y < firstUse.Y,
+                        "The minimum and its hint come first, followed by PIN generation and the first-use change option");
                     var pinLeft = profileDialog.RandomPin.TranslatePoint(new Point(), profileDialog).X;
                     Assert(Math.Abs(profileDialog.MinimumLengthLabel.TranslatePoint(new Point(), profileDialog).X - pinLeft) < 1 &&
                         Math.Abs(profileDialog.MinimumLengthHint.TranslatePoint(new Point(), profileDialog).X - pinLeft) < 1,
@@ -281,6 +283,23 @@ public partial class MainWindow
                 {
                     Assert(settings.SettingsTabs.Items.Count == 6 && settings.TenantList.Items.Count == 1 && settings.ProfileList.Items.Count == 2,
                         "Settings includes app preferences alongside tenant, profile and tool management");
+                    var inspectTransfer = Dispatcher.InvokeAsync(() =>
+                    {
+                        var dialog = Window.GetWindow(settings.TransferIntro) ?? throw new InvalidOperationException("The transfer dialog is missing.");
+                        try
+                        {
+                            dialog.UpdateLayout();
+                            Assert(settings.ExportInstructions.FontSize == settings.FontSize && settings.ImportInstructions.FontSize == settings.FontSize &&
+                                new[] { settings.ExportFileButton, settings.ChooseFileButton }.All(button => button.IsVisible &&
+                                    button.FontSize == settings.TenantTransfer.FontSize && button.FontFamily.Equals(settings.TenantTransfer.FontFamily) &&
+                                    Math.Abs(button.ActualHeight - settings.TenantTransfer.ActualHeight) < 1),
+                                "Import and export instructions and buttons match the typography and button height in Settings");
+                            CaptureWindow(dialog, "settings-import-export.png");
+                        }
+                        finally { dialog.Close(); }
+                    });
+                    settings.TenantTransfer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await inspectTransfer.Task;
                     var transfer = ConfigTransfer.Export(File.ReadAllText(path));
                     var beforePreview = File.ReadAllText(path);
                     settings.PreviewImport(transfer);
@@ -299,7 +318,7 @@ public partial class MainWindow
                     CaptureWindow(settings, "settings-system.png");
                     settings.AppSettingsTab.IsSelected = true;
                     CaptureWindow(settings, "settings-transfer.png");
-                    settings.HandoverDescription.BringIntoView();
+                    settings.HandoverChoice.BringIntoView();
                     CaptureWindow(settings, "settings-terminal-handover.png");
                     settings.AboutTab.IsSelected = true;
                     CaptureWindow(settings, "settings-about.png");
@@ -548,6 +567,11 @@ public partial class MainWindow
                 Math.Abs(Center(pill, this).Y - Center(action, this).Y) < 1,
                 "Missing prerequisite badges match the installed badge height and are centered beside Download");
         }
+        var enrollmentY = Center(settings.EnrollmentStatusPill, this).Y;
+        var managerY = Center(settings.ManagerStatusPill, this).Y;
+        var runtimeY = Center(settings.RuntimeStatusPill, this).Y;
+        Assert(managerY > enrollmentY && Math.Abs((managerY - enrollmentY) - (runtimeY - managerY)) < 1,
+            "Requirement rows are evenly spaced when only the first two have Download buttons");
         CaptureWindow(this, "prerequisites-missing.png");
         _requirements = null; _startupChecksComplete = false;
         ShowPage(OverviewPage);

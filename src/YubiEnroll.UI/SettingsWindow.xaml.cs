@@ -125,7 +125,12 @@ public partial class SettingsWindow : Window
         var content = TransferHolder.Content; TransferHolder.Content = null;
         var scroll = new ScrollViewer { Content = content, Margin = new Thickness(18), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var panel = new DockPanel(); var notice = new TextBlock { Margin = new Thickness(18,4,18,8), TextWrapping = TextWrapping.Wrap }; notice.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Text") { Source = Feedback }); DockPanel.SetDock(notice, Dock.Bottom); panel.Children.Add(notice); panel.Children.Add(scroll); Feedback.Text = "";
-        var dialog = new Window { Title = $"Import / export {ImportScope}", Owner = DialogOwner, Content = panel, Width = 620, Height = 530, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var dialog = new Window
+        {
+            Title = $"Import / export {ImportScope}", Owner = DialogOwner, Content = panel,
+            FontFamily = FontFamily, FontSize = FontSize,
+            Width = 620, Height = 530, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
         try { _transferWindow = dialog; dialog.ShowDialog(); }
         finally { _transferWindow = null; CancelImport_Click(this, e); scroll.Content = null; TransferHolder.Content = content; }
     }
