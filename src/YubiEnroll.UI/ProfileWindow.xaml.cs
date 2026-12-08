@@ -29,7 +29,6 @@ public partial class ProfileWindow : Window
         ProfileName.IsReadOnly = false;
         Handover.Visibility = (policy?.AllowHandoverMessages ?? allowHandoverMessages) ? Visibility.Visible : Visibility.Collapsed;
         MessageText.Text = (profile.HandoverMessage ?? "").ReplaceLineEndings(Environment.NewLine);
-        Handover.IsExpanded = profile.HandoverMessage != null;
         MessageText.TextChanged += (_, _) => UpdatePreview();
 
         UsageText.Text = "Choose this profile during key setup. It can be used with any tenant and a compatible key.";

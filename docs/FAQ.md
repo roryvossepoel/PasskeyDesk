@@ -60,7 +60,7 @@ After each successful registration, the summary identifies the recipient and key
 
 ### How do I configure and copy a handover message?
 
-Enable **Allow handover messages** in App settings. In **Settings → Profiles**, enter the message for each profile and expand **Show preview** to see it with example data. The available fields are `{DisplayName}`, `{UserPrincipalName}`, `{SerialNumber}` and `{Pin}`. Include the first-use PIN instructions that apply to the profile. For example:
+Select **Enable handover messages** in App settings. In **Settings → Profiles**, enter the message for each profile and expand **Show preview** to see it with example data. The available fields are `{DisplayName}`, `{UserPrincipalName}`, `{SerialNumber}` and `{Pin}`. Include the first-use PIN instructions that apply to the profile. For example:
 
 > Hello {DisplayName},  
 > Your YubiKey is ready for pickup. Please bring your staff ID to the service desk.  

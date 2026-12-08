@@ -121,8 +121,10 @@ public partial class MainWindow
                     CaptureWindow(profileDialog, "profile-editor.png");
                     profileDialog.GeneratedPinLength.Text = "10";
                     Assert(profileDialog.ValidationText.Text.Length == 0, "Correcting the PIN length clears the previous validation message");
+                    Assert(profileDialog.MessageText.IsVisible && profileDialog.MessageText.Text.Length == 0 &&
+                        !profileDialog.MessagePreview.IsExpanded, "An empty profile shows the handover editor with its preview collapsed");
                     profileDialog.MessageText.Text = "Hello {DisplayName} / {Pin}";
-                    profileDialog.Handover.IsExpanded = profileDialog.MessagePreview.IsExpanded = true;
+                    profileDialog.MessagePreview.IsExpanded = true;
                     Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Live preview follows this profile's PIN length");
                     profileDialog.ForcePinChange.IsChecked = true;
                     Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Custom text is unchanged by the first-use setting");
@@ -136,6 +138,10 @@ public partial class MainWindow
             });
             Assert(profileDialog.ShowDialog() == true, "Profile dialog closes after save");
             await profileOperation.Task;
+            var savedProfile = new ProfileWindow(ConfigSnapshot.Read(path), "Second profile", allowHandoverMessages: true);
+            Assert(savedProfile.Handover.Visibility == Visibility.Visible && !savedProfile.MessagePreview.IsExpanded &&
+                savedProfile.MessageText.Text == "Hello {DisplayName} / {Pin}", "Reopening a profile shows its saved message independently of the preview");
+            savedProfile.Close();
             await InitializeAsync(root, mockExecutable);
             Assert(Profiles.Items.Count == 2 && _config?.Providers.Count == 1, "Multiple profiles load alongside existing tenant");
             var linkedProfile = "standard";

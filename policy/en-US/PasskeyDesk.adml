@@ -40,7 +40,7 @@
       <string id="ProfileListHelp">Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Use the optional handoverMessage string for the profile text when handover messages are allowed. Use JSON newline escapes in the message. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.</string>
       <string id="LogSettingsLabel">Log settings</string>
       <string id="LogSettingsHelp">Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\Passkey Desk. Generated PINs are saved only with registration logging enabled.</string>
-      <string id="AllowHandoverLabel">Allow handover messages</string>
+      <string id="AllowHandoverLabel">Enable handover messages</string>
       <string id="AllowHandoverHelp">Allow profile messages to be viewed and copied after a successful YubiKey setup. Disabled hides profile message editors and handover actions. When not configured, the local app setting applies and defaults to off.</string>
       <string id="ProfileHandoverVersionLabel">Passkey Desk 0.11.22 or later</string>
       <string id="TerminalLabel">Terminal preference</string>

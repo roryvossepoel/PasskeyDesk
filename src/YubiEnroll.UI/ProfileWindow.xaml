@@ -23,13 +23,16 @@
    <TextBlock Text="Reset before setup" Style="{StaticResource SectionTitle}" Margin="0,8"/>
    <CheckBox x:Name="ResetProfile" Content="Clear existing FIDO passkeys and PIN before setup"/>
    <TextBlock x:Name="ResetWarning" Text="This cannot be undone. The operator must confirm before the selected key is erased." TextWrapping="Wrap" Foreground="#A4262C" Margin="0,5,0,0"/>
-   <Expander x:Name="Handover" Header="Handover message" Margin="0,16,0,8"><StackPanel Margin="8,6,0,0">
-    <Label Target="{Binding ElementName=MessageText}" Content="Message" Padding="0"/>
-    <TextBox x:Name="MessageText" MaxLength="8192" Height="128" Margin="0,3,0,4"
-     AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
-    <TextBlock Text="Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}. Include any first-use PIN instructions in the message." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
-    <Expander x:Name="MessagePreview" Header="Show preview" Margin="0,8,0,0"><TextBlock x:Name="PreviewText" TextWrapping="Wrap" Margin="8" /></Expander>
-   </StackPanel></Expander>
+   <StackPanel x:Name="Handover" Margin="0,16,0,0">
+    <TextBlock x:Name="HandoverHeading" Text="Handover message" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+    <TextBox x:Name="MessageText" AutomationProperties.LabeledBy="{Binding ElementName=HandoverHeading}"
+     MaxLength="8192" Height="128" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+    <TextBlock Text="Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+    <TextBlock Text="Include any first-use PIN instructions in the message." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
+    <Expander x:Name="MessagePreview" Header="Show preview" Margin="0,8,0,0">
+     <TextBlock x:Name="PreviewText" TextWrapping="Wrap" Margin="0,6,0,0"/>
+    </Expander>
+   </StackPanel>
    <TextBlock Text="Compatibility" Style="{StaticResource SectionTitle}" Margin="0,16,0,4"/>
    <TextBlock x:Name="RequirementsText" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
   </StackPanel></ScrollViewer>

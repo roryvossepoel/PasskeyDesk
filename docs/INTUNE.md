@@ -30,7 +30,7 @@ For a line-of-business app upgrade, edit the app and replace its package with th
 
 If an entry is missing, verify assignment and device sync first. If you configured both numbered slots and a JSON list, [check which takes precedence](FAQ.md#can-i-use-slot-10-without-filling-the-earlier-slots).
 
-With Passkey Desk **0.11.22** and its matching templates, **Passkey Desk app settings → Allow handover messages** controls the feature. **Enabled** allows profile messages. **Disabled** hides the editor and all handover actions. **Not configured** uses the local app preference, which defaults to off.
+With Passkey Desk **0.11.23** and its matching templates, **Passkey Desk app settings → Enable handover messages** controls the feature. **Enabled** allows profile messages. **Disabled** hides the editor and all handover actions. **Not configured** uses the local app preference, which defaults to off.
 
 Under **Enrollment & handover → YubiKey profiles**, each of the ten **Configuration profile** forms has an optional **Handover message**. Enter `\n` for line breaks. The **Configuration profiles (JSON)** policy accepts `handoverMessage` with JSON newline escapes. A blank message disables the handover button for that profile. Use a separate profile for each language. [Example profile](../policy/profiles.example.json)
 

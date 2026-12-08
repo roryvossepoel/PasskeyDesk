@@ -90,7 +90,7 @@ policy("LogSettings", "Log settings",
         ("Registration/SaveGeneratedPin", "Save generated PINs", "flag", 1)], "AppSettings", r"AppSettings\Logging")
 handover = sub(policies, "policy", name="AllowHandoverMessages", **{"class": "Machine"},
                key=KEY + r"\AppSettings\Handover", valueName="Enabled",
-               displayName=string("AllowHandoverLabel", "Allow handover messages"),
+               displayName=string("AllowHandoverLabel", "Enable handover messages"),
                explainText=string("AllowHandoverHelp", "Allow profile messages to be viewed and copied after a successful YubiKey setup. Disabled hides profile message editors and handover actions. When not configured, the local app setting applies and defaults to off."))
 sub(handover, "parentCategory", ref="AppSettings")
 sub(support, "definition", name="ProfileHandoverVersion", displayName=string("ProfileHandoverVersionLabel", "Passkey Desk 0.11.22 or later"))
