@@ -71,6 +71,7 @@ public partial class ProfileWindow : Window
     private void UpdateRequirements()
     {
         if (_applying) return;
+        ValidationText.Text = "";
         foreach (var (box, options) in _missing)
         {
             box.Visibility = box.IsChecked.HasValue ? Visibility.Visible : Visibility.Collapsed;

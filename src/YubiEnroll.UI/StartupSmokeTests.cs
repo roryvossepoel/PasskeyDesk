@@ -120,6 +120,7 @@ public partial class MainWindow
                     Assert(!profileDialog.TrySave(), "Profile form rejects generated PIN shorter than minimum");
                     CaptureWindow(profileDialog, "profile-editor.png");
                     profileDialog.GeneratedPinLength.Text = "10";
+                    Assert(profileDialog.ValidationText.Text.Length == 0, "Correcting the PIN length clears the previous validation message");
                     profileDialog.MessageText.Text = "Hello {DisplayName} / {Pin}";
                     profileDialog.Handover.IsExpanded = profileDialog.MessagePreview.IsExpanded = true;
                     Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Live preview follows this profile's PIN length");
