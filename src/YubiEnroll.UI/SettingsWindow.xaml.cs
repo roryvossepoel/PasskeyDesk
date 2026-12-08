@@ -20,7 +20,8 @@ public partial class SettingsWindow : Window
             _policy?.Activity == null ? SaveActivity.IsChecked == true : local.SaveActivity,
             _policy?.Registration == null ? EnabledChoice.IsChecked == true : local.SaveRegistrations,
             _policy?.Registration == null ? SavePinChoice.IsChecked == true : local.SavePins,
-            TerminalManaged ? local.EmbeddedTerminal : EmbeddedChoice.IsChecked == true, local.HandoverTemplate, local.AutomaticUpdateChecks);
+            TerminalManaged ? local.EmbeddedTerminal : EmbeddedChoice.IsChecked == true,
+            _policy?.AllowHandoverMessages != null ? local.AllowHandoverMessages : HandoverChoice.IsChecked == true, local.AutomaticUpdateChecks);
     }
 
     private void ChooseBase_Click(object sender, RoutedEventArgs e)
@@ -63,7 +64,7 @@ public partial class SettingsWindow : Window
             return true;
         }
         catch (Exception ex) when (RegistrationJournal.IsStorageError(ex))
-        { StorageHint.Text = "Could not save logging settings. Check the folder and try again."; return false; }
+        { StorageHint.Text = "Could not save app settings. Check folder access and try again."; return false; }
     }
 
     private async void SettingsTab_Changed(object sender, SelectionChangedEventArgs e)
@@ -133,13 +134,12 @@ public partial class SettingsWindow : Window
     private void RefreshDirty()
     {
         if (_journal == null) return;
-        var dirty = HandoverDirty || (_localPreferences == null ? RegDirty || ActivityDirty : SharedEdits() != _localPreferences) || (!TerminalManaged && _terminal != (EmbeddedChoice.IsChecked == true));
+        var dirty = (_localPreferences == null ? RegDirty || ActivityDirty : SharedEdits() != _localPreferences) || (!TerminalManaged && _terminal != (EmbeddedChoice.IsChecked == true));
         SaveLogSettingsButton.IsEnabled = dirty;
         DirtyHint.Text = dirty ? "Unsaved changes" : "";
         DefaultFolderButton.Visibility = FolderPath.Text == _journal.DefaultLogDirectory ? Visibility.Collapsed : Visibility.Visible;
         ActivityDefault.Visibility = ActivityFolder.Text == _activity.DefaultDirectory ? Visibility.Collapsed : Visibility.Visible;
     }
-    private bool HandoverDirty => _policy?.HandoverTemplate == null && HandoverEditor.Text != HandoverMessage.Template(_policy, _localPreferences);
     private bool RegDirty => !_journal.IsManaged && (EnabledChoice.IsChecked != _journal.Preferences.Enabled || SavePinChoice.IsChecked != _journal.Preferences.SaveGeneratedPin || FolderPath.Text != _journal.Preferences.Directory || RegistrationDays.Text != _journal.Preferences.RetentionDays.ToString());
     private bool ActivityDirty => !_activity.IsManaged && (SaveActivity.IsChecked != _activity.Preferences.Enabled || ActivityFolder.Text != _activity.Preferences.Directory || ActivityDays.Text != _activity.Preferences.RetentionDays.ToString());
     internal bool ConfirmLeavePreferences()
@@ -157,7 +157,7 @@ public partial class SettingsWindow : Window
         ActivitySource.Text = _activity.IsManaged ? "Configured by organization policy" : "Configured for this Windows user";
         RegistrationSource.Text = _journal.IsManaged ? "Configured by organization policy" : "Configured for this Windows user";
         SaveActivity.IsChecked = _activity.Preferences.Enabled; ActivityFolder.Text = _activity.Preferences.Directory; ActivityDays.Text = _activity.Preferences.RetentionDays.ToString();
-        HandoverEditor.Text = HandoverMessage.Template(_policy, _localPreferences);
+        HandoverChoice.IsChecked = _policy?.AllowHandoverMessages ?? _localPreferences?.AllowHandoverMessages ?? false;
         if (_localPreferences != null)
         {
             var effective = _localPreferences.Effective(_policy);
@@ -207,22 +207,15 @@ public partial class SettingsWindow : Window
         VersionInfo.Text = version.StartsWith("YubiEnroll", StringComparison.OrdinalIgnoreCase) ? version : "YubiEnroll: " + version;
         RuntimeVersion.Text = Environment.Version.ToString();
         Attempt(RefreshLists);
-        foreach (var box in new System.Windows.Controls.Primitives.ToggleButton[] { SaveActivity, EnabledChoice, SavePinChoice, EmbeddedChoice, ExternalChoice }) { box.Checked += (_,_) => RefreshDirty(); box.Unchecked += (_,_) => RefreshDirty(); }
+        foreach (var box in new System.Windows.Controls.Primitives.ToggleButton[] { SaveActivity, EnabledChoice, SavePinChoice, EmbeddedChoice, ExternalChoice, HandoverChoice }) { box.Checked += (_,_) => RefreshDirty(); box.Unchecked += (_,_) => RefreshDirty(); }
         foreach (var field in new[] { ActivityFolder, FolderPath, ActivityDays, RegistrationDays }) field.TextChanged += (_,_) => RefreshDirty();
         EmbeddedTerminal = true;
         var managed = new List<string>();
-        HandoverEditor.TextChanged += (_, _) =>
+        HandoverChoice.IsChecked = _policy?.AllowHandoverMessages ?? _localPreferences?.AllowHandoverMessages ?? false;
+        HandoverChoice.IsEnabled = _localPreferences != null && _policy?.AllowHandoverMessages == null;
+        if (_policy?.AllowHandoverMessages != null)
         {
-            HandoverPreview.Text = HandoverMessage.Format(HandoverEditor.Text, "Alex Example", "alex@example.test", "12345678", "012345", true);
-            HandoverFeedback.Text = "";
-            RefreshDirty();
-        };
-        HandoverEditor.Text = HandoverMessage.Template(_policy, _localPreferences);
-        if (_policy?.HandoverTemplate != null)
-        {
-            EditHandoverTemplate.Visibility = Visibility.Collapsed;
             HandoverPolicyBadge.Visibility = Visibility.Visible;
-            HandoverEditor.IsReadOnly = true;
             managed.Add("handover message");
         }
         if (TenantsManaged) { TenantActions.Visibility = Visibility.Collapsed; managed.Add("tenants"); }
@@ -302,24 +295,6 @@ public partial class SettingsWindow : Window
             ImportWarning.Text = $"This replaces only local {ImportScope}. A backup of the current file is saved first.";
             ImportButton.Content = $"Replace {ImportScope}…";
         }
-    }
-
-    private void EditHandoverTemplate_Click(object sender, RoutedEventArgs e)
-    {
-        if (_policy?.HandoverTemplate != null) return;
-        var dialog = new HandoverTemplateWindow(HandoverEditor.Text, text =>
-        {
-            if (_localPreferences != null)
-            {
-                var updated = _localPreferences with { HandoverTemplate = text };
-                updated.Save();
-                _localPreferences = updated;
-                PreferencesSaved?.Invoke(updated);
-            }
-            HandoverEditor.Text = text;
-            RefreshDirty();
-        }) { Owner = DialogOwner };
-        dialog.ShowDialog();
     }
 
     private void OpenActivityFolder_Click(object sender, RoutedEventArgs e) => OpenLogDirectory(_activity.Preferences.Directory);
@@ -478,7 +453,7 @@ public partial class SettingsWindow : Window
     private void EditProfile(string? name) => Attempt(() =>
     {
         RequireEditable(ProfilesManaged, "Configuration profiles are");
-        var dialog = new ProfileWindow(ConfigSnapshot.Read(_path), name, _policy) { Owner = DialogOwner };
+        var dialog = new ProfileWindow(ConfigSnapshot.Read(_path), name, _policy, _localPreferences?.AllowHandoverMessages == true) { Owner = DialogOwner };
         if (dialog.ShowDialog() != true) return;
         ActivityRecorded?.Invoke("Configuration profile saved.");
         Changed = true;

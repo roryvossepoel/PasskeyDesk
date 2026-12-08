@@ -2,7 +2,7 @@
 
 # Passkey Desk for YubiKeys
 
-Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows GUI. You can prepare and register a YubiKey on behalf of a Microsoft Entra ID user, or issue keys to a list of recipients imported from a CSV. After each registration, you can personalise the handover message for the recipient. Already using a YubiKey? Choose **Add a passkey** to register an additional passkey without resetting the key. Its existing passkeys and PIN stay in place.
+Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows GUI. You can prepare and register a YubiKey on behalf of a Microsoft Entra ID user, or issue keys to a list of recipients imported from a CSV. Each enrollment profile can supply an optional handover message for the recipient. Already using a YubiKey? Choose **Add a passkey** to register an additional passkey without resetting the key. Its existing passkeys and PIN stay in place.
 
 **[Download the Windows x64 MSI for 0.11.21](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.21/PasskeyDesk-0.11.21-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
@@ -46,11 +46,11 @@ To make the same tenants and profiles available on multiple workstations, you ca
 1. From **Home**, choose **Set up a YubiKey**. Sign in to the intended tenant and verify the recipient’s sign-in name.
 2. Connect the recipient’s key via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). Select the recipient’s YubiKey in Passkey Desk. Check its serial number and review the profile before confirming. A FIDO reset erases the selected key’s existing FIDO passkeys and PIN.
 3. Follow the prompts. On success, check the recipient and serial number together on the summary, then label the key. If the profile generated a temporary PIN, you can reveal it here.
-4. Choose **Handover message** to review the recipient and instructions. Copy the text or open an email draft for review and sending.
+4. If handover messages are enabled and the profile has a message, choose **Handover message** and select **Copy message** to copy the instructions for this recipient.
 
 ![Illustrated registration summary showing the recipient, key serial, masked temporary PIN and handover action](assets/registration-summary.svg)
 
-[See an example handover message](docs/FAQ.md#does-the-handover-message-send-an-email)
+[See an example handover message](docs/FAQ.md#how-do-i-configure-and-copy-a-handover-message)
 
 ### Issuing several keys?
 

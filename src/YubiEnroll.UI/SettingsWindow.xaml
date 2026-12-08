@@ -107,13 +107,9 @@
      <DockPanel Margin="0,0,12,0">
       <Border DockPanel.Dock="Right" x:Name="HandoverPolicyBadge" Style="{StaticResource VersionPill}"
               Visibility="Collapsed" VerticalAlignment="Center" Margin="10,0,0,0"><TextBlock Text="Policy mode"/></Border>
-      <Button x:Name="EditHandoverTemplate" Click="EditHandoverTemplate_Click" DockPanel.Dock="Right" Content="Edit template…"/>
       <TextBlock Text="Handover message" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
      </DockPanel>
-     <TextBox x:Name="HandoverEditor" Visibility="Collapsed"/>
-     <TextBlock Text="Preview with example data" FontWeight="SemiBold" Margin="0,8,0,4"/>
-     <TextBlock x:Name="HandoverPreview" TextWrapping="Wrap"/>
-     <TextBlock x:Name="HandoverFeedback" TextWrapping="Wrap"/>
+     <CheckBox x:Name="HandoverChoice" Content="Allow handover messages" Margin="0,8,0,4"/>
      </StackPanel></ScrollViewer></DockPanel></TabItem>
       <TabItem x:Name="ActivityTab" Header="Activity log"><ContentControl x:Name="ActivityHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>
    <TabItem x:Name="RegistrationTab" Header="Registration log"><ContentControl x:Name="RegistrationHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/></TabItem>

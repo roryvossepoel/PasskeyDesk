@@ -58,15 +58,17 @@ After each successful registration, the summary identifies the recipient and key
 
 ![Example batch results for two fictional recipients](../assets/batch-example.svg)
 
-### Does the handover message send an email?
+### How do I configure and copy a handover message?
 
-**Copy message** copies the body. **Open email draft** opens the prepared message in the configured mail app so the operator can review and send it. Under **Settings → Profiles**, set the email subject and message for each profile. You can use {DisplayName}, {UserPrincipalName}, {SerialNumber} and {Pin}. Write any first-use PIN instructions in the message. Empty fields use the defaults. For a pickup message, for example:
+Enable **Allow handover messages** in App settings. In **Settings → Profiles**, enter the message for each profile and expand **Show preview** to see it with example data. The available fields are `{DisplayName}`, `{UserPrincipalName}`, `{SerialNumber}` and `{Pin}`. Include the first-use PIN instructions that apply to the profile. For example:
 
 > Hello {DisplayName},  
 > Your YubiKey is ready for pickup. Please bring your staff ID to the service desk.  
 > When you first use the key, choose your own PIN.
 
-Include `{Pin}` only when your handover process calls for including the generated PIN.
+After a successful single or batch setup, choose **Handover message** to read the completed text and **Copy message** to place it on the clipboard. An empty profile message leaves the action disabled. **Add a passkey** shows the account and key serial in its confirmation.
+
+Include `{Pin}` only when issuing a generated PIN. The field is empty when the registration did not return one.
 
 ![Example pickup message in the handover dialog for a fictional recipient](../assets/handover-example.svg)
 
@@ -102,7 +104,7 @@ Open **Settings → Activity log** and search for the serial to find actions suc
 - **Sign-in and enrollment.** Passkey Desk uses Microsoft Entra ID and Microsoft Graph to find recipients and manage their registrations in the selected tenant. YubiEnroll CLI performs enrollment. These operations use the account and key details needed for the task.
 - **Logs and exports.** On a fresh installation with no policy or saved preferences, activity logging, registration logging and saving generated PINs are enabled, with a 30-day log retention period. Logs default to the workstation and can include names, sign-in names, tenant details and key serial numbers. To omit generated PINs from new registration records, turn off **Save generated PINs** before issuing keys. When included, PINs can also appear in registration CSV exports. [Storage locations](#where-does-passkey-desk-store-files-and-which-locations-can-i-change)
 - **Update checks.** When enabled, the app requests release information from GitHub and includes the installed app version in the request. This request contains no tenant, recipient, key or PIN details. [Update check settings](#when-does-the-app-check-for-updates)
-- **Handover.** Choosing **Copy message** places the message on the clipboard. Choosing **Open email draft** passes it to your email app. The template can include the temporary PIN, so review the message before sharing it.
+- **Handover.** Choosing **Copy message** places the displayed text on the Windows clipboard, including the generated PIN if the profile uses that field.
 
 ## Deployment and policy
 

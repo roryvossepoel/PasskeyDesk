@@ -41,7 +41,7 @@ public sealed class EnrollmentProfileLease : IDisposable
     {
         var snapshot = ConfigSnapshot.Read(path);
         var name = "UI-enrollment-" + Guid.NewGuid().ToString("N");
-        var content = ProfileConfigWriter.Build(snapshot.Text, setup with { Name = name, HandoverSubject = null, HandoverMessage = null });
+        var content = ProfileConfigWriter.Build(snapshot.Text, setup with { Name = name, HandoverMessage = null });
         ConfigFileWriter.Save(snapshot, content, keepBackup: false);
         return new(path, snapshot.Text ?? "", content, ConfigReader.Parse(content).Profiles.Single(p => p.Name == name));
     }

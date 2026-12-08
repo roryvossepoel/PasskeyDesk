@@ -10,7 +10,7 @@ public sealed record LogStorage(string BaseFolder, int RetentionDays)
 }
 
 public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool SaveRegistrations, bool SavePins,
-    bool EmbeddedTerminal = true, string? HandoverTemplate = null, bool AutomaticUpdateChecks = true)
+    bool EmbeddedTerminal = true, bool AllowHandoverMessages = false, bool AutomaticUpdateChecks = true)
 {
     public static string SettingsFile => Path.Combine(Path.GetDirectoryName(RegistrationJournal.DefaultSettingsPath)!, "settings.json");
     public static string DefaultBase => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Passkey Desk");
@@ -54,7 +54,7 @@ public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool 
     public AppPreferences Effective(DeskPolicy? policy) => new(policy?.Storage ?? Storage,
         policy?.Activity?.Enabled ?? SaveActivity, policy?.Registration?.Enabled ?? SaveRegistrations,
         policy?.Registration?.SaveGeneratedPin ?? SavePins, policy?.EmbeddedTerminal ?? EmbeddedTerminal,
-        policy?.HandoverTemplate ?? HandoverTemplate, policy?.AutomaticUpdateChecks ?? AutomaticUpdateChecks);
+        policy?.AllowHandoverMessages ?? AllowHandoverMessages, policy?.AutomaticUpdateChecks ?? AutomaticUpdateChecks);
 
     private void Validate()
     {

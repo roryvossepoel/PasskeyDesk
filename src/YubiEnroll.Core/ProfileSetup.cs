@@ -5,7 +5,7 @@ namespace YubiEnroll.Core;
 
 public sealed record ProfileSetup(string Name, bool? Reset = false, int? MinPinLength = 6,
     bool? RequireAlwaysUv = false, bool? RequireEa = false, bool? ForcePinChange = false,
-    bool? RandomPin = true, int? RandomPinLength = 6, string? HandoverSubject = null, string? HandoverMessage = null)
+    bool? RandomPin = true, int? RandomPinLength = 6, string? HandoverMessage = null)
 {
     public ProfileSetup Validate()
     {
@@ -16,13 +16,10 @@ public sealed record ProfileSetup(string Name, bool? Reset = false, int? MinPinL
             throw new ArgumentException("PIN lengths must be between 4 and 63, or empty for the CLI default.");
         if (RandomPin == true && MinPinLength.HasValue && RandomPinLength.HasValue && RandomPinLength < MinPinLength)
             throw new ArgumentException("Generated PIN length cannot be shorter than the minimum PIN length.");
-        var subject = string.IsNullOrWhiteSpace(HandoverSubject) ? null : HandoverSubject.Trim();
         var message = string.IsNullOrWhiteSpace(HandoverMessage) ? null : HandoverMessage.ReplaceLineEndings("\n");
-        if (subject is { Length: > 255 } || subject?.Any(char.IsControl) == true)
-            throw new ArgumentException("The handover subject must fit on one line of up to 255 characters.");
         if (message is { Length: > 8192 })
             throw new ArgumentException("The handover message must contain at most 8192 characters.");
-        return this with { Name = name, HandoverSubject = subject, HandoverMessage = message };
+        return this with { Name = name, HandoverMessage = message };
     }
 }
 
@@ -46,7 +43,6 @@ public static class ProfileConfigWriter
     internal static TomlTable HandoverFields(ProfileSetup setup)
     {
         var fields = new TomlTable();
-        if (setup.HandoverSubject != null) fields["subject"] = setup.HandoverSubject;
         if (setup.HandoverMessage != null) fields["message"] = setup.HandoverMessage;
         return fields;
     }
@@ -73,7 +69,7 @@ public static class ProfileConfigWriter
         string? Text(string key) => !handover.TryGetValue(key, out var v) ? null :
             v as string ?? throw new InvalidDataException($"Handover {key} must be text.");
         return new(name, Flag("reset"), Number("min_pin_length"), Flag("require_always_uv"), Flag("require_ea"),
-            Flag("force_pin_change"), Flag("random_pin"), Number("random_pin_length"), Text("subject"), Text("message")?.ReplaceLineEndings("\n"));
+            Flag("force_pin_change"), Flag("random_pin"), Number("random_pin_length"), Text("message")?.ReplaceLineEndings("\n"));
     }
 
     public static string Build(string? existing, ProfileSetup request, string? editName = null)

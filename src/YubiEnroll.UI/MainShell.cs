@@ -128,7 +128,12 @@ public partial class MainWindow
         if (_hostedWindow is SettingsWindow current) { if (initialTab != null) current.SettingsTabs.SelectedItem = initialTab(current); return; }
         LeaveHostedPage();
         var settings = new SettingsWindow(_configPath, _exePath, _versionText, _registrationJournal, _activityJournal, _inventoryDirty ? null : ProfileKeyForSettings(), _policy, _localPreferences) { EmbeddedTerminal = EmbeddedTerminal };
-        settings.PreferencesSaved += local => _localPreferences = local;
+        settings.PreferencesSaved += local =>
+        {
+            _localPreferences = local;
+            SingleReceipt.SetHandover(SingleHandoverAvailable, _receipt?.Profile.HandoverMessage);
+            BatchReceipt.SetHandover(BatchHandoverAvailable, _batchPolicy?.HandoverMessage);
+        };
         settings.ActivityRecorded += text => Record(text);
         settings.SettingsTabs.SelectedItem = initialTab?.Invoke(settings) ?? settings.TenantsTab; settings.ActivityHost.Content = _activityView;
         settings.PrerequisitesOpened += async () =>

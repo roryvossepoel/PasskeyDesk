@@ -89,7 +89,21 @@ public partial class MainWindow
             var cancelled = cancelDialog.ShowDialog();
             await cancelOperation.Task;
             Assert(cancelled != true && File.ReadAllText(path) == beforeCancel, "Cancel does not change configuration");
-            var profileDialog = new ProfileWindow(ConfigSnapshot.Read(path)) { Owner = this };
+            var localSettings = new AppPreferences(new(root, 30), true, true, false);
+            foreach (bool? managed in new bool?[] { null, false, true })
+            {
+                var machine = DeskPolicy.Read(k => k == @"AppSettings\Handover" && managed.HasValue
+                    ? new Dictionary<string, object?> { ["Enabled"] = managed.Value ? 1 : 0 } : null, root, root);
+                var view = new SettingsWindow(path, mockExecutable, "Mock CLI", _registrationJournal, _activityJournal,
+                    policy: machine, localPreferences: localSettings with { AllowHandoverMessages = managed == false });
+                Assert(view.HandoverChoice.IsChecked == (managed ?? false) && view.HandoverChoice.IsEnabled == (managed == null),
+                    "The effective handover switch reflects policy and locks only while managed");
+                view.Close();
+            }
+            var hiddenProfile = new ProfileWindow(ConfigSnapshot.Read(path));
+            Assert(hiddenProfile.Handover.Visibility == Visibility.Collapsed, "Profile handover editor defaults to hidden");
+            hiddenProfile.Close();
+            var profileDialog = new ProfileWindow(ConfigSnapshot.Read(path), allowHandoverMessages: true) { Owner = this };
             var profileOperation = profileDialog.Dispatcher.InvokeAsync(() =>
             {
                 try
@@ -106,8 +120,13 @@ public partial class MainWindow
                     Assert(!profileDialog.TrySave(), "Profile form rejects generated PIN shorter than minimum");
                     CaptureWindow(profileDialog, "profile-editor.png");
                     profileDialog.GeneratedPinLength.Text = "10";
-                    profileDialog.SubjectText.Text = "Your key is ready";
                     profileDialog.MessageText.Text = "Hello {DisplayName} / {Pin}";
+                    profileDialog.Handover.IsExpanded = profileDialog.MessagePreview.IsExpanded = true;
+                    Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Live preview follows this profile's PIN length");
+                    profileDialog.ForcePinChange.IsChecked = true;
+                    Assert(profileDialog.PreviewText.Text == "Hello Alex Example / 0123456789", "Custom text is unchanged by the first-use setting");
+                    profileDialog.ForcePinChange.IsChecked = false;
+                    CaptureWindow(profileDialog, "profile-handover-preview.png");
                     Assert(profileDialog.TrySave(), "Independent profile can be created");
                 }
                 finally { if (profileDialog.IsVisible) profileDialog.Close(); }
@@ -595,10 +614,21 @@ public partial class MainWindow
         Users.ItemsSource = new[] { new UserCandidate("11111111-2222-3333-4444-555555555555", "Alex Example  alex@example.test  alex@example.test") { DisplayName = "Alex Example", UserPrincipalName = "alex@example.test", Email = "alex@example.test" } }; Users.SelectedIndex = 0;
         EnrollNext_Click(this, e); ApplyInventory(new[] { target }, 0);
         _receipt = new(target.Key, SelectedProvider, SelectedUser, ProfileCompatibility.Managed("PIN") with
-            { HandoverSubject = "Je sleutel is klaar", HandoverMessage = "Beste {DisplayName} / {Pin}" }, "Office key", false);
+            { HandoverMessage = "Beste {DisplayName} / {Pin}" }, "Office key", false);
         _receiptPin = "009876";
+        _localPreferences = new(new(Path.GetTempPath(), 30), true, true, false);
         ShowEnrollmentResult(0);
-        CheckHandoverDialog(SingleReceipt, "Je sleutel is klaar", "Beste Alex Example / 009876");
+        Assert(SingleReceipt.ReceiptCopyHandover.Visibility == Visibility.Collapsed && CreateHandoverDialog(SingleReceipt) == null, "Disabled feature hides and blocks handover");
+        _localPreferences = _localPreferences with { AllowHandoverMessages = true };
+        var originalReceipt = _receipt!;
+        _receipt = originalReceipt with { Profile = originalReceipt.Profile with { HandoverMessage = "  " } };
+        ShowEnrollmentResult(0);
+        Assert(SingleReceipt.ReceiptCopyHandover.Visibility == Visibility.Visible && !SingleReceipt.ReceiptCopyHandover.IsEnabled &&
+            ToolTipService.GetShowOnDisabled(SingleReceipt.ReceiptCopyHandover) && SingleReceipt.ReceiptCopyHandover.ToolTip != null &&
+            CreateHandoverDialog(SingleReceipt) == null, "An empty profile shows a disabled action with an explanatory tooltip");
+        _receipt = originalReceipt;
+        ShowEnrollmentResult(0);
+        CheckHandoverDialog(SingleReceipt, "Beste Alex Example / 009876");
         Assert(SingleReceipt.ReceiptNextStep.Text == "You must change this PIN on first use." && SingleReceipt.ReceiptPin.Text == "••••••" && _receiptPin != null, "Receipt masks the PIN by default");
         SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); Assert(SingleReceipt.ReceiptPin.Text == "009876", "Reveal only on request"); SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         CaptureWindow(this, "enroll-result.png");
@@ -627,6 +657,11 @@ public partial class MainWindow
         Assert(!EnrollButton.IsEnabled, "An existing required PIN change blocks preservation mode");
         ApplyInventory(new[] { existing }, 0);
         _receipt = new(existing.Key, SelectedProvider, SelectedUser, PasskeyAddition.Settings(existing.Capabilities!), existing.Key.RegistrationName, true);
+        ShowEnrollmentResult(0);
+        Assert(SingleReceipt.ReceiptCopyHandover.Visibility == Visibility.Collapsed && CreateHandoverDialog(SingleReceipt) == null &&
+            VisualDescendants<TextBlock>(SingleReceipt.ReceiptDetails).Any(t => t.Text.Contains(existing.Key.Serial)) &&
+            VisualDescendants<TextBlock>(SingleReceipt.ReceiptDetails).Any(t => t.Text.Contains(SelectedUser.UserPrincipalName)),
+            "Add a passkey confirms account and serial without a handover action");
         ShowEnrollmentResult(1, InteractiveFailure.Describe("fido2.ctap.CtapError: CTAP error: 0x33 - PIN_AUTH_INVALID"));
         UpdateLayout();
         Assert(ReceiptOutcomeTitle.IsVisible && ReceiptOutcomeTitle.Text == "Passkey registration failed" && Equals(ReceiptOutcomeBox.Tag, "Error") &&
@@ -927,15 +962,17 @@ public partial class MainWindow
     internal static void TraceStartup(string message) =>
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-smoke-test.txt"), message + Environment.NewLine);
 
-    private void CheckHandoverDialog(RegistrationReceiptCard receipt, string expectedSubject, string expectedBody)
+    private void CheckHandoverDialog(RegistrationReceiptCard receipt, string expectedBody)
     {
         var dialog = CreateHandoverDialog(receipt) ?? throw new InvalidOperationException("Missing handover dialog.");
         try
         {
-            var subject = (TextBox)LogicalTreeHelper.FindLogicalNode(dialog, "HandoverSubject");
             var body = (TextBox)LogicalTreeHelper.FindLogicalNode(dialog, "HandoverBody");
-            Assert(subject.Text == expectedSubject && body.Text == expectedBody,
+            Assert(body.IsReadOnly && body.Text == expectedBody && receipt.ReceiptCopyHandover.IsEnabled,
                 "Handover review uses the registered profile, recipient and generated PIN");
+            var copy = (Button)LogicalTreeHelper.FindLogicalNode(dialog, "CopyHandoverMessage");
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(Clipboard.GetText() == expectedBody, "Copy places exactly the reviewed text on the clipboard");
         }
         finally { dialog.Close(); }
     }

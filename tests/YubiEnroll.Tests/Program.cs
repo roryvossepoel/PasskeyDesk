@@ -338,7 +338,7 @@ var tempRoot = Path.Combine(Path.GetTempPath(), "YubiEnroll-setup-test-" + Guid.
 try
 {
     var preferencesPath = Path.Combine(tempRoot, "preferences", "settings.json");
-    var preferences = AppPreferences.Load(preferencesPath) with { EmbeddedTerminal = false, HandoverTemplate = "Hello {DisplayName}", SavePins = false };
+    var preferences = AppPreferences.Load(preferencesPath) with { EmbeddedTerminal = false, AllowHandoverMessages = true, SavePins = false };
     preferences.Save(preferencesPath);
     Check(AppPreferences.Load(preferencesPath) == preferences, "Logging, terminal and handover choices survive a restart together");
     var tempPath = Path.Combine(tempRoot, "config", "yubienroll.toml");

@@ -7,6 +7,7 @@
   <supportedOn>
     <definitions>
       <definition name="PolicyPreview" displayName="$(string.SupportedVersion)" />
+      <definition name="ProfileHandoverVersion" displayName="$(string.ProfileHandoverVersionLabel)" />
       <definition name="UpdatePolicyVersion" displayName="$(string.UpdatePolicyVersionLabel)" />
       <definition name="ExtendedProfileSlots" displayName="$(string.ExtendedProfileSlotsVersion)" />
     </definitions>
@@ -185,12 +186,15 @@
         </enum>
       </elements>
     </policy>
-    <policy name="Handover" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Handover" displayName="$(string.HandoverLabel)" explainText="$(string.HandoverHelp)" presentation="$(presentation.Handover)">
+    <policy name="AllowHandoverMessages" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Handover" valueName="Enabled" displayName="$(string.AllowHandoverLabel)" explainText="$(string.AllowHandoverHelp)">
       <parentCategory ref="AppSettings" />
-      <supportedOn ref="PolicyPreview" />
-      <elements>
-        <text id="HandoverTemplate" valueName="Template" required="true" maxLength="8192" />
-      </elements>
+      <supportedOn ref="ProfileHandoverVersion" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
     </policy>
     <policy name="Terminal" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Terminal" displayName="$(string.TerminalLabel)" explainText="$(string.TerminalHelp)" presentation="$(presentation.Terminal)">
       <parentCategory ref="AppSettings" />
@@ -287,7 +291,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile1HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile1HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -358,7 +361,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile2HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile2HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -429,7 +431,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile3HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile3HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -500,7 +501,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile4HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile4HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -571,7 +571,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile5HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile5HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -642,7 +641,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile6HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile6HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -713,7 +711,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile7HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile7HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -784,7 +781,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile8HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile8HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -855,7 +851,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile9HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile9HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>
@@ -926,7 +921,6 @@
             </value>
           </item>
         </enum>
-        <text id="Profile10HandoverSubject" valueName="HandoverSubject" required="false" maxLength="255" />
         <text id="Profile10HandoverMessage" valueName="HandoverMessage" required="false" maxLength="8192" />
       </elements>
     </policy>

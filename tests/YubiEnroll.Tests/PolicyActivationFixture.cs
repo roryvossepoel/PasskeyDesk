@@ -5,14 +5,14 @@ internal static class PolicyActivationFixture
     // Independent of the native executable; CI invokes the real providers activate between calls.
     public static void Run(string action, string beforePath, string path)
     {
-        string[] names = ["New key - temporary PIN", "New key - manual PIN", "Add passkey"];
+        string[] names = ["New key - temporary PIN", "New key - generated PIN", "Third test slot"];
         var sections = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
         for (int i = 0; i < names.Length; i++)
             sections[$@"YubiEnroll\Profiles\Profile{i+1}"] = new Dictionary<string, object?> {
                 ["Name"] = names[i], ["MinPinLength"] = 0, ["Reset"] = i < 2 ? 1 : 0,
-                ["HandoverSubject"] = "Key for {DisplayName}", ["HandoverMessage"] = @"Hello {DisplayName}\n{SerialNumber}",
+                ["HandoverMessage"] = @"Hello {DisplayName}\n{SerialNumber}",
                 ["AlwaysUv"] = 0, ["RequireEa"] = 0, ["ForcePinChange"] = i == 0 ? 1 : 0,
-                ["RandomPin"] = i == 0 ? 1 : 0, ["RandomPinLength"] = i == 0 ? 6 : 0 };
+                ["RandomPin"] = i < 2 ? 1 : 0, ["RandomPinLength"] = i < 2 ? 6 : 0 };
         var policy = DeskPolicy.Read(k => sections.GetValueOrDefault(k), "", "");
         if (action == "prepare")
         {

@@ -11,13 +11,12 @@ public partial class ProfileWindow : Window
     private readonly ConfigSnapshot _snapshot;
     private readonly string? _editName;
     private readonly DeskPolicy? _policy;
-    private readonly string? _originalMessage;
     public string? SavedProfileName { get; private set; }
     public string? BackupPath { get; private set; }
 
     private readonly Dictionary<CheckBox, WrapPanel> _missing = new();
     private bool _applying;
-    public ProfileWindow(ConfigSnapshot snapshot, string? editName = null, DeskPolicy? policy = null)
+    public ProfileWindow(ConfigSnapshot snapshot, string? editName = null, DeskPolicy? policy = null, bool allowHandoverMessages = false)
     {
         _policy = policy;
         _snapshot = snapshot;
@@ -28,15 +27,10 @@ public partial class ProfileWindow : Window
         Heading.Text = editName == null ? "New configuration profile" : "Edit configuration profile";
         ProfileName.Text = profile.Name;
         ProfileName.IsReadOnly = false;
-        _originalMessage = profile.HandoverMessage;
-        SubjectText.Text = profile.HandoverSubject ?? "";
-        MessageText.Text = (policy?.HandoverTemplate ?? profile.HandoverMessage ?? "").ReplaceLineEndings(Environment.NewLine);
-        MessageText.IsReadOnly = policy?.HandoverTemplate != null;
-        Handover.IsExpanded = profile.HandoverSubject != null || profile.HandoverMessage != null;
-        HandoverHelp.Text = MessageText.IsReadOnly
-            ? "The message is supplied by organization policy. You can set an email subject for this profile."
-            : "Leave fields empty to use the defaults. Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}. " +
-              "Update your instructions if you change the first-use PIN setting.";
+        Handover.Visibility = (policy?.AllowHandoverMessages ?? allowHandoverMessages) ? Visibility.Visible : Visibility.Collapsed;
+        MessageText.Text = (profile.HandoverMessage ?? "").ReplaceLineEndings(Environment.NewLine);
+        Handover.IsExpanded = profile.HandoverMessage != null;
+        MessageText.TextChanged += (_, _) => UpdatePreview();
 
         UsageText.Text = "Choose this profile during key setup. It can be used with any tenant and a compatible key.";
         foreach (var box in new[] { ResetProfile, AlwaysUv, EnterpriseAttestation, ForcePinChange, RandomPin })
@@ -88,6 +82,14 @@ public partial class ProfileWindow : Window
         var p = new ProfileSetup("", ResetProfile.IsChecked, Length(MinimumPinLength.Text), AlwaysUv.IsChecked,
             EnterpriseAttestation.IsChecked, ForcePinChange.IsChecked, RandomPin.IsChecked, Length(GeneratedPinLength.Text));
         RequirementsText.Text = ProfileCompatibility.Requirements(p);
+        UpdatePreview();
+    }
+
+    private void UpdatePreview()
+    {
+        var length = int.TryParse(GeneratedPinLength.Text, out int n) && n is >= 4 and <= 63 ? n : 6;
+        var pin = RandomPin.IsChecked == true ? string.Concat(Enumerable.Repeat("0123456789", 7))[..length] : "";
+        PreviewText.Text = HandoverMessage.Format(MessageText.Text, "Alex Example", "alex@example.test", "12345678", pin, ForcePinChange.IsChecked == true);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e) => TrySave();
@@ -105,8 +107,7 @@ public partial class ProfileWindow : Window
             }
             var setup = new ProfileSetup(ProfileName.Text, ResetProfile.IsChecked, Number(MinimumPinLength.Text),
                 AlwaysUv.IsChecked, EnterpriseAttestation.IsChecked, ForcePinChange.IsChecked,
-                RandomPin.IsChecked, Number(GeneratedPinLength.Text), SubjectText.Text,
-                MessageText.IsReadOnly ? _originalMessage : MessageText.Text).Validate();
+                RandomPin.IsChecked, Number(GeneratedPinLength.Text), MessageText.Text).Validate();
             _policy?.CheckProfileRenameOrRemoval(_snapshot, _editName, setup.Name);
             BackupPath = ProfileConfigWriter.Save(_snapshot, setup, _editName);
             SavedProfileName = setup.Name;

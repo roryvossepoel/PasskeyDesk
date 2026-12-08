@@ -27,9 +27,9 @@ def string(id_, value):
 sub(support, "definition", name="PolicyPreview", displayName=string("SupportedVersion", "Passkey Desk 0.11.7 or later"))
 sub(cats, "category", name="PasskeyDesk", displayName=string("CategoryName", "Passkey Desk for YubiKeys"))
 for name, label, parent in [
-    ("CliConfig", "YubiEnroll CLI configuration (TOML)", "PasskeyDesk"),
+    ("CliConfig", "Enrollment & handover", "PasskeyDesk"),
     ("TenantsCategory", "Tenants", "CliConfig"),
-    ("Profiles", "Configuration profiles", "CliConfig"),
+    ("Profiles", "YubiKey profiles", "CliConfig"),
     ("AppSettings", "Passkey Desk app settings", "PasskeyDesk"),
 ]:
     category = sub(cats, "category", name=name, displayName=string(name + "LabelCategory", label))
@@ -79,7 +79,7 @@ for i in range(1, 11):
             ("ClientId", "Client ID", "text", 36), ("RedirectUri", "Redirect URI", "text", 2048)],
            "TenantsCategory", rf"YubiEnroll\Tenants\{name}")
 policy("ProfileList", "Configuration profiles (JSON)",
-       "Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Optional strings handoverSubject and handoverMessage set the email subject and message for this profile. Use JSON newline escapes in the message. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.",
+       "Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Use the optional handoverMessage string for the profile text when handover messages are allowed. Use JSON newline escapes in the message. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.",
        [("ProfilesJson", "Profile list (single-line JSON)", "text", 1048576)], "Profiles", r"YubiEnroll\Profiles")
 policy("LogSettings", "Log settings",
        "Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\\Passkey Desk. Generated PINs are saved only with registration logging enabled.",
@@ -88,9 +88,15 @@ policy("LogSettings", "Log settings",
         ("Activity/Enabled", "Log app activity", "flag", 1),
         ("Registration/Enabled", "Save registration records", "flag", 1),
         ("Registration/SaveGeneratedPin", "Save generated PINs", "flag", 1)], "AppSettings", r"AppSettings\Logging")
-policy("Handover", "Handover message template",
-       r"Set the global handover message. A message set in a managed profile takes precedence. Use \n for line breaks. Fields: {DisplayName}, {UserPrincipalName}, {SerialNumber}, {Pin}.",
-       [("Template", "Message template", "text", 8192)], "AppSettings", r"AppSettings\Handover")
+handover = sub(policies, "policy", name="AllowHandoverMessages", **{"class": "Machine"},
+               key=KEY + r"\AppSettings\Handover", valueName="Enabled",
+               displayName=string("AllowHandoverLabel", "Allow handover messages"),
+               explainText=string("AllowHandoverHelp", "Allow profile messages to be viewed and copied after a successful YubiKey setup. Disabled hides profile message editors and handover actions. When not configured, the local app setting applies and defaults to off."))
+sub(handover, "parentCategory", ref="AppSettings")
+sub(support, "definition", name="ProfileHandoverVersion", displayName=string("ProfileHandoverVersionLabel", "Passkey Desk 0.11.22 or later"))
+sub(handover, "supportedOn", ref="ProfileHandoverVersion")
+sub(sub(handover, "enabledValue"), "decimal", value="1")
+sub(sub(handover, "disabledValue"), "decimal", value="0")
 policy("Terminal", "Terminal preference",
        "App setting only; does not change yubienroll.toml. Choose the preferred terminal. Enrollment with generated PIN capture still uses the in-app terminal. Only the terminal preference becomes read-only. Other settings, tenants and profiles remain editable unless managed separately.",
        [("EmbeddedTerminal", "Terminal", "terminal", 1)], "AppSettings", r"AppSettings\Terminal")
@@ -112,10 +118,9 @@ for i in range(1, 11):
               ("MinPinLength", "Minimum PIN length (0 = no override, otherwise 4–63)", "number", (0, 63, 0)),
               ("ForcePinChange", "Require PIN change at first use", "flag", 0),
               ("AlwaysUv", "Always require user verification", "flag", 0), ("RequireEa", "Require enterprise attestation", "flag", 0),
-              ("HandoverSubject", "Handover email subject (optional)", "optional_text", 255),
               ("HandoverMessage", r"Handover message (optional, use \n for line breaks)", "optional_text", 8192)]
     policy(name, "Configuration profile " + str(i),
-           "Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded. Blank handover fields use the defaults. Use {DisplayName}, {UserPrincipalName}, {SerialNumber} and {Pin} in your text. Write any first-use PIN instructions for this profile.",
+           "Configure one reusable profile in the current user's yubienroll.toml. PIN generation and change on first use control key setup. Recording a generated PIN is a separate app setting under Logging. If any profile slot is configured, the configured slots together replace all profiles. Slots need not be consecutive. Configuration profiles (JSON) overrides all profile slots. Reset is applied only during an operator-initiated key setup, not when this policy is loaded. An empty message disables the handover action for this profile. Use {DisplayName}, {UserPrincipalName}, {SerialNumber} and {Pin} in your text. Write any first-use PIN instructions for this profile.",
            fields, "Profiles", rf"YubiEnroll\Profiles\{name}",
            supported_on="ExtendedProfileSlots" if i > 5 else "PolicyPreview")
 

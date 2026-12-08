@@ -38,17 +38,22 @@ internal static class PolicyTemplateFixture
             var key = A(p,"key");
             if (A(p,"class") != "Machine" || !key.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) || key.Length == prefix.Length)
                 throw new InvalidDataException("Unexpected registry location");
-            if (A(p, "name") == "AutomaticUpdateChecks")
+            if (A(p, "name") is "AutomaticUpdateChecks" or "AllowHandoverMessages")
             {
                 var field = A(p, "valueName");
                 foreach (var state in new[] { "enabledValue", "disabledValue" })
                 {
                     var value = (int)p.Element(ns + state)!.Element(ns + "decimal")!.Attribute("value")!;
-                    var updatePolicy = DeskPolicy.Read(k => k == key[prefix.Length..] ? new Dictionary<string, object?> { [field] = value } : null, "", "");
+                    var policy = DeskPolicy.Read(k => k == key[prefix.Length..] ? new Dictionary<string, object?> { [field] = value } : null, "", "");
                     var enabled = state == "enabledValue";
-                    var local = new AppPreferences(new(Path.GetTempPath(), 30), true, true, true, AutomaticUpdateChecks: !enabled);
-                    check(updatePolicy?.AutomaticUpdateChecks == enabled && local.Effective(updatePolicy).AutomaticUpdateChecks == enabled &&
-                        local.Effective(null).AutomaticUpdateChecks == !enabled, "Update policy overrides only while configured: " + state);
+                    var local = new AppPreferences(new(Path.GetTempPath(), 30), true, true, true,
+                        AllowHandoverMessages: !enabled, AutomaticUpdateChecks: !enabled);
+                    if (A(p, "name") == "AllowHandoverMessages")
+                        check(policy?.AllowHandoverMessages == enabled && local.Effective(policy).AllowHandoverMessages == enabled &&
+                            local.Effective(null).AllowHandoverMessages == !enabled, "Handover policy overrides the local switch: " + state);
+                    else
+                        check(policy?.AutomaticUpdateChecks == enabled && local.Effective(policy).AutomaticUpdateChecks == enabled,
+                            "Update policy overrides only while configured: " + state);
                 }
                 continue;
             }
@@ -72,10 +77,9 @@ internal static class PolicyTemplateFixture
                         scoped.Add(field, (int)selected.Descendants(ns+"decimal").Single().Attribute("value")!); break;
                     case "decimal": scoped.Add(field, (int)input.Attribute("defaultValue")!); break;
                     case "text" when field == "TenantsJson": scoped.Add(field, File.ReadAllText(Path.Combine(folder,"tenants.example.json"))); break;
-                    case "text" when field == "Template": scoped.Add(field, "Hello {DisplayName}"); break;
-                    case "text" when field is "HandoverSubject" or "HandoverMessage":
+                    case "text" when field == "HandoverMessage":
                         check(A(f, "required") == "false" && input.Name == ns + "textBox", "Optional handover field on " + A(p, "name"));
-                        scoped.Add(field, field == "HandoverSubject" ? A(p, "name") + " subject" : @"Hello {DisplayName}\n{Pin}");
+                        scoped.Add(field, @"Hello {DisplayName}\n{Pin}");
                         break;
                     case "text" when field == "ProfilesJson": scoped.Add(field, File.ReadAllText(Path.Combine(folder,"profiles.example.json"))); break;
                     case "text" when field is "TenantId" or "ClientId": scoped.Add(field, Guid.NewGuid().ToString()); break;
@@ -92,7 +96,7 @@ internal static class PolicyTemplateFixture
             {
                 // App-only policy must not even resolve the user's CLI configuration path.
                 DeskPolicy.Synchronize(single, () => throw new InvalidDataException("App settings attempted to access TOML"));
-                check(single!.Storage != null || single.Activity != null || single.Registration != null || single.EmbeddedTerminal.HasValue || single.HandoverTemplate != null,
+                check(single!.Storage != null || single.Activity != null || single.Registration != null || single.EmbeddedTerminal.HasValue,
                     "App-settings policy affects only the app: " + A(p,"name"));
             }
             else
@@ -103,7 +107,7 @@ internal static class PolicyTemplateFixture
                     "One logging policy supplies storage, retention and all logging switches");
             foreach (var section in sections) values.Add(section.Key, section.Value);
         }
-        check(policies.Length == 26, "Only concrete settings in template; no master switch");
+        check(policies.Length == 26, "Expected number of published machine policies");
         string target = Path.GetDirectoryName(path)!;
         const string tenantJson = @"YubiEnroll\Tenants", profilesJson = @"YubiEnroll\Profiles";
         var fallbackFile = path + ".slots";
@@ -114,8 +118,8 @@ internal static class PolicyTemplateFixture
         foreach (var profile in slots.Profiles)
         {
             var stored = ProfileConfigWriter.Read(File.ReadAllText(fallbackFile), profile.Name);
-            check(stored.HandoverSubject == profile.Name + " subject" && stored.HandoverMessage == "Hello {DisplayName}\n{Pin}",
-                "Numbered ADMX form round-trips both handover fields for " + profile.Name);
+            check(stored.HandoverMessage == "Hello {DisplayName}\n{Pin}",
+                "Numbered ADMX form round-trips the handover message for " + profile.Name);
         }
         DeskPolicy.Synchronize(ReadWith(profilesJson), () => fallbackFile);
         check(ConfigReader.Read(fallbackFile).Providers.Single().Name == "Pilot tenant" && ConfigReader.Read(fallbackFile).Profiles.Count == 10,
@@ -124,8 +128,8 @@ internal static class PolicyTemplateFixture
         check(ConfigReader.Read(fallbackFile).Providers.Count == 10 && ConfigReader.Read(fallbackFile).Profiles.Single().Name == "Managed PIN",
             "Profile JSON coexists with tenant slots");
         var jsonProfile = ProfileConfigWriter.Read(File.ReadAllText(fallbackFile), "Managed PIN");
-        check(jsonProfile.HandoverSubject == "Your YubiKey is ready" && jsonProfile.HandoverMessage!.Contains("\nYour YubiKey"),
-            "Managed JSON subject and multiline message replace the numbered forms");
+        check(jsonProfile.HandoverMessage!.Contains("\nYour YubiKey"),
+            "Managed JSON multiline message replaces the numbered forms");
         var savedJson = values[profilesJson]["ProfilesJson"];
         values[profilesJson]["ProfilesJson"] = "[]";
         DeskPolicy.Synchronize(ReadWith(), () => fallbackFile);

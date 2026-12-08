@@ -30,6 +30,8 @@ For a line-of-business app upgrade, edit the app and replace its package with th
 
 If an entry is missing, verify assignment and device sync first. If you configured both numbered slots and a JSON list, [check which takes precedence](FAQ.md#can-i-use-slot-10-without-filling-the-earlier-slots).
 
-Install Passkey Desk **0.11.21 or later** before assigning profiles with handover fields. Each **Configuration profile 1–10** form includes optional **Handover email subject** and **Handover message** fields. Use `\n` for line breaks in the form. In **Configuration profiles (JSON)**, use the string properties `handoverSubject` and `handoverMessage` as shown in the [profile example](../policy/profiles.example.json). Use separate profiles for different languages and enter the PIN instructions appropriate to each profile.
+With Passkey Desk **0.11.22** and its matching templates, **Passkey Desk app settings → Allow handover messages** controls the feature. **Enabled** allows profile messages. **Disabled** hides the editor and all handover actions. **Not configured** uses the local app preference, which defaults to off.
 
-A managed profile message takes precedence over the global **Handover message template** policy. That global policy takes precedence over a local profile message. When neither supplies a message, the app uses the local profile message, the local global template or the built-in message, in that order. A blank subject uses the built-in subject.
+Under **Enrollment & handover → YubiKey profiles**, each of the ten **Configuration profile** forms has an optional **Handover message**. Enter `\n` for line breaks. The **Configuration profiles (JSON)** policy accepts `handoverMessage` with JSON newline escapes. A blank message disables the handover button for that profile. Use a separate profile for each language. [Example profile](../policy/profiles.example.json)
+
+The machine switch is the `Enabled` DWORD under `HKLM\Software\Policies\PasskeyDesk\AppSettings\Handover`. The numbered text fields are `HandoverMessage` strings under `HKLM\Software\Policies\PasskeyDesk\YubiEnroll\Profiles\Profile1` through `Profile10`.

@@ -314,7 +314,8 @@ public partial class MainWindow
     {
         InitialPinCell.HidePin();
         BatchReceipt.Tag = null;
-        BatchReceipt.SetPin(null, false, false, false);
+        BatchReceipt.SetPin(null, false, false);
+        BatchReceipt.SetHandover(false, null);
         BatchReceipt.ReceiptDetails.Children.Clear();
         BatchKeys.SelectedItem = null; _registrationResultMessage = ""; StatusText.Text = "";
         if (_batch?.Current == null) { Record("Batch finished."); Stage(BatchStage.Results); } else RenderBatch();
@@ -364,7 +365,8 @@ public partial class MainWindow
         }
         InitialPinCell.HidePin();
         BatchReceipt.Tag = null;
-        BatchReceipt.SetPin(null, false, false, false);
+        BatchReceipt.SetPin(null, false, false);
+        BatchReceipt.SetHandover(false, null);
         BatchReceipt.ReceiptDetails.Children.Clear();
         _batch?.ClearPins();
         _batchReviewRow = null;
@@ -442,8 +444,9 @@ public partial class MainWindow
             SummaryRow(details, "Registration name", target.RegistrationName);
             SummaryRow(details, "Finished", row.Finished?.ToString("g") ?? "—");
             BatchReceipt.SetPin(row.GeneratedPin, _batchPolicy?.ForcePinChange == true,
-                row.GeneratesPin == true, BatchHandoverAvailable);
+                row.GeneratesPin == true);
         }
+        BatchReceipt.SetHandover(BatchHandoverAvailable, _batchPolicy?.HandoverMessage);
         BatchHandoffReview.Visibility = Visible(row.NeedsReview);
         BatchChoose.Visibility = Visible(pending); BatchHandoff.Visibility = Visible(!pending);
         BatchLogNotice.Text = _registrationResultMessage;

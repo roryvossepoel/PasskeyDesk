@@ -327,7 +327,8 @@ public partial class MainWindow
     {
         _receipt = null; _receiptSuccess = false; _receiptPin = null;
         SingleReceipt.ReceiptDetails.Children.Clear();
-        SingleReceipt.SetPin(null, false, false, false);
+        SingleReceipt.SetPin(null, false, false);
+        SingleReceipt.SetHandover(false, null);
     }
     private void ShowEnrollmentResult(int? code, string detail = "")
     {
@@ -345,7 +346,12 @@ public partial class MainWindow
         _enrollStep = EnrollmentResultStep; EnrollmentResultText.Text = message; StatusText.Text = "";
         var details = SingleReceipt.ReceiptDetails;
         details.Children.Clear();
-        if (_receipt is { } r)
+        if (_receiptSuccess && _receipt is { Adding: true } addition)
+        {
+            SummaryRow(details, "Account", addition.User.UserPrincipalName);
+            SummaryRow(details, "YubiKey serial", addition.Key.Serial);
+        }
+        else if (_receipt is { } r)
         {
             RegistrationRows(details, r.Key, r.Adding, r.Profile.Name, r.Tenant, r.User);
             SummaryRow(details, "Registration name", r.Name);
@@ -353,7 +359,8 @@ public partial class MainWindow
         }
         var issued = _receiptSuccess && _receipt is { Adding: false };
         SingleReceipt.SetPin(issued ? _receiptPin : null, issued && _receipt?.Profile.ForcePinChange == true,
-            issued && _receipt?.Profile.RandomPin == true, SingleHandoverAvailable);
+            issued && _receipt?.Profile.RandomPin == true);
+        SingleReceipt.SetHandover(SingleHandoverAvailable, _receipt?.Profile.HandoverMessage);
         EnrollmentScroll.ScrollToTop(); RenderWizard();
     }
 }

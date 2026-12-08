@@ -19,12 +19,12 @@ public sealed class DeskPolicy
     public LogStorage? Storage { get; private init; }
     public bool? AutomaticUpdateChecks { get; private init; }
     public bool? EmbeddedTerminal { get; }
-    public string? HandoverTemplate { get; private init; }
+    public bool? AllowHandoverMessages { get; private init; }
     public bool ManagesTenants => _tenants != null;   // An explicit [] is a managed empty list.
     public bool ManagesProfiles => _profiles != null;
     private readonly TenantSetup[]? _tenants;
     private readonly ProfileSetup[]? _profiles;
-    private static readonly string[] ProfileFields = ["Name", "Reset", "MinPinLength", "AlwaysUv", "RequireEa", "ForcePinChange", "RandomPin", "RandomPinLength", "HandoverSubject", "HandoverMessage"];
+    private static readonly string[] ProfileFields = ["Name", "Reset", "MinPinLength", "AlwaysUv", "RequireEa", "ForcePinChange", "RandomPin", "RandomPinLength", "HandoverMessage"];
 
     private DeskPolicy(TenantSetup[]? tenants, ProfileSetup[]? profiles, ActivityPreferences? activity,
         RegistrationLogPreferences? registration, bool? embedded) =>
@@ -97,9 +97,9 @@ public sealed class DeskPolicy
         var updates = Open(@"AppSettings\Updates");
         bool? automaticUpdates = updates.HasAny("Enabled") ? updates.Flag("Enabled") : null;
         var handover = Open(@"AppSettings\Handover");
-        var template = handover.HasAny("Template") ? handover.Required("Template").Replace(@"\n", Environment.NewLine) : null;
-        if (automaticUpdates == null && logStorage == null && template == null && tenants == null && profiles == null && activity == null && registration == null && terminal == null) return null;
-        return new(tenants, profiles, activity, registration, terminal) { HandoverTemplate = template, Storage = logStorage, AutomaticUpdateChecks = automaticUpdates };
+        bool? allowHandover = handover.HasAny("Enabled") ? handover.Flag("Enabled") : null;
+        if (automaticUpdates == null && logStorage == null && allowHandover == null && tenants == null && profiles == null && activity == null && registration == null && terminal == null) return null;
+        return new(tenants, profiles, activity, registration, terminal) { AllowHandoverMessages = allowHandover, Storage = logStorage, AutomaticUpdateChecks = automaticUpdates };
     }
 
     private static TenantSetup[]? ReadTenantSlots(Func<string, Section> open)
@@ -136,7 +136,7 @@ public sealed class DeskPolicy
             if (!fromJson) message = message?.Replace(@"\n", "\n");
             return new ProfileSetup(slot.Required("Name"), slot.Flag("Reset"), Length("MinPinLength"),
                 slot.Flag("AlwaysUv"), slot.Flag("RequireEa"), slot.Flag("ForcePinChange"),
-                slot.Flag("RandomPin"), Length("RandomPinLength"), slot.OptionalText("HandoverSubject"), message).Validate();
+                slot.Flag("RandomPin"), Length("RandomPinLength"), message).Validate();
         }
         catch (ArgumentException ex) { throw new InvalidDataException($"{context}: {ex.Message}", ex); }
     }
@@ -174,9 +174,10 @@ public sealed class DeskPolicy
                 var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                 foreach (var field in item.EnumerateObject())
                 {
+                    if (field.Name == "handoverSubject") continue;
                     object? value = field.Name switch
                     {
-                        "name" or "handoverSubject" or "handoverMessage" when field.Value.ValueKind == JsonValueKind.String => field.Value.GetString(),
+                        "name" or "handoverMessage" when field.Value.ValueKind == JsonValueKind.String => field.Value.GetString(),
                         "minPinLength" or "randomPinLength" when field.Value.ValueKind == JsonValueKind.Number &&
                             field.Value.TryGetInt32(out var n) => n,
                         "reset" or "alwaysUv" or "requireEa" or "forcePinChange" or "randomPin"

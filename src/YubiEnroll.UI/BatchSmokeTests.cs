@@ -10,6 +10,7 @@ public partial class MainWindow
     private async Task TestBatchPageAsync()
     {
         var e = new RoutedEventArgs();
+        _localPreferences = new(new(System.IO.Path.GetTempPath(), 30), true, true, false, AllowHandoverMessages: true);
         _addPasskey = false; _enrollStep = 0;
         ShowPage(PreparePage);
         BatchOpen_Click(this, e);
@@ -70,7 +71,7 @@ public partial class MainWindow
         RenderBatch();
         Assert(BatchHandoff.IsVisible && !BatchRegister.IsVisible && VisualDescendants<TextBlock>(BatchReceipt.ReceiptDetails).Any(text => text.Text.Contains(key.Serial)), "Handoff stays on the completed recipient");
         UpdateLayout();
-        CheckHandoverDialog(BatchReceipt, "Your key is ready", "Hello Alex Example / 004815");
+        CheckHandoverDialog(BatchReceipt, "Hello Alex Example / 004815");
         var handoffValue = BatchReceipt.ReceiptPin;
         Assert(handoffValue.IsVisible && handoffValue.Text == "••••••", "The current recipient's handoff PIN starts masked");
         BatchReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
@@ -128,6 +129,19 @@ public partial class MainWindow
         ManageBack_Click(this, e);
         Assert(BatchPage.IsVisible && ReferenceEquals(_batch, reviewBatch) && BatchInstructions.Text.Contains("NFC reset") &&
             reviewBatch.Rows[0].GeneratedPin == "004815", "Returning to the batch preserves its queue and session PINs");
+        var issuedBatch = new EnrollmentBatch(batch.Tenant, batch.Profile, [a, b]);
+        issuedBatch.Start(a, key, status.Pin, _batchPolicy!);
+        issuedBatch.Complete(0, "004815");
+        issuedBatch.Advance();
+        issuedBatch.Start(b, second.Key, status.Pin, _batchPolicy!);
+        issuedBatch.Complete(0, "006729");
+        _batch = issuedBatch;
+        var issuedProfile = _batchPolicy!;
+        _batchPolicy = issuedProfile with { HandoverMessage = "{UserPrincipalName} / {SerialNumber} / {Pin}" };
+        Stage(BatchStage.Issue);
+        CheckHandoverDialog(BatchReceipt, $"{b.UserPrincipalName} / {second.Key.Serial} / 006729");
+        _batchPolicy = issuedProfile;
+        issuedBatch.ClearPins();
         reviewBatch.ClearPins(); _batch = batch; Stage(BatchStage.Results);
         CaptureWindow(this, "batch-results.png");
         BatchOpen_Click(this, e);

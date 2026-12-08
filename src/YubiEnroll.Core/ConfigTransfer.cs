@@ -33,8 +33,16 @@ public static class ConfigTransfer
                 }
             result[key] = target;
         }
-        if (profiles && source.TryGetValue(ProfileConfigWriter.HandoverSection, out var handovers))
-            result[ProfileConfigWriter.HandoverSection] = handovers;
+        if (profiles)
+        {
+            var messages = new TomlTable();
+            foreach (var profile in config.Profiles)
+            {
+                var fields = ProfileConfigWriter.HandoverFields(ProfileConfigWriter.Read(source, profile.Name));
+                if (fields.Count > 0) messages[profile.Name] = fields;
+            }
+            if (messages.Count > 0) result[ProfileConfigWriter.HandoverSection] = messages;
+        }
         // Tenant-only files may refer to a managed profile by name, without exporting its settings.
         return ValidateImport(Toml.FromModel(result), profiles ? null : config.Profiles.Select(p => p.Name).ToHashSet(StringComparer.Ordinal));
     }
@@ -127,8 +135,8 @@ public static class ConfigTransfer
         }
         foreach (var (name, value) in ProfileConfigWriter.Table(model, ProfileConfigWriter.HandoverSection))
             if (!config.Profiles.Any(profile => profile.Name == name) || value is not TomlTable fields ||
-                fields.Keys.Any(key => key is not ("subject" or "message")))
-                throw new InvalidDataException("A profile handover must reference an imported profile and contain only subject or message.");
+                fields.Keys.Any(key => key != "message"))
+                throw new InvalidDataException("A profile handover must reference an imported profile and contain only the message field.");
         if (model.ContainsKey("active_provider") && !config.Providers.Any(x => x.Name == config.ActiveProvider))
             throw new InvalidDataException("Active provider must refer to an imported tenant.");
         if (config.Providers.Count == 0 && config.Profiles.Count == 0) throw new InvalidDataException("No tenants or profiles found.");
