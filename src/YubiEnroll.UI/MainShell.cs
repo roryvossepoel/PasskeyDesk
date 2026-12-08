@@ -67,7 +67,7 @@ public partial class MainWindow
         if (_busy) return;
         if ((page == OverviewPage || page == PreparePage || page == ResetPage || page == BatchPage) && RequirementsBlockTasks) page = StartupPage;
         if (page == LocalPage && (!_smokeTest || _startupChecksComplete) &&
-            (_requirements?.Administrator != true || !_requirements.Manager.Ready)) page = StartupPage;
+            (_requirements?.Administrator != true || !_requirements.Manager.Installed)) page = StartupPage;
         if (LocalPage.Visibility == Visibility.Visible && page != LocalPage) ResetLocalPage();
         if (ManagePage.Visibility == Visibility.Visible && page != ManagePage) ResetManagement();
         if (page != HostedPage && _hostedWindow is SettingsWindow current && !current.ConfirmLeavePreferences()) return;
@@ -127,7 +127,7 @@ public partial class MainWindow
         if (_busy) return;
         if (_hostedWindow is SettingsWindow current) { if (initialTab != null) current.SettingsTabs.SelectedItem = initialTab(current); return; }
         LeaveHostedPage();
-        var settings = new SettingsWindow(_configPath, _exePath, _versionText, _registrationJournal, _activityJournal, _inventoryDirty ? null : ProfileKeyForSettings(), _policy, _localPreferences) { EmbeddedTerminal = EmbeddedTerminal };
+        var settings = new SettingsWindow(_configPath, _registrationJournal, _activityJournal, _inventoryDirty ? null : ProfileKeyForSettings(), _policy, _localPreferences) { EmbeddedTerminal = EmbeddedTerminal };
         settings.PreferencesSaved += local =>
         {
             _localPreferences = local;

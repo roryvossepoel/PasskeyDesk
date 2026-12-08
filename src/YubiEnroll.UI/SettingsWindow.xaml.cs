@@ -186,7 +186,7 @@ public partial class SettingsWindow : Window
     private KeyStatus? _profileKey;
     public bool Changed { get; private set; }
 
-    public SettingsWindow(string path, string executable, string version, RegistrationJournal? registrationJournal = null, ActivityJournal? activity = null, KeyStatus? profileKey = null, DeskPolicy? policy = null, AppPreferences? localPreferences = null)
+    public SettingsWindow(string path, RegistrationJournal? registrationJournal = null, ActivityJournal? activity = null, KeyStatus? profileKey = null, DeskPolicy? policy = null, AppPreferences? localPreferences = null)
     {
         _policy = policy;
         _localPreferences = localPreferences;
@@ -208,8 +208,7 @@ public partial class SettingsWindow : Window
 
         RegistrationHost.Content = log;
         MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
-        VersionInfo.Text = version.StartsWith("YubiEnroll", StringComparison.OrdinalIgnoreCase) ? version : "YubiEnroll: " + version;
-        RuntimeVersion.Text = Environment.Version.ToString();
+        RuntimeVersion.Text = Requirements.DesktopRuntimeVersion();
         Attempt(RefreshLists);
         foreach (var box in new System.Windows.Controls.Primitives.ToggleButton[] { SaveActivity, EnabledChoice, SavePinChoice, EmbeddedChoice, ExternalChoice, HandoverChoice }) { box.Checked += (_,_) => RefreshDirty(); box.Unchecked += (_,_) => RefreshDirty(); }
         foreach (var field in new[] { ActivityFolder, FolderPath, ActivityDays, RegistrationDays }) field.TextChanged += (_,_) => RefreshDirty();
@@ -384,14 +383,13 @@ public partial class SettingsWindow : Window
         Set(ManagerStatusPill, ManagerStatus, ManagerInfo, report.Manager);
         void Set(Border pill, TextBlock status, TextBlock version, RequirementCheck check)
         {
-            status.Text = check.Ready ? "Installed" : check.Detail == "Not installed" ? "Missing" : check.Detail.StartsWith("Unsupported") ? "Update required" : "Check required";
-            var match = System.Text.RegularExpressions.Regex.Match(check.Detail, @"version (\d+\.\d+\.\d+)");
+            status.Text = check.Installed ? "Installed" : "Missing";
             var action = pill == EnrollmentStatusPill ? EnrollmentAction : ManagerAction;
-            action.Visibility = check.Ready ? Visibility.Collapsed : Visibility.Visible; action.Content = check.Detail.StartsWith("Unsupported") ? "Update" : "Download";
-            version.Text = match.Success ? match.Groups[1].Value : "—";
-            ((Border)version.Parent).SetValue(VisibilityProperty, match.Success ? Visibility.Visible : Visibility.Collapsed);
+            action.Visibility = check.Installed ? Visibility.Collapsed : Visibility.Visible;
+            version.Text = check.Version ?? "Version unavailable";
+            ((Border)version.Parent).Visibility = check.Installed ? Visibility.Visible : Visibility.Collapsed;
             pill.ToolTip = check.Detail;
-            if (!check.Ready) { pill.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 242, 225)); status.Foreground = System.Windows.Media.Brushes.SaddleBrown; }
+            if (!check.Installed) { pill.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 242, 225)); status.Foreground = System.Windows.Media.Brushes.SaddleBrown; }
             else { pill.Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#EAF4D6")!; status.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#305A14")!; }
         }
     }

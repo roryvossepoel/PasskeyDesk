@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     private bool _busy;
     private string _exePath = "";
     private string _configPath = "";
-    private string _versionText = "";
     private bool _cliReady;
     private Provider? _connectedProvider;
     private bool IsConnected => _connectedProvider != null && Tenants.SelectedItem is Provider p && p == _connectedProvider;
@@ -76,24 +75,15 @@ public partial class MainWindow : Window
 
     private async Task InitializeAsync(string? appDataOverride = null, string? executableOverride = null)
     {
-        _cliReady = false;
         _connectedProvider = null;
         Diagnostics.Clear();
         Details.Clear();
         var issues = new List<string>();
-        string[] candidates = [
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Yubico", "YubiEnroll", "yubienroll.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Yubico", "YubiEnroll", "yubienroll.exe")];
-        _exePath = executableOverride ?? candidates.FirstOrDefault(File.Exists) ?? candidates[0];
+        _exePath = executableOverride ?? Requirements.FindEnrollment();
+        _cliReady = File.Exists(_exePath);
         _configPath = ConfigReader.FindPath(appDataOverride);
-        _versionText = "CLI version not checked";
-        if (File.Exists(_exePath))
+        if (!_cliReady)
         {
-            if (!await RunWithResultAsync(CheckVersionAsync, "Check YubiEnroll version", showDialog: false)) issues.Add(StatusText.Text);
-        }
-        else
-        {
-            _versionText = "YubiEnroll is not installed";
             issues.Add("YubiEnroll prerequisite not found. Install Yubico YubiEnroll in its standard location, then open Settings → Help & About → Required software.");
         }
         // Config loading is independent of executable discovery/version probing. An error in one
@@ -160,15 +150,6 @@ public partial class MainWindow : Window
         UpdateSummary();
 
         Record("Configuration loaded.");
-    }
-
-    private async Task CheckVersionAsync()
-    {
-        var result = await Runner.CaptureWithTimeoutAsync(TimeSpan.FromSeconds(10), "--version");
-        RequireSuccess(result, "Version check");
-        _versionText = result.Output.Trim();
-        _cliReady = true;
-        StatusText.Text = _config == null ? "YubiEnroll found. Load configuration to continue." : SetupOrReadyMessage();
     }
 
     private void Tenant_Changed(object sender, SelectionChangedEventArgs e)

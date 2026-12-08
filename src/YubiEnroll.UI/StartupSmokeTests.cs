@@ -94,7 +94,7 @@ public partial class MainWindow
             {
                 var machine = DeskPolicy.Read(k => k == @"AppSettings\Handover" && managed.HasValue
                     ? new Dictionary<string, object?> { ["Enabled"] = managed.Value ? 1 : 0 } : null, root, root);
-                var view = new SettingsWindow(path, mockExecutable, "Mock CLI", _registrationJournal, _activityJournal,
+                var view = new SettingsWindow(path, _registrationJournal, _activityJournal,
                     policy: machine, localPreferences: localSettings with { AllowHandoverMessages = managed == false });
                 Assert(view.HandoverChoice.IsChecked == (managed ?? false) && view.HandoverChoice.IsEnabled == (managed == null),
                     "The effective handover switch reflects policy and locks only while managed");
@@ -230,7 +230,7 @@ public partial class MainWindow
                 var policy = DeskPolicy.Read(k => scopedValues.GetValueOrDefault(k), Path.Combine(root, "activity-logs"), Path.Combine(root, "registration-logs"));
                 var registration = new RegistrationJournal(Path.Combine(root,"policy-registration.json"), root, policy?.Registration);
                 var activity = new ActivityJournal(Path.Combine(root,"policy-activity.json"), root, policy?.Activity);
-                return new SettingsWindow(path, mockExecutable,"Mock CLI", registration, activity, policy:policy);
+                return new SettingsWindow(path, registration, activity, policy:policy);
             }
             var terminalView = PolicySettings();
             Assert(terminalView.TenantActions.Visibility == Visibility.Visible && terminalView.ProfileActions.Visibility == Visibility.Visible
@@ -275,8 +275,8 @@ public partial class MainWindow
             Assert(!bothView.ProfileTransfer.IsEnabled && !bothView.TenantTransfer.IsEnabled
                 && bothView.ProfilePolicyBadge.Visibility == Visibility.Visible && bothView.TenantPolicyBadge.Visibility == Visibility.Visible, "Both managed lists show only their badge");
             bothView.Close();
-            await TestManagedDetailViewsAsync(root, mockExecutable);
-            var settings = new SettingsWindow(path, mockExecutable, "Mock CLI", _registrationJournal) { Owner = this };
+            await TestManagedDetailViewsAsync(root);
+            var settings = new SettingsWindow(path, _registrationJournal) { Owner = this };
             var settingsOperation = settings.Dispatcher.InvokeAsync(async () =>
             {
                 try
@@ -313,7 +313,7 @@ public partial class MainWindow
                     CaptureWindow(settings, "settings-tenants.png");
                     settings.ProfilesTab.IsSelected = true;
                     CaptureWindow(settings, "settings-profiles.png");
-                    settings.SetRequirements(new RequirementReport(true, new(true, "Installed · version 1.2.0"), new(true, "Installed · version 5.9.2"), mockExecutable));
+                    settings.SetRequirements(new RequirementReport(true, new(true, "1.2.0"), new(true, "5.9.2"), mockExecutable));
                     settings.AboutTab.IsSelected = true;
                     CaptureWindow(settings, "settings-system.png");
                     settings.AppSettingsTab.IsSelected = true;
@@ -336,7 +336,7 @@ public partial class MainWindow
             var connectedBeforeProbe = _connectedProvider;
             var targetBeforeProbe = _selectedKey;
             var inventoryBeforeProbe = _knownKeys;
-            await CheckRequirementsAsync(() => Task.FromResult(new RequirementReport(true, new(true, "YubiEnroll version: 1.2.0"), new(true, "Installed · version 5.9.2"), mockExecutable)));
+            await CheckRequirementsAsync(() => Task.FromResult(new RequirementReport(true, new(true, "1.2.0"), new(true, "5.9.2"), mockExecutable)));
             Assert(connectedBeforeProbe != null && ReferenceEquals(connectedBeforeProbe, _connectedProvider) &&
                 ReferenceEquals(targetBeforeProbe, _selectedKey) && ReferenceEquals(inventoryBeforeProbe, _knownKeys),
                 "Automatic software detection preserves the authenticated tenant and selected target");
@@ -437,13 +437,11 @@ public partial class MainWindow
             TraceStartup("Initializing");
             await InitializeAsync(root, brokenExe);
             TraceStartup(Diagnostics.Text); // Synthetic paths/config only in this explicit test mode.
-            Assert(_config?.Providers.Count == 1, "Executable failure does not prevent configuration loading");
-            Assert(Diagnostics.Text.Contains("Win32Exception") &&
-                Diagnostics.Text.Contains("Step: Check YubiEnroll version") &&
-                !Diagnostics.Text.Contains("Native error: n/a"), "Windows executable failure includes its native error code");
+            Assert(_config?.Providers.Count == 1 && _cliReady && Diagnostics.Text.Length == 0,
+                "Startup loads the configuration without requiring a successful version command");
             TraceStartup("Initializing");
             await InitializeAsync(root, mockExecutable);
-            Assert((StatusText.Text.StartsWith("Ready") || StatusText.Text.StartsWith("Standard user")) && _versionText.Contains("Mock YubiEnroll"), "Normal startup with valid configuration and mock CLI");
+            Assert((StatusText.Text.StartsWith("Ready") || StatusText.Text.StartsWith("Standard user")) && _cliReady, "Normal startup with valid configuration and mock CLI");
             Assert(Diagnostics.Text.Length == 0 && WorkPanel.IsEnabled, "Successful reload clears diagnostics and busy state");
             OpenSettings();
             Assert(HostedPage.Visibility == System.Windows.Visibility.Visible && HostedPage.Content != null, "Settings opens inside the main shell");
@@ -503,10 +501,10 @@ public partial class MainWindow
         Task<CliResult> ReadyVersion(string path)
         {
             calls++;
-            return Task.FromResult(new CliResult(0, calls % 2 == 1 ? "YubiEnroll version: 1.2.0" : "YubiKey Manager (ykman) version: 5.9.2", ""));
+            return Task.FromResult(new CliResult(0, calls % 2 == 1 ? "YubiEnroll version: 1.2.0" : "ykman 6.0.0", ""));
         }
         var missing = await Requirements.ProbeAsync(false, "", "", ReadyVersion);
-        Assert(!missing.Ready && !missing.Enrollment.Ready && !missing.Manager.Ready && calls == 0,
+        Assert(!missing.Ready && !missing.Enrollment.Installed && !missing.Manager.Installed && calls == 0,
             "Missing tools never launch a version probe");
         ShowPage(StartupPage);
         await CheckRequirementsAsync(() => Task.FromResult(missing));
@@ -517,32 +515,33 @@ public partial class MainWindow
         Assert(StartupPage.IsVisible && !PreparePage.IsVisible && !_inventoryLoaded, "Missing requirements route task navigation to recovery without reading keys");
         CaptureWindow(this, "startup-missing.png");
         var toolsReady = await Requirements.ProbeAsync(false, mockExecutable, mockExecutable, ReadyVersion);
-        Assert(!toolsReady.Ready && toolsReady.Enrollment.Ready && toolsReady.Manager.Ready && calls == 2,
+        Assert(!toolsReady.Ready && toolsReady.Enrollment.Installed && toolsReady.Manager.Installed && calls == 2,
             "Installed tools do not bypass the administrator requirement");
         await CheckRequirementsAsync(() => Task.FromResult(toolsReady));
         UpdateLayout();
         Assert(StartupElevate.IsVisible && !StartupRequirements.IsVisible && StartupPage.IsVisible,
             "Standard user sees only the elevation action when both tools are ready");
         CaptureWindow(this, "startup-admin.png");
-        var outdated = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
-            _ => Task.FromResult(new CliResult(0, "YubiKey Manager (ykman) version: 5.8.0", "")));
-        Assert(!outdated.Ready && !outdated.Manager.Ready && outdated.Manager.Detail.Contains("Unsupported"),
-            "Installed unsupported ykman is not reported ready");
+        calls = 0;
+        var otherVersions = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable, _ =>
+            Task.FromResult(new CliResult(0, ++calls == 1 ? "YubiEnroll, version 2.0.0-beta.1+build.2" : "YubiKey Manager (ykman) version: 5.8.0", "")));
+        Assert(otherVersions.Ready && otherVersions.Manager.Version == "5.8.0" && otherVersions.Enrollment.Version == "2.0.0-beta.1+build.2",
+            "Older and prerelease versions are displayed in full without a version threshold");
         var unrecognized = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
             _ => Task.FromResult(new CliResult(0, "unrecognized output", "")));
-        Assert(!unrecognized.Ready && !unrecognized.Enrollment.Ready, "Unrecognized YubiEnroll output is not reported ready");
+        Assert(unrecognized.Ready && unrecognized.Enrollment.Version == null && unrecognized.Manager.Version == null, "Unknown version output does not block installed tools");
         var failed = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
             _ => Task.FromResult(new CliResult(2, "private error marker", "private error marker")));
-        Assert(!failed.Ready && !failed.Manager.Detail.Contains("private error marker"),
-            "Failed version checks are not ready and do not display raw output");
+        Assert(failed.Ready && failed.Manager.Version == null && !failed.Manager.Detail.Contains("private error marker"),
+            "Failed version queries do not hide installed tools or disclose process output");
         var timedOut = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
             _ => Task.FromException<CliResult>(new TimeoutException()));
-        Assert(!timedOut.Ready && timedOut.Enrollment.Detail.Contains("timed out"), "A stalled version probe has an actionable state");
+        Assert(timedOut.Ready && timedOut.Enrollment.Version == null, "A stalled version query does not block startup");
         var ready = toolsReady with { Administrator = true };
         await CheckRequirementsAsync(() => Task.FromResult(ready));
         Assert(OverviewPage.IsVisible && !StartupPage.IsVisible && !_inventoryLoaded,
             "Successful startup opens Home without discovering hardware");
-        var settings = new SettingsWindow(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "absent.toml"), mockExecutable, "Checking…", _registrationJournal);
+        var settings = new SettingsWindow(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "absent.toml"), _registrationJournal);
         Host(settings);
         var prerequisiteVisits = 0;
         settings.PrerequisitesOpened += () => prerequisiteVisits++;
@@ -554,9 +553,21 @@ public partial class MainWindow
         await CheckRequirementsAsync(() => Task.FromResult(ready));
         Assert(ReferenceEquals(_connectedProvider, session) && ReferenceEquals(_knownKeys, inventory) && HostedPage.IsVisible,
             "Returning to Prerequisites checks software without changing login or key inventory");
-        Assert(settings.ManagerInfo.Text.Contains("5.9.2") && settings.VersionInfo.Text == "1.2.0" && settings.EnrollmentStatus.Text == "Installed" && settings.RuntimeVersion.Text.StartsWith("10."),
-            "Prerequisite cards display the latest detected tool status");
+        Assert(settings.ManagerInfo.Text == "6.0.0" && settings.VersionInfo.Text == "1.2.0" &&
+            settings.ManagerStatus.Text == "Installed" && settings.EnrollmentStatus.Text == "Installed" &&
+            !settings.ManagerAction.IsVisible && !settings.EnrollmentAction.IsVisible && settings.RuntimeVersion.Text.Length > 0,
+            "Installed CLI versions including ykman 6.0.0 and the loaded desktop runtime are shown without update actions");
         CaptureWindow(this, "prerequisites-ready.png");
+        settings.SetRequirements(timedOut);
+        Assert(settings.ManagerInfo.Text == "Version unavailable" && settings.ManagerStatus.Text == "Installed" &&
+            !settings.ManagerAction.IsVisible, "A missing version keeps the installed badge and hides the download action");
+        await CheckRequirementsAsync(() => Requirements.ProbeAsync(true, "", mockExecutable,
+            _ => Task.FromResult(new CliResult(0, "ykman 6.0.0", ""))));
+        UpdateLayout();
+        Assert(settings.VersionInfo.Parent is Border { Visibility: Visibility.Collapsed } && settings.EnrollmentAction.IsVisible &&
+            settings.ManagerInfo.Text == "6.0.0" && settings.ManagerStatus.Text == "Installed" && !settings.ManagerAction.IsVisible,
+            "Only the missing YubiEnroll CLI offers a download alongside installed ykman 6.0.0");
+        CaptureWindow(this, "prerequisites-installed-ykman.png");
         await CheckRequirementsAsync(() => Task.FromResult(missing with { Administrator = true }));
         Assert(settings.ManagerStatus.Text == "Missing" && ((System.Windows.Controls.Border)settings.ManagerInfo.Parent).Visibility == System.Windows.Visibility.Collapsed, "Removal is reflected in the prerequisite cards");
         UpdateLayout();
@@ -1059,7 +1070,7 @@ public partial class MainWindow
     internal static void TraceStartup(string message) =>
         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-smoke-test.txt"), message + Environment.NewLine);
 
-    private async Task TestManagedDetailViewsAsync(string root, string mockExecutable)
+    private async Task TestManagedDetailViewsAsync(string root)
     {
         const string tenantId = "11111111-2222-3333-4444-555555555555";
         const string clientId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -1077,7 +1088,7 @@ public partial class MainWindow
         var path = Path.Combine(root, "managed-details.toml");
         DeskPolicy.Synchronize(policy, () => path);
         var before = File.ReadAllText(path);
-        var view = new SettingsWindow(path, mockExecutable, "Mock CLI", _registrationJournal, _activityJournal,
+        var view = new SettingsWindow(path, _registrationJournal, _activityJournal,
             policy: policy, localPreferences: new AppPreferences(new(root, 30), true, true, false)) { Owner = this };
         view.Show();
         try

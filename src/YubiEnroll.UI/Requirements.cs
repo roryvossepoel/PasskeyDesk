@@ -1,17 +1,33 @@
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using YubiEnroll.Core;
 
 namespace YubiEnroll.UI;
 
-internal sealed record RequirementCheck(bool Ready, string Detail);
+internal sealed record RequirementCheck(bool Installed, string? Version = null)
+{
+    public string Detail => !Installed ? "Not installed" :
+        Version is null ? "Installed · version unavailable" : $"Installed · version {Version}";
+}
 internal sealed record RequirementReport(bool Administrator, RequirementCheck Enrollment, RequirementCheck Manager, string EnrollmentPath)
 {
-    public bool Ready => Administrator && Enrollment.Ready && Manager.Ready;
+    public bool Ready => Administrator && Enrollment.Installed && Manager.Installed;
 }
 
 internal static class Requirements
 {
+    internal static string DesktopRuntimeVersion()
+    {
+        // The shared desktop framework can be serviced independently of Microsoft.NETCore.App.
+        var depsFiles = AppContext.GetData("APP_CONTEXT_DEPS_FILES") as string;
+        var desktop = depsFiles?.Split(Path.PathSeparator).FirstOrDefault(path =>
+            string.Equals(Path.GetFileName(path), "Microsoft.WindowsDesktop.App.deps.json", StringComparison.OrdinalIgnoreCase));
+        if (desktop != null && Path.GetDirectoryName(desktop) is string directory)
+            return Path.GetFileName(directory);
+        return typeof(System.Windows.Window).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "Version unavailable";
+    }
+
     internal static string FindEnrollment()
     {
         var candidates = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
@@ -24,28 +40,22 @@ internal static class Requirements
         Func<string, Task<CliResult>>? version = null)
     {
         version ??= path => new CliRunner(path).CaptureWithTimeoutAsync(TimeSpan.FromSeconds(10), "--version");
-        async Task<RequirementCheck> Check(string path, bool isManager)
+        async Task<RequirementCheck> Check(string path)
         {
-            if (path.Length == 0 || !File.Exists(path)) return new(false, "Not installed");
+            if (!File.Exists(path)) return new(false);
             try
             {
                 var result = await version(path);
-                if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.Output))
-                    return new(false, "Installed, but the version check failed");
-                if (isManager)
-                {
-                    try { return new(true, "Installed · version " + KeyResetService.ParseVersion(result.Output)); }
-                    catch (InvalidOperationException) { var detected = Regex.Match(result.Output, @"\b\d+\.\d+\.\d+\b"); return new(false, detected.Success ? $"Unsupported version {detected.Value} · requires 5.9.2 or newer within 5.x" : "Installed, but the version was not recognized"); }
-                }
-                var match = Regex.Match(result.Output.Trim(), @"\AYubiEnroll,?\s+(?:version:?\s*)?(?<version>\d+\.\d+\.\d+)(?:[-+][A-Za-z0-9.]+)?\z", RegexOptions.IgnoreCase);
-                return match.Success ? new(true, "Installed · version " + match.Groups["version"].Value) :
-                    new(false, "Installed, but the YubiEnroll version was not recognized");
+                if (result.ExitCode != 0) return new(true);
+                var output = string.IsNullOrWhiteSpace(result.Output) ? result.Error : result.Output;
+                var firstLine = new StringReader(output.TrimStart()).ReadLine() ?? "";
+                var match = Regex.Match(firstLine, @"(?<![\w.])v?(?<version>\d+(?:\.\d+)+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?)(?![\w.+-])");
+                return new(true, match.Success ? match.Groups["version"].Value : null);
             }
-            catch (TimeoutException) { return new(false, "Installed, but the version check timed out"); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-            { return new(false, "Installed, but the tool could not be started"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException or TimeoutException)
+            { return new(File.Exists(path)); }
         }
-        var checks = await Task.WhenAll(Check(enrollment, false), Check(manager, true));
+        var checks = await Task.WhenAll(Check(enrollment), Check(manager));
         return new(administrator, checks[0], checks[1], enrollment);
     }
 }

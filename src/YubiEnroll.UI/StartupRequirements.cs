@@ -76,7 +76,7 @@ public partial class MainWindow
         try
         {
             var report = await (probe?.Invoke() ?? Requirements.ProbeAsync(IsAdministrator(), Requirements.FindEnrollment(), YubiEnroll.Core.KeyResetService.FindExecutable()));
-            _exePath = report.EnrollmentPath; _versionText = report.Enrollment.Detail; _cliReady = report.Enrollment.Ready;
+            _exePath = report.EnrollmentPath; _cliReady = report.Enrollment.Installed;
             _requirements = report;
             RenderRequirements(report);
             if (_hostedWindow is SettingsWindow settings) settings.SetRequirements(report);
@@ -100,10 +100,10 @@ public partial class MainWindow
         var normal = new SolidColorBrush(Color.FromRgb(38, 50, 56));
         var attention = new SolidColorBrush(Color.FromRgb(133, 64, 24));
         StartupAdminStatus.Foreground = report.Administrator ? normal : attention;
-        StartupEnrollStatus.Foreground = report.Enrollment.Ready ? normal : attention;
-        StartupManagerStatus.Foreground = report.Manager.Ready ? normal : attention;
+        StartupEnrollStatus.Foreground = report.Enrollment.Installed ? normal : attention;
+        StartupManagerStatus.Foreground = report.Manager.Installed ? normal : attention;
         StartupElevate.Visibility = report.Administrator ? Visibility.Collapsed : Visibility.Visible;
-        StartupRequirements.Visibility = report.Enrollment.Ready && report.Manager.Ready ? Visibility.Collapsed : Visibility.Visible;
+        StartupRequirements.Visibility = report.Enrollment.Installed && report.Manager.Installed ? Visibility.Collapsed : Visibility.Visible;
         StartupFeedback.Text = report.Administrator ? "" : "Restarting opens the Windows permission prompt. Using a different administrator account loads that account’s configuration and sign-in. ";
     }
 }
