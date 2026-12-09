@@ -270,13 +270,13 @@
      <TextBlock x:Name="BatchTotals" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
      <DataGrid x:Name="BatchRows" Style="{StaticResource BatchTable}" MaxHeight="520" CanUserResizeColumns="True"
                HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Issuance results"><DataGrid.Columns>
-       <DataGridTextColumn Header="Display name" Binding="{Binding User.DisplayName}" Width="1.1*" MinWidth="118" ElementStyle="{StaticResource BatchCellText}"/>
-       <DataGridTextColumn Header="Sign-in name (UPN)" Binding="{Binding User.UserPrincipalName}" Width="1.4*" MinWidth="165" ElementStyle="{StaticResource BatchCellText}"/>
-       <DataGridTextColumn Header="Serial number" Binding="{Binding Serial}" Width="113" MinWidth="90" ElementStyle="{StaticResource BatchCellText}"/>
-       <DataGridTemplateColumn Header="PIN" Width="116" MinWidth="104" CanUserSort="False">
-        <DataGridTemplateColumn.CellTemplate><DataTemplate><local:InitialPinCell Margin="10,4" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+       <DataGridTextColumn Header="Display name" Binding="{Binding User.DisplayName}" Width="1.1*" MinWidth="110" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTextColumn Header="Sign-in name (UPN)" Binding="{Binding User.UserPrincipalName}" Width="1.4*" MinWidth="154" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTextColumn Header="Serial" Binding="{Binding Serial}" Width="0.58*" MinWidth="84" ElementStyle="{StaticResource BatchCellText}"/>
+       <DataGridTemplateColumn Header="PIN" Width="SizeToCells" MinWidth="100" CanUserSort="False">
+        <DataGridTemplateColumn.CellTemplate><DataTemplate><local:InitialPinCell Margin="6,4" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
        </DataGridTemplateColumn>
-       <DataGridTemplateColumn Header="Result" Width="SizeToCells" MinWidth="112"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <DataGridTemplateColumn Header="Result" Width="SizeToCells" MinWidth="104"><DataGridTemplateColumn.CellTemplate><DataTemplate>
         <StackPanel VerticalAlignment="Center">
         <Border Padding="8,3" Margin="8,3" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Center"><Border.Style><Style TargetType="Border"><Setter Property="Background" Value="#EDF1F2"/>
          <Style.Triggers><DataTrigger Binding="{Binding StatusLabel}" Value="Registered"><Setter Property="Background" Value="#EAF3D7"/></DataTrigger><DataTrigger Binding="{Binding StatusLabel}" Value="Check required"><Setter Property="Background" Value="#FFF1CE"/></DataTrigger></Style.Triggers></Style></Border.Style>
@@ -287,7 +287,7 @@
          </StackPanel>
         </StackPanel>
        </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-       <DataGridTemplateColumn x:Name="BatchHandoverColumn" Header="Handover" Width="112" MinWidth="104" Visibility="Collapsed">
+       <DataGridTemplateColumn x:Name="BatchHandoverColumn" Header="Handover" Width="92" MinWidth="90" Visibility="Collapsed">
         <DataGridTemplateColumn.CellTemplate><DataTemplate>
          <Button x:Name="ResultHandover" Content="Message…" Margin="4" Padding="6,4" Style="{StaticResource QuietButton}"
                  Click="CopyHandover_Click" Visibility="Collapsed" ToolTip="View handover message"

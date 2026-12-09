@@ -171,6 +171,13 @@ public partial class MainWindow
         UpdateLayout();
         CaptureWindow(this, "batch-results.png");
         Assert(HandoverActions().Length == 2 && BatchAgain.IsVisible, "Each issued key offers a message at the end of the batch");
+        if (BatchRows.ActualWidth >= 668)
+        {
+            var messageButton = HandoverActions().First();
+            var right = messageButton.TranslatePoint(new Point(messageButton.ActualWidth, 0), BatchRows).X;
+            Assert(right <= BatchRows.ActualWidth && VisualDescendants<ScrollViewer>(BatchRows).First().ScrollableWidth < 1,
+                "The full handover action fits alongside the serial and PIN at the default column widths");
+        }
         BatchSearch.Text = b.UserPrincipalName.ToUpperInvariant();
         UpdateLayout();
         var selected = HandoverActions().Single();
