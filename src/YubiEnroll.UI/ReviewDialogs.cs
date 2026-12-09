@@ -54,7 +54,7 @@ public partial class MainWindow
         dialog.Content = body;
         body.Children.Add(ReviewText($"Reset {target.Model} · serial {target.Serial}?", 18));
         dialog.ResizeMode = ResizeMode.NoResize;
-        body.Children.Add(ReviewText($"{tenant.Name} · {user.DisplayName}\\n{(string.IsNullOrWhiteSpace(user.UserPrincipalName) ? user.Id : user.UserPrincipalName)}"));
+        body.Children.Add(ReviewText($"{tenant.Name} · {user.DisplayName}\n{(string.IsNullOrWhiteSpace(user.UserPrincipalName) ? user.Id : user.UserPrincipalName)}"));
         var warning = ReviewText("This permanently erases all FIDO passkeys and the PIN on this key before registering it for this account.");
         warning.Foreground = Brushes.Firebrick;
         body.Children.Add(warning);

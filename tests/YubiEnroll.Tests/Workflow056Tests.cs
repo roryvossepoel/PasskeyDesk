@@ -52,7 +52,7 @@ internal static class Workflow056Tests
             check(journal.Complete(second, 0, "001234"), "PIN preference is snapshotted at enrollment start");
             var saved = new RegistrationJournal(path).Read().Single(r => r.AttemptId == second!.Record.AttemptId);
             check(saved.GeneratedPin == "001234" && RegistrationJournal.Csv([saved], includePins: true).Contains("\"'001234\""), "Opted-in generated PIN is in the registration row and CSV as text");
-            check(!RegistrationJournal.Csv([saved]).Contains("Generated PIN") && !RegistrationJournal.Csv([saved]).Contains("001234\\\""),
+            check(!RegistrationJournal.Csv([saved]).Contains("Generated PIN") && !RegistrationJournal.Csv([saved]).Contains("001234\""),
                 "Exports omit the PIN column by default");
             journal.Configure(true, folder, true);
             var third = journal.Begin(record with { AttemptId = Guid.NewGuid() })!;

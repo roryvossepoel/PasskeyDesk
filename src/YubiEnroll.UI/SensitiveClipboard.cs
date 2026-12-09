@@ -52,7 +52,7 @@ internal static class SensitiveClipboard
             if (!EmptyClipboard()) throw new ExternalException();
             // The exclusion and Unicode text are published under the same clipboard lock.
             Set(exclude, [1, 0, 0, 0]);
-            Set(13, System.Text.Encoding.Unicode.GetBytes(text + "\\0"));
+            Set(13, System.Text.Encoding.Unicode.GetBytes(text + "\0"));
             sequence = GetClipboardSequenceNumber();
             deadline = Environment.TickCount64 + LifetimeMs;
             Timer.Start();
