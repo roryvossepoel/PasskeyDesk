@@ -31,7 +31,13 @@ public partial class MainWindow
     {
         _batchStage = stage;
         BatchScroll.ScrollToTop();
-        if (stage == BatchStage.Results) ApplyBatchResultFilter();
+        if (stage == BatchStage.Results)
+        {
+            // SizeToCells can retain the width of review details from a previous batch.
+            BatchResultColumn.Width = _batch?.Rows.Any(row => row.NeedsReview) == true
+                ? DataGridLength.SizeToCells : new DataGridLength(BatchResultColumn.MinWidth);
+            ApplyBatchResultFilter();
+        }
         RenderBatch();
     }
 

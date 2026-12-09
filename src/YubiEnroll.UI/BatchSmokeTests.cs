@@ -175,8 +175,11 @@ public partial class MainWindow
         {
             var messageButton = HandoverActions().First();
             var right = messageButton.TranslatePoint(new Point(messageButton.ActualWidth, 0), BatchRows).X;
-            Assert(right <= BatchRows.ActualWidth && VisualDescendants<ScrollViewer>(BatchRows).First().ScrollableWidth < 1,
-                "The full handover action fits alongside the serial and PIN at the default column widths");
+            var scroll = VisualDescendants<ScrollViewer>(BatchRows).First().ScrollableWidth;
+            var serial = VisualDescendants<TextBlock>(BatchRows).First(text => text.Text == second.Key.Serial);
+            Assert(right <= BatchRows.ActualWidth && scroll < 1 && serial.ActualHeight <= 26,
+                $"The full handover action fits alongside the serial and PIN at the default column widths " +
+                $"(right {right}, grid {BatchRows.ActualWidth}, scroll {scroll}, serial height {serial.ActualHeight})");
         }
         BatchSearch.Text = b.UserPrincipalName.ToUpperInvariant();
         UpdateLayout();
