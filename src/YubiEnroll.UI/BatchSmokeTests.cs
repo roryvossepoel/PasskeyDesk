@@ -105,24 +105,26 @@ public partial class MainWindow
         UpdateLayout();
         Assert(value.Text == "004815" && BatchResultPinNotice.IsVisible,
             "The PIN remains available for handoff with a notice to record or export it before leaving");
-        bool? ChooseExport(bool keepPins)
+        bool? ChooseExport(bool optIn = false)
         {
-            bool wasChecked = false;
+            bool? initial = null;
+            bool warningVisible = false;
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 var dialog = OwnedWindows.Cast<Window>().Single(window => window.Title == "Export batch results");
                 var choice = VisualDescendants<CheckBox>(dialog).Single();
-                wasChecked = choice.IsChecked == true;
-                choice.IsChecked = keepPins;
+                initial = choice.IsChecked;
+                if (optIn) choice.IsChecked = true;
+                warningVisible = VisualDescendants<TextBlock>(dialog).Any(t => t.Text.Contains("can read the exported PINs"));
                 dialog.DialogResult = true;
             }));
             var include = ChooseBatchPinExport();
-            Assert(wasChecked, "Each export dialog starts with Include PINs checked");
+            Assert(initial == false && warningVisible == optIn, "Each export starts without PINs and warns on explicit opt-in");
             return include;
         }
-        Assert(ChooseExport(false) == false && !batch.Csv(";", false).Contains("004815") &&
-            ChooseExport(true) == true && batch.Csv(";", true).Contains("004815"),
-            "The operator can export batch results with or without PINs while journal PIN logging is off");
+        Assert(ChooseExport() == false && !batch.Csv(";").Contains("004815") &&
+            ChooseExport(optIn: true) == true && batch.Csv(";", true).Contains("004815") && ChooseExport() == false,
+            "An explicit PIN export does not enable PINs for the next export, even with journal PIN logging off");
         BatchSearch.Text = "  ROBIN ";
         UpdateLayout();
         Assert(eye.IsChecked == false && BatchRows.Items.Count == 1 && ReferenceEquals(BatchRows.Items[0], batch.Rows[1]) &&

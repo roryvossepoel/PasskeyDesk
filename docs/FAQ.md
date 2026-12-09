@@ -58,7 +58,7 @@ After each successful registration, check the recipient and serial number and la
 
 The three counters cover the whole batch. Search by name, UPN or serial number and filter by **Registered**, **Check required** or **Skipped**. Review any uncertain registrations in Entra before retrying. Drag a column divider to resize it.
 
-**Export CSV…** exports the matching rows. Clear the search and select **All results** to export the entire batch. When generated PINs are available, clear **Include PINs** to omit them. Leaving it selected writes readable PINs to the CSV.
+**Export CSV…** exports the matching rows. Clear the search and select **All results** to export the entire batch. Each export starts without a PIN column. When generated PINs are available, selecting **Include PINs** writes readable PINs to that file only.
 
 **Start another batch** keeps the tenant and profile when available. It clears the current recipients, results, filters and session PINs. If PIN logging is off, complete any handovers that need those PINs before leaving the results.
 

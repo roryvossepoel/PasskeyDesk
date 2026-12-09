@@ -22,9 +22,19 @@ public partial class MainWindow
         dialog.ResizeMode = ResizeMode.NoResize;
         var body = new StackPanel { Margin = new Thickness(24) };
         dialog.Content = body;
-        var pins = new CheckBox { Content = "Include PINs", IsChecked = true, Margin = new Thickness(0, 0, 0, 8) };
+        var pins = new CheckBox { Content = "Include PINs", IsChecked = false, Margin = new Thickness(0, 0, 0, 8) };
         body.Children.Add(pins);
-        body.Children.Add(ReviewText("With this option selected, the CSV will contain readable PINs for recipients in this batch."));
+        var notice = ReviewText("");
+        void UpdateNotice()
+        {
+            var include = pins.IsChecked == true;
+            notice.Text = include ? "Anyone who opens this CSV can read the exported PINs." : "The CSV will not contain a PIN column.";
+            notice.Foreground = include ? Brushes.Firebrick : (Brush)FindResource("Muted");
+        }
+        pins.Checked += (_, _) => UpdateNotice();
+        pins.Unchecked += (_, _) => UpdateNotice();
+        UpdateNotice();
+        body.Children.Add(notice);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = new Button { Content = "Cancel", IsCancel = true };
         var save = new Button { Content = "Choose file…", IsDefault = true, Style = (Style)FindResource("PrimaryButton") };
