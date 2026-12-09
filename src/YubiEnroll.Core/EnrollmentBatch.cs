@@ -62,6 +62,19 @@ public static class BatchRoster
 }
 
 public enum IssueStatus { Pending, InProgress, Registered, Skipped, CheckRequired }
+
+public readonly record struct BatchResultFilter(string? Search, IssueStatus? Status)
+{
+    public bool Matches(IssuanceRow row)
+    {
+        if (Status.HasValue && row.Status != Status) return false;
+        var term = Search?.Trim();
+        return string.IsNullOrEmpty(term) || row.User.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || row.User.UserPrincipalName.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || row.Serial.Contains(term, StringComparison.Ordinal);
+    }
+}
+
 public sealed record IssuanceRow(UserCandidate User, IssueStatus Status = IssueStatus.Pending, string Serial = "")
 {
     public ResetKey? Target { get; init; }
@@ -142,7 +155,7 @@ public sealed class EnrollmentBatch
         Position++;
     }
 
-    public string Csv(string separator, bool includeInitialPins = false)
+    public string Csv(string separator, bool includeInitialPins = false, BatchResultFilter filter = default)
     {
         static string Cell(string value, bool serial = false)
         {
@@ -154,7 +167,7 @@ public sealed class EnrollmentBatch
         result.Append(header);
         if (includeInitialPins) result.Append(separator).Append("PIN");
         result.AppendLine();
-        foreach (var row in Rows)
+        foreach (var row in Rows.Where(filter.Matches))
         {
             result.Append(string.Join(separator, Cell(Tenant.Name), Cell(Tenant.TenantId), Cell(Profile.Name),
                 Cell(row.User.UserPrincipalName), Cell(row.User.Id), Cell(row.User.DisplayName), Cell(row.Serial, true), Cell(row.StatusLabel)));

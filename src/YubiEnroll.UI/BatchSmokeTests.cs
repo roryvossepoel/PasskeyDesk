@@ -87,9 +87,17 @@ public partial class MainWindow
         ApplyInventory([second], 0); BatchKeys.SelectedValue = second;
         Assert(BatchRegister.IsEnabled, "Removing the issued key unlocks the new serial for the next recipient");
         BatchSkip_Click(this, e);
-        Assert(_batchStage == BatchStage.Results && BatchRows.Items.Count == 2 && BatchTotals.Text.Contains("Skipped"),
+        Assert(_batchStage == BatchStage.Results && BatchRows.Items.Count == 2 && BatchSkipped.Text == "1 Skipped" &&
+            BatchRegistered.Text == "1 Registered" && BatchCheckRequired.Text == "0 Check required" &&
+            BatchRows.CanUserResizeColumns && BatchRows.Columns.All(column => column.CanUserResize),
             "Results distinguish an issued YubiKey from a skipped user");
         UpdateLayout();
+        Button[] HandoverActions() => VisualDescendants<Button>(BatchRows)
+            .Where(button => button.Name == "ResultHandover" && button.IsVisible).ToArray();
+        var handoverAction = HandoverActions().Single();
+        Assert(ReferenceEquals(handoverAction.DataContext, batch.Rows[0]) &&
+            CreateHandoverDialog(new Button { DataContext = batch.Rows[1] }) == null,
+            "Only the registered recipient has a handover action");
         var eye = VisualDescendants<ToggleButton>(BatchRows).Single(button => button.Name == "Reveal" && button.IsVisible);
         var value = VisualDescendants<TextBlock>(BatchRows).Single(text => text.Name == "PinValue" && text.IsVisible);
         Assert(value.Text == "••••••" && ReferenceEquals(eye.DataContext, batch.Rows[0]), "The verified session PIN is masked in batch results with PIN logging off");
@@ -115,7 +123,18 @@ public partial class MainWindow
         Assert(ChooseExport(false) == false && !batch.Csv(";", false).Contains("004815") &&
             ChooseExport(true) == true && batch.Csv(";", true).Contains("004815"),
             "The operator can export batch results with or without PINs while journal PIN logging is off");
-        eye.IsChecked = false;
+        BatchSearch.Text = "  ROBIN ";
+        UpdateLayout();
+        Assert(eye.IsChecked == false && BatchRows.Items.Count == 1 && ReferenceEquals(BatchRows.Items[0], batch.Rows[1]) &&
+            BatchRegistered.Text == "1 Registered" && HandoverActions().Length == 0,
+            "Filtering masks the PIN and preserves full-batch totals");
+        BatchResultStatus.SelectedIndex = 1;
+        Assert(BatchRows.Items.Count == 0 && !BatchExport.IsEnabled, "An empty combined filter prevents export");
+        BatchSearch.Text = "123456";
+        Assert(BatchRows.Items.Count == 1 && ReferenceEquals(BatchRows.Items[0], batch.Rows[0]) && BatchExport.IsEnabled,
+            "Serial search selects the matching registered row");
+        BatchResultStatus.SelectedIndex = 0;
+        BatchSearch.Clear();
         // A contextual Entra review must preserve other recipients' PINs.
         var reviewBatch = new EnrollmentBatch(batch.Tenant, batch.Profile, [a, b]);
         reviewBatch.Start(a, key, status.Pin, _batchPolicy! with { RandomPin = true });
@@ -130,6 +149,13 @@ public partial class MainWindow
         ManageBack_Click(this, e);
         Assert(BatchPage.IsVisible && ReferenceEquals(_batch, reviewBatch) && BatchInstructions.Text.Contains("NFC reset") &&
             reviewBatch.Rows[0].GeneratedPin == "004815", "Returning to the batch preserves its queue and session PINs");
+        BatchNext_Click(this, e);
+        BatchResultStatus.SelectedIndex = 2;
+        UpdateLayout();
+        Assert(BatchCheckRequired.Text == "1 Check required" && BatchRows.Items.Count == 1 &&
+            HandoverActions().Length == 0 && CreateHandoverDialog(new Button { DataContext = reviewBatch.Rows[1] }) == null,
+            "Check required rows can be isolated and cannot generate a handover");
+        BatchResultStatus.SelectedIndex = 0;
         var issuedBatch = new EnrollmentBatch(batch.Tenant, batch.Profile, [a, b]);
         issuedBatch.Start(a, key, status.Pin, _batchPolicy!);
         issuedBatch.Complete(0, "004815");
@@ -141,10 +167,46 @@ public partial class MainWindow
         _batchPolicy = issuedProfile with { HandoverMessage = "{UserPrincipalName} / {SerialNumber} / {Pin}" };
         Stage(BatchStage.Issue);
         CheckHandoverDialog(BatchReceipt, $"{b.UserPrincipalName} / {second.Key.Serial} / 006729");
-        _batchPolicy = issuedProfile;
-        issuedBatch.ClearPins();
-        reviewBatch.ClearPins(); _batch = batch; Stage(BatchStage.Results);
+        BatchNext_Click(this, e);
+        UpdateLayout();
         CaptureWindow(this, "batch-results.png");
+        Assert(HandoverActions().Length == 2 && BatchAgain.IsVisible, "Each issued key offers a message at the end of the batch");
+        BatchSearch.Text = b.UserPrincipalName.ToUpperInvariant();
+        UpdateLayout();
+        var selected = HandoverActions().Single();
+        var message = CreateHandoverDialog(selected) ?? throw new Exception("Missing filtered handover");
+        try
+        {
+            var body = (TextBox)LogicalTreeHelper.FindLogicalNode(message, "HandoverBody");
+            Assert(body.Text == $"{b.UserPrincipalName} / {second.Key.Serial} / 006729",
+                "The filtered row reopens its own handover with the session PIN even when logging is off");
+        }
+        finally { message.Close(); }
+        _localPreferences = _localPreferences! with { AllowHandoverMessages = false };
+        RenderBatch();
+        Assert(BatchHandoverColumn.Visibility == Visibility.Collapsed && CreateHandoverDialog(selected) == null,
+            "Disabling handovers hides and blocks result messages");
+        _localPreferences = _localPreferences with { AllowHandoverMessages = true };
+        _batchPolicy = issuedProfile with { HandoverMessage = "" };
+        RenderBatch();
+        Assert(BatchHandoverColumn.Visibility == Visibility.Collapsed && CreateHandoverDialog(selected) == null,
+            "An empty profile template cannot generate result messages");
+        _batchPolicy = issuedProfile;
+        BatchResultStatus.SelectedIndex = 1;
+        BatchAgain.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert(_batchStage == BatchStage.Users && Equals(BatchTenant.SelectedItem, issuedBatch.Tenant) &&
+            Equals(BatchProfile.SelectedValue, issuedBatch.Profile) && BatchSignedIn && _batchPolicy == issuedProfile,
+            "Another batch retains the signed-in tenant and selected profile");
+        Assert(_batch == null && _verified.Count == 0 && BatchText.Text == "" && !BatchText.CanUndo && !BatchSearch.CanUndo && BatchRows.Items.Count == 0 &&
+            BatchReviewUsers.Items.Count == 0 && BatchKeys.SelectedItem == null && BatchSearch.Text == "" &&
+            BatchResultStatus.SelectedIndex == 0 && issuedBatch.Rows.All(r => r.GeneratedPin == null) &&
+            CreateHandoverDialog(selected) == null, "Another batch clears recipients, keys, filters and session PINs");
+        reviewBatch.ClearPins(); _batch = batch; Stage(BatchStage.Results);
+        _connectedProvider = null;
+        BatchAgain_Click(this, e);
+        Assert(_batchStage == BatchStage.Setup && !BatchToProfile.IsEnabled && Equals(BatchTenant.SelectedItem, batch.Tenant),
+            "Another batch requires reconnection when the session is unavailable");
+        _batch = batch; Stage(BatchStage.Results);
         BatchOpen_Click(this, e);
         Assert(batch.Rows.All(row => row.GeneratedPin == null), "Navigation discards all PINs in the previous batch");
         Assert(_batch == null && _batchStage == BatchStage.Setup && BatchTenant.SelectedIndex == -1 && BatchText.Text == "",

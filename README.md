@@ -54,7 +54,7 @@ To make the same tenants and profiles available on multiple workstations, you ca
 
 ### Issuing several keys?
 
-Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste sign-in names or import a CSV, then review the verified recipients. Complete the registration and handover for each person before choosing **Next user**. When using NFC, leave the reader connected and swap keys between recipients. The results table records which key went to whom and can be exported. [CSV example](docs/FAQ.md#how-do-i-import-a-batch-and-what-if-a-row-is-highlighted) · [Batch results example](docs/FAQ.md#what-happens-between-recipients-in-a-batch)
+Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste sign-in names or import a CSV, then review the verified recipients. Label each registered key before choosing **Next user**. When using NFC, leave the reader connected and swap keys between recipients. In **Batch results**, search for a recipient, reopen a configured handover message or export the filtered rows. **Start another batch** keeps the tenant and profile and clears the previous list. [CSV example](docs/FAQ.md#how-do-i-import-a-batch-and-what-if-a-row-is-highlighted) · [Batch results example](docs/FAQ.md#what-happens-between-recipients-in-a-batch)
 
 ## Manage keys and registrations
 

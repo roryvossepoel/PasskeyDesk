@@ -31,6 +31,7 @@ public partial class MainWindow
     {
         _batchStage = stage;
         BatchScroll.ScrollToTop();
+        if (stage == BatchStage.Results) ApplyBatchResultFilter();
         RenderBatch();
     }
 
@@ -40,19 +41,34 @@ public partial class MainWindow
         if (_batchReviewRow != null && ManagePage.IsVisible) { ShowPage(BatchPage); return; }
         if (RequirementsBlockTasks) { ShowPage(StartupPage); return; }
         if (_addPasskey) { _addPasskey = false; BeginNextKey(); }
+        PrepareBatch();
+        ShowPage(BatchPage);
+    }
+
+    private void BatchAgain_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || !BatchPage.IsVisible || _batchStage != BatchStage.Results || _batch is not { Current: null } completed) return;
+        if (RequirementsBlockTasks) { ShowPage(StartupPage); return; }
+        PrepareBatch(completed.Tenant, completed.Profile);
+        Stage(!BatchSignedIn ? BatchStage.Setup : _batchPolicy == null ? BatchStage.Profile : BatchStage.Users);
+        if (_batchStage == BatchStage.Users) BatchText.Focus();
+    }
+
+    private void PrepareBatch(Provider? tenant = null, EnrollmentProfile? profile = null)
+    {
         ResetBatch();
         _batchLoading = true;
         try
         {
             BatchTenant.ItemsSource = _config?.Providers;
-            BatchTenant.SelectedIndex = -1;
+            BatchTenant.SelectedItem = _config?.Providers.FirstOrDefault(p => p == tenant);
             BatchProfile.ItemsSource = _config?.Profiles.Select(BatchProfileCard).ToArray();
-            BatchProfile.SelectedIndex = -1;
+            BatchProfile.SelectedItem = BatchProfile.Items.OfType<ProfileChoice>().FirstOrDefault(c => c.Compatible && c.Profile == profile);
         }
         finally { _batchLoading = false; }
         ReadBatchProfile();
         BatchKeys.SelectedItem = null;
-        ShowPage(BatchPage);
+        StatusText.Text = "";
     }
 
     private ProfileChoice BatchProfileCard(EnrollmentProfile profile)
@@ -329,10 +345,27 @@ public partial class MainWindow
         else if (_batchStage == BatchStage.Review) Stage(BatchStage.Users);
         else ShowPage(OverviewPage);
     }
+    private BatchResultFilter CurrentBatchFilter => new(BatchSearch.Text,
+        (BatchResultStatus.SelectedItem as ComboBoxItem)?.Tag as IssueStatus?);
+
+    private void BatchFilter_Changed(object sender, RoutedEventArgs e) => ApplyBatchResultFilter();
+
+    private void ApplyBatchResultFilter()
+    {
+        if (_batchStage != BatchStage.Results || _batch is not { } batch) return;
+        InitialPinCell.HidePin();
+        var rows = batch.Rows.Where(CurrentBatchFilter.Matches).ToArray();
+        BatchRows.ItemsSource = rows;
+        BatchTotals.Text = rows.Length == 0 ? "No recipients match these filters." :
+            $"Showing {rows.Length} of {batch.Rows.Count} · Export uses these filters";
+        BatchExport.IsEnabled = rows.Length > 0;
+    }
+
     private void BatchExport_Click(object sender, RoutedEventArgs e)
     {
-        if (_batch == null || _batchStage != BatchStage.Results) return;
-        var includePins = _batch.Rows.Any(r => r.GeneratedPin != null)
+        if (_batch is not { } batch || _batchStage != BatchStage.Results || BatchRows.Items.Count == 0) return;
+        var filter = CurrentBatchFilter;
+        var includePins = batch.Rows.Any(r => filter.Matches(r) && r.GeneratedPin != null)
             ? ChooseBatchPinExport() : false;
         if (includePins == null) return;
         var dialog = new SaveFileDialog { Filter = "CSV file|*.csv", DefaultExt = ".csv", FileName = $"yubikey-batch-{DateTime.Now:yyyyMMdd-HHmmss}.csv" };
@@ -340,7 +373,7 @@ public partial class MainWindow
         try
         {
             var separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator == ";" ? ";" : ",";
-            File.WriteAllText(dialog.FileName, _batch.Csv(separator, includePins.Value), new UTF8Encoding(true));
+            File.WriteAllText(dialog.FileName, batch.Csv(separator, includePins.Value, filter), new UTF8Encoding(true));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, "Could not save this CSV. Check the destination and try again."); }
     }
@@ -375,9 +408,22 @@ public partial class MainWindow
         _batchPolicy = null;
         _verified = [];
         BatchRows.ItemsSource = BatchReviewUsers.ItemsSource = null;
-        BatchText.Clear();
+        ClearBatchInput(BatchSearch);
+        BatchResultStatus.SelectedIndex = 0;
+        ClearBatchInput(BatchText);
+        BatchProblems.Text = "";
+        BatchReviewCount.Text = "";
         BatchKeys.SelectedIndex = -1;
         _registrationResultMessage = "";
+    }
+
+    private static void ClearBatchInput(TextBox input)
+    {
+        // Undo in the next batch must not restore the previous recipient list or search.
+        var allowUndo = input.IsUndoEnabled;
+        input.IsUndoEnabled = false;
+        input.Clear();
+        input.IsUndoEnabled = allowUndo;
     }
 
     private void RenderBatch()
@@ -409,7 +455,8 @@ public partial class MainWindow
         BatchSkip.Visibility = BatchRegister.Visibility = Visible(pendingRecipient);
         BatchNext.Visibility = Visible(handoff);
         BatchBack.Visibility = Visible(!lastHandoff);
-        BatchExport.Visibility = Visible(stage == BatchStage.Results);
+        BatchAgain.Visibility = BatchExport.Visibility = Visible(stage == BatchStage.Results);
+        BatchAgain.IsEnabled = !_busy;
         BatchPinWarning.Text = _batchPolicy?.RandomPin == true && !InitialPinLogging ? BatchPinNotice : "";
         BatchPinWarning.Visibility = Visible(BatchPinWarning.Text.Length != 0);
         SetBackAction(BatchBack, stage is BatchStage.Profile or BatchStage.Users or BatchStage.Review ? "Back" : null,
@@ -418,10 +465,12 @@ public partial class MainWindow
         if (_batch is not { } batch) return;
         if (stage == BatchStage.Results)
         {
-            BatchRows.ItemsSource = batch.Rows;
+            BatchHandoverColumn.Visibility = Visible(BatchResultHandoverEnabled);
             BatchResultPinNotice.Visibility = Visible(!InitialPinLogging && batch.Rows.Any(r => r.GeneratedPin != null));
             BatchResultPinNotice.Text = "PIN logging is off. Record or export any PINs you need before leaving this page.";
-            BatchTotals.Text = $"Batch complete · {batch.Rows.Count} of {batch.Rows.Count} recipients processed.  " + string.Join("  ·  ", batch.Rows.GroupBy(r => r.StatusLabel).Select(g => $"{g.Count()} {g.Key}"));
+            BatchRegistered.Text = $"{batch.Rows.Count(r => r.Status == IssueStatus.Registered)} Registered";
+            BatchCheckRequired.Text = $"{batch.Rows.Count(r => r.NeedsReview)} Check required";
+            BatchSkipped.Text = $"{batch.Rows.Count(r => r.Status == IssueStatus.Skipped)} Skipped";
             return;
         }
         if (batch.Current is not { } row || stage != BatchStage.Issue) return;
@@ -462,8 +511,12 @@ public partial class MainWindow
         else
         {
             BatchOutcome.Text = registered ? $"{BatchNumber.Text} · Registration successful" : $"{row.StatusLabel} · Serial {row.Serial} · {row.User.UserPrincipalName}";
-            BatchInstructions.Text = row.Status == IssueStatus.Registered ? "Label and hand over this YubiKey and its PIN before moving on." :
-                row.ReviewReason + " Check this user’s registrations in Entra before retrying.";
+            BatchInstructions.Text = registered switch
+            {
+                false => row.ReviewReason + " Check this user’s registrations in Entra before retrying.",
+                true when BatchResultHandoverEnabled => "Label this YubiKey now. You can reopen its handover message in Batch results.",
+                _ => "Label and hand over this YubiKey and its PIN before moving on."
+            };
             BatchNext.Content = batch.Position + 1 == batch.Rows.Count ? "View results" : "Next user";
         }
     }

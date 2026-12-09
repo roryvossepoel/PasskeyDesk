@@ -54,7 +54,13 @@ If **Check users** reports “no unique exact match”, check the highlighted si
 
 ### What happens between recipients in a batch?
 
-After each successful registration, the summary identifies the recipient and key serial. Label the key and complete the handover while that recipient is on screen. Choose **Next user** to continue. After the last recipient, **View results** shows the batch outcome and offers a CSV export.
+After each successful registration, check the recipient and serial number and label the key. Choose **Next user** to continue. After the last recipient, choose **View results**. If handover messages are enabled and the profile has a message, choose **Message…** on any registered row to reopen it before leaving the batch.
+
+The three counters cover the whole batch. Search by name, UPN or serial number and filter by **Registered**, **Check required** or **Skipped**. Review any uncertain registrations in Entra before retrying. Drag a column divider to resize it.
+
+**Export CSV…** exports the matching rows. Clear the search and select **All results** to export the entire batch. When generated PINs are available, clear **Include PINs** to omit them. Leaving it selected writes readable PINs to the CSV.
+
+**Start another batch** keeps the tenant and profile when available. It clears the current recipients, results, filters and session PINs. If PIN logging is off, complete any handovers that need those PINs before leaving the results.
 
 ![Example batch results for two fictional recipients](../assets/batch-example.svg)
 

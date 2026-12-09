@@ -66,6 +66,19 @@ internal static class EnrollmentBatchTests
         handoff.Advance();
         check(handoff.Rows[0].GeneratedPin == "012345" && handoff.Rows[1].GeneratedPin == "543210",
             "A multi-recipient batch keeps each verified PIN with its own recipient without a journal");
+        var recipient = new BatchResultFilter(" B@EXAMPLE ", IssueStatus.Registered);
+        check(handoff.Rows.Where(recipient.Matches).Single().User == b &&
+            handoff.Rows.Where(new BatchResultFilter("eXamPle", null).Matches).Count() == 2 &&
+            handoff.Rows.Where(new BatchResultFilter("=eXa", null).Matches).Single().User == a &&
+            handoff.Rows.Where(new BatchResultFilter("0012", null).Matches).Single().User == a,
+            "Search accepts a partial display name, UPN or serial and ignores case and surrounding spaces");
+        check(!handoff.Rows.Any(new BatchResultFilter("543210", null).Matches) &&
+            !handoff.Rows.Any(new BatchResultFilter("321", IssueStatus.Skipped).Matches),
+            "Filters combine with search and never match a PIN");
+        var subset = Parse(handoff.Csv(";", true, recipient), ";");
+        check(subset.Count == 2 && subset[1][3] == b.UserPrincipalName && subset[1][6] == "'321" &&
+            subset[1][8] == "'543210" && !handoff.Csv(";", false, recipient).Contains("543210"),
+            "A filtered export includes only the selected recipient and respects the PIN choice");
         foreach (var state in Enum.GetValues<FidoPinState>().Where(s => s != FidoPinState.NotSet))
             Reject(() => batch.Start(a, key, state, setup), "Only an explicit unset PIN is eligible");
         batch.Start(a, key, FidoPinState.NotSet, setup with { RandomPin = true });
@@ -84,6 +97,8 @@ internal static class EnrollmentBatchTests
             "The report preserves unknown outcomes and text serials and contains no PINs");
         check(batch.Rows[0].GeneratedPin == "004681" && batch.Rows[1].GeneratedPin == null,
             "Only the verified successful recipient has a temporary batch PIN, without any journal");
+        check(batch.Rows.Where(new BatchResultFilter("", IssueStatus.CheckRequired).Matches).Single().User == b,
+            "Unconfirmed outcomes remain separately filterable for review");
         foreach (var separator in new[] { ";", "," })
         {
             var plain = Parse(batch.Csv(separator, includeInitialPins: false), separator);

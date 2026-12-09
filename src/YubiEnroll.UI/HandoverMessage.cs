@@ -10,6 +10,7 @@ public partial class MainWindow
     private bool HandoverEnabled => _policy?.AllowHandoverMessages ?? _localPreferences?.AllowHandoverMessages ?? false;
     private bool SingleHandoverAvailable => HandoverEnabled && _receiptSuccess && _receipt is { Adding: false };
     private bool BatchHandoverAvailable => HandoverEnabled && _batch?.Current is { Status: IssueStatus.Registered };
+    private bool BatchResultHandoverEnabled => HandoverEnabled && !string.IsNullOrWhiteSpace(_batchPolicy?.HandoverMessage);
 
     private void CopyHandover_Click(object sender, RoutedEventArgs e) => CreateHandoverDialog(sender)?.ShowDialog();
 
@@ -21,6 +22,14 @@ public partial class MainWindow
         ProfileSetup profile;
         if (sender == BatchReceipt && BatchHandoverAvailable && _batchPolicy is { } batchProfile && _batch?.Current is { Status: IssueStatus.Registered } row)
             (user, serial, pin, profile) = (row.User, row.Serial, row.GeneratedPin, batchProfile);
+        else if (sender is Button { DataContext: IssuanceRow { Status: IssueStatus.Registered } result } &&
+            BatchPage.IsVisible && _batchStage == BatchStage.Results && BatchResultHandoverEnabled &&
+            _batchPolicy is { } resultProfile && _batch is { Current: null } batch &&
+            batch.Rows.Any(r => ReferenceEquals(r, result)) && CurrentBatchFilter.Matches(result))
+        {
+            InitialPinCell.HidePin();
+            (user, serial, pin, profile) = (result.User, result.Serial, result.GeneratedPin, resultProfile);
+        }
         else if (sender == SingleReceipt && SingleHandoverAvailable && _receipt is { Adding: false } r)
             (user, serial, pin, profile) = (r.User, r.Key.Serial, _receiptPin, r.Profile);
         else return null;
