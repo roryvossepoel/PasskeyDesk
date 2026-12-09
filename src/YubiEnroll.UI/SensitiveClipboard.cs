@@ -53,11 +53,14 @@ internal static class SensitiveClipboard
             // The exclusion and Unicode text are published under the same clipboard lock.
             Set(exclude, [1, 0, 0, 0]);
             Set(13, System.Text.Encoding.Unicode.GetBytes(text + "\0"));
-            sequence = GetClipboardSequenceNumber();
-            deadline = Environment.TickCount64 + LifetimeMs;
-            Timer.Start();
         }
         finally { CloseClipboard(); }
+        // Windows can add synthesized text formats when the clipboard is closed.
+        // Snapshot the published sequence, then verify the owner again under lock when clearing.
+        sequence = GetClipboardSequenceNumber();
+        if (GetClipboardOwner() != owner) { Stop(); return; }
+        deadline = Environment.TickCount64 + LifetimeMs;
+        Timer.Start();
         Check();
     }
 

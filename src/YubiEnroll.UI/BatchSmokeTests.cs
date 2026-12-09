@@ -80,6 +80,11 @@ public partial class MainWindow
         Assert(BatchHandoff.IsVisible && !BatchRegister.IsVisible && VisualDescendants<TextBlock>(BatchReceipt.ReceiptDetails).Any(text => text.Text.Contains(key.Serial)), "Handoff stays on the completed recipient");
         UpdateLayout();
         CheckHandoverDialog(BatchReceipt, "Hello Alex Example / 004815");
+        SensitiveClipboard.Copy("Synthetic handover", true);
+        await Task.Delay(500);
+        Assert(Clipboard.GetText() == "Synthetic handover", "The protected clipboard remains available during the countdown");
+        await Task.Delay(10300);
+        Assert(!Clipboard.ContainsText(), "The protected clipboard clears automatically after ten seconds");
         var handoffValue = BatchReceipt.ReceiptPin;
         Assert(handoffValue.IsVisible && handoffValue.Text == "••••••", "The current recipient's handoff PIN starts masked");
         BatchReceipt.RevealPin.IsChecked = true;
