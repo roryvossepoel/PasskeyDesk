@@ -20,6 +20,7 @@ public partial class RegistrationLogView : UserControl
     {
         _journal = journal;
         InitializeComponent();
+        LogColumns.Attach(Records, ResetWidths, "registrations");
     }
     private void Search_Changed(object sender, TextChangedEventArgs e) { if (!_loading && Records != null) ApplyFilter(); }
     private CancellationTokenSource? _read;
@@ -55,6 +56,11 @@ public partial class RegistrationLogView : UserControl
                 .Select(g => new TenantChoice(g.Key, g.First().TenantName)).OrderBy(t => t.Label)).ToList();
             // Refresh/export must not silently widen a tenant filter when its files disappear.
             if (selected?.Id != null && tenants.All(t => t.Id != selected.Id)) tenants.Add(selected);
+            var previousProfile = ProfileFilter.SelectedIndex > 0 ? ProfileFilter.SelectedItem as string : null;
+            var profiles = _records.Select(r => r.ProfileName).Distinct().Order().Prepend("All profiles").ToList();
+            if (previousProfile != null && !profiles.Skip(1).Contains(previousProfile)) profiles.Add(previousProfile);
+            ProfileFilter.ItemsSource = profiles;
+            ProfileFilter.SelectedIndex = previousProfile == null ? 0 : Math.Max(0, profiles.IndexOf(previousProfile, 1));
             TenantFilter.ItemsSource = tenants;
             TenantFilter.SelectedItem = tenants.FirstOrDefault(t => t.Id == selected?.Id) ?? tenants[0];
             if (_journal.PendingCount > 0) Feedback.Text = $"{_journal.PendingCount} result(s) are not saved. Keep the app open and retry saving. CSV export includes these in-memory results.";
@@ -69,16 +75,17 @@ public partial class RegistrationLogView : UserControl
         finally { if (ReferenceEquals(_read, request)) { _read = null; _loading = false; TenantFilter.IsEnabled = true; ApplyFilter(); } }
     }
     private void Filter_Changed(object? sender, SelectionChangedEventArgs e) { if (!_loading && Records != null) ApplyFilter(); }
-    private void Clear_Click(object sender, RoutedEventArgs e) { _loading = true; Search.Clear(); TenantFilter.SelectedIndex = 0; FromDate.SelectedDate = ThroughDate.SelectedDate = null; ResultFilter.SelectedIndex = 0; _loading = false; ApplyFilter(); }
+    private void Clear_Click(object sender, RoutedEventArgs e) { _loading = true; Search.Clear(); TenantFilter.SelectedIndex = ProfileFilter.SelectedIndex = 0; FromDate.SelectedDate = ThroughDate.SelectedDate = null; ResultFilter.SelectedIndex = 0; _loading = false; ApplyFilter(); }
     private void ApplyFilter()
     {
         InitialPinCell.HidePin();
         var invalidDates = FromDate.SelectedDate > ThroughDate.SelectedDate;
         IReadOnlyList<RegistrationRecord> visible = invalidDates ? [] : RegistrationJournal.Filter(_records, (TenantFilter.SelectedItem as TenantChoice)?.Id, FromDate.SelectedDate, ThroughDate.SelectedDate, ResultFilter.SelectedIndex == 1);
         if (ResultFilter.SelectedIndex >= 2) visible = visible.Where(r => r.Outcome == (ResultFilter.SelectedIndex == 2 ? RegistrationOutcome.FailedOrInterrupted : RegistrationOutcome.Unknown)).ToList();
+        if (ProfileFilter.SelectedIndex > 0) visible = visible.Where(r => r.ProfileName == (string)ProfileFilter.SelectedItem).ToList();
         var query = Search.Text.Trim();
-        if (query.Length > 0) visible = visible.Where(r => string.Join(" ",r.UserLabel,r.UserPrincipalName,r.Email,r.TenantName,r.TargetSerial).Contains(query,StringComparison.OrdinalIgnoreCase)).ToList();
-        var filterCount = (FromDate.SelectedDate.HasValue ? 1 : 0) + (ThroughDate.SelectedDate.HasValue ? 1 : 0) + (ResultFilter.SelectedIndex > 0 ? 1 : 0);
+        if (query.Length > 0) visible = visible.Where(r => string.Join(" ",r.UserLabel,r.UserPrincipalName,r.Email,r.TenantName,r.ProfileName,r.TargetSerial).Contains(query,StringComparison.OrdinalIgnoreCase)).ToList();
+        var filterCount = (ProfileFilter.SelectedIndex > 0 ? 1 : 0) + (FromDate.SelectedDate.HasValue ? 1 : 0) + (ThroughDate.SelectedDate.HasValue ? 1 : 0) + (ResultFilter.SelectedIndex > 0 ? 1 : 0);
         Filters.Header = filterCount == 0 ? "Filters" : $"Filters ({filterCount})";
         Records.ItemsSource = visible;
         EmptyMessage.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -111,14 +118,17 @@ public partial class RegistrationLogView : UserControl
         var refresh = RefreshRecords();
         await refresh;
         if (!ReferenceEquals(refresh, Loading) || !IsVisible || !ExportButton.IsEnabled) return;
-        if (Records.Items.Cast<RegistrationRecord>().Any(r => !string.IsNullOrEmpty(r.GeneratedPin)) && MessageBox.Show(Window.GetWindow(this), "These results contain generated PINs. Include them in the CSV?", "Export registration log", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        var rows = Records.Items.Cast<RegistrationRecord>().ToArray();
+        bool? include = rows.Any(r => r.GeneratedPin != null) && Window.GetWindow(this) is MainWindow owner
+            ? owner.ChoosePinExport("Export registration log") : false;
+        if (include == null) return;
         var picker = new SaveFileDialog { Filter = "CSV file|*.csv", DefaultExt = ".csv", AddExtension = true, FileName = $"yubienroll-registrations-{DateTime.Now:yyyyMMdd-HHmmss}.csv" };
         if (picker.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
             if (!Path.GetExtension(picker.FileName).Equals(".csv", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a CSV file.");
             var separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator == ";" ? ";" : ",";
-            File.WriteAllText(picker.FileName, RegistrationJournal.Csv(Records.Items.Cast<RegistrationRecord>(), separator), new UTF8Encoding(true));
+            File.WriteAllText(picker.FileName, RegistrationJournal.Csv(rows, separator, includePins: include.Value), new UTF8Encoding(true));
             Feedback.Text = $"Exported {Records.Items.Count} record(s). The file contains personal data; share it deliberately.";
         }
         catch (Exception ex) when (RegistrationJournal.IsStorageError(ex)) { Feedback.Text = "Could not export the CSV. Choose a writable location and try again."; }
@@ -152,7 +162,7 @@ public partial class RegistrationLogView : UserControl
             if (choice != MessageBoxResult.Yes) record = record with { GeneratedPin = null };
         }
         var separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator == ";" ? ";" : ",";
-        try { Clipboard.SetText(RegistrationJournal.Csv([record], separator, includeHeader: false)); }
+        try { SensitiveClipboard.Copy(RegistrationJournal.Csv([record], separator, includeHeader: false, includePins: record.GeneratedPin != null), record.GeneratedPin != null); }
         catch (System.Runtime.InteropServices.ExternalException) { Feedback.Text = "Clipboard unavailable. Try copying again."; }
     }
     private async void Retry_Click(object sender, RoutedEventArgs e) { _journal.RetryPending(); await RefreshRecords(); }

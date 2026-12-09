@@ -59,6 +59,8 @@ public partial class MainWindow : Window
             EmbeddedTerminal = effective.EmbeddedTerminal;
         }
         InitializeComponent();
+        WorkPanel.Children.Insert(0, SensitiveClipboard.Notice());
+        Closing += (_, args) => { if (!args.Cancel) SensitiveClipboard.Clear(); };
         Title = $"Passkey Desk for YubiKeys — {App.CurrentVersion}";
         Closed += (_, _) => EndManagementSession();
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
@@ -387,7 +389,7 @@ public partial class MainWindow : Window
         EnrollmentProfile? profile = _addPasskey ? null : SelectedProfile;
         var user = SelectedUser;
         var target = _selectedKey?.Key ?? throw new InvalidOperationException("Choose a target key first.");
-        int code;
+        int? code;
         ClearReceipt(); _registrationResultMessage = ""; SetNameEditing(false);
         try { code = await ExecuteEnrollmentAsync(provider, profile, user, target, KeyName.Text); }
         catch (EnrollmentOutcomeUnknownException)
@@ -395,12 +397,12 @@ public partial class MainWindow : Window
             ShowEnrollmentResult(null);
             throw;
         }
-        ShowEnrollmentResult(code, _lastInteractiveFailure);
+        if (code.HasValue) ShowEnrollmentResult(code, _lastInteractiveFailure);
     });
 
     private sealed class EnrollmentOutcomeUnknownException(Exception inner) : Exception("The enrollment outcome is unknown. Check Manage user passkeys before retrying.", inner) { }
 
-    private async Task<int> ExecuteEnrollmentAsync(Provider provider, EnrollmentProfile? profile, UserCandidate user, ResetKey target,
+    private async Task<int?> ExecuteEnrollmentAsync(Provider provider, EnrollmentProfile? profile, UserCandidate user, ResetKey target,
         string name, EnrollmentBatch? batch = null)
     {
         RequireConnection();
@@ -412,8 +414,8 @@ public partial class MainWindow : Window
             DeskPolicy.ReadProfile(File.ReadAllText(_configPath), profile!.Name, _policy);
         if (batch != null && setup != _batchPolicy) throw new InvalidOperationException("The reviewed profile changed. Review the batch again.");
         var reset = setup.Reset;
+        if (reset == true && !ConfirmResetRegistration(provider, target, user)) return null;
         await CheckEnrollmentTargetAsync(target, setup, batch);
-        // The Review step is the confirmation; never silently skip its fresh target checks.
         await ActivateAsync(provider, profile);
         if (batch != null)
         {
@@ -423,7 +425,7 @@ public partial class MainWindow : Window
         }
         var fresh = await CheckEnrollmentTargetAsync(target, setup, batch);
         ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), provider, profile);
-        var registration = BeginRegistrationRecord(provider, user, target, setup, name);
+        var registration = BeginRegistrationRecord(provider, user, target, setup, name, fresh.Pin);
         if (batch == null) _receipt = new(target, provider, user, setup, name, _addPasskey);
         _captureGeneratedPin = !_addPasskey && setup.RandomPin == true;
         Record($"Enrollment started · tenant {provider.Name} · user {user.Id} · serial {target.Serial} · profile {setup.Name} · reset {reset}.");

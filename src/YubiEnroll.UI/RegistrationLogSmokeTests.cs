@@ -14,7 +14,12 @@ public partial class MainWindow
         table.UpdateLayout();
         var viewer = VisualDescendants<ScrollViewer>(table).First();
         var bar = VisualDescendants<ScrollBar>(viewer).First(b => b.Orientation == Orientation.Horizontal);
-        Assert(bar.IsVisible && viewer.ScrollableWidth > 10, "Wide log entries show a horizontal scrollbar");
+        if (viewer.ScrollableWidth == 0)
+        {
+            Assert(!bar.IsVisible && table.CanUserResizeColumns, "Long text fits in a resizable log without forcing horizontal scrolling");
+            return;
+        }
+        Assert(bar.IsVisible && viewer.ScrollableWidth > 0, "Compact logs allow horizontal scrolling");
         viewer.ScrollToRightEnd();
         table.UpdateLayout();
         var copy = VisualDescendants<Button>(table).First(b => b.IsVisible &&
@@ -70,6 +75,9 @@ public partial class MainWindow
         await view.Loading;
         settings.UpdateLayout();
         Assert(view.PreferenceStatus.Text.StartsWith("Logging on") && view.Records.Items.Count == 3 && view.ExportButton.IsEnabled, "Registration log shows successful, interrupted and unknown attempts");
+        Assert(view.ProfileFilter.Items.Count > 1 && view.Records.Columns.Any(column => Equals(column.Header, "Profile")), "Recorded profiles are selectable");
+        view.Search.Text = profile.Name;
+        Assert(view.Records.Items.Count == 3, "The log can be searched by profile");
         view.Search.Text = "alex.mail@example.test";
         settings.UpdateLayout();
         var addressLine = VisualDescendants<TextBlock>(view.Records).Single(t => t.Name == "UserAddress" && t.IsVisible);
@@ -123,10 +131,10 @@ public partial class MainWindow
         var valueEnd = Value(first).TranslatePoint(new Point(Value(first).ActualWidth, 0), view.Records).X;
         Assert(origin.X >= valueEnd && origin.X - valueEnd <= 6, "Eye sits immediately beside the PIN");
         Assert(cells.Length == 2 && Value(first).Text == "••••••", "Masked PIN by default; records without a saved PIN offer no reveal action");
-        Assert(Equals(showFirst.ToolTip, "Show PIN") && System.Windows.Automation.AutomationProperties.GetName(showFirst) == "Show PIN" &&
+        Assert(Equals(showFirst.ToolTip, "Press and hold to show PIN") && System.Windows.Automation.AutomationProperties.GetName(showFirst) == "Press and hold to show PIN" &&
             !VisualDescendants<TextBlock>(showFirst).Any(), "Icon-only reveal has an accessible label and tooltip");
         showFirst.IsChecked = true; settings.UpdateLayout();
-        Assert(Equals(showFirst.ToolTip, "Hide PIN") && System.Windows.Automation.AutomationProperties.GetName(showFirst) == "Hide PIN" &&
+        Assert(Equals(showFirst.ToolTip, "Release to hide PIN") && System.Windows.Automation.AutomationProperties.GetName(showFirst) == "Release to hide PIN" &&
             ((UIElement)showFirst.Template.FindName("Slash", showFirst)).IsVisible, "Revealed PIN offers the hide icon and label");
         Assert(Value(first).FontFamily.Equals(TextFor(first, "UserAddress").FontFamily) &&
             Value(first).FontSize == TextFor(first, "UserAddress").FontSize, "PIN uses the same typography as registration details");

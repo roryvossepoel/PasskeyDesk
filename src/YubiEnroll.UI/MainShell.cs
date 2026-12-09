@@ -67,7 +67,7 @@ public partial class MainWindow
         if (_busy) return;
         if ((page == OverviewPage || page == PreparePage || page == ResetPage || page == BatchPage) && RequirementsBlockTasks) page = StartupPage;
         if (page == LocalPage && (!_smokeTest || _startupChecksComplete) &&
-            (_requirements?.Administrator != true || !_requirements.Manager.Installed)) page = StartupPage;
+            (_requirements?.Administrator != true || !_requirements.ManagerReady)) page = StartupPage;
         if (LocalPage.Visibility == Visibility.Visible && page != LocalPage) ResetLocalPage();
         if (ManagePage.Visibility == Visibility.Visible && page != ManagePage) ResetManagement();
         if (page != HostedPage && _hostedWindow is SettingsWindow current && !current.ConfirmLeavePreferences()) return;
@@ -203,6 +203,7 @@ public partial class MainWindow
     {
         var changed = _selectedKey?.Key != key?.Key || _selectedKey?.Pin != key?.Pin;
         _selectedKey = key;
+        if (key != null && StatusText.Text.StartsWith("Target unavailable ·", StringComparison.Ordinal)) StatusText.Text = "";
         if (key != null) { _selectionSerial = key.Key.Serial; _lastKnownKey = key.Key; }
         SuggestRegistrationName(); UpdateSummary();
         if (changed) Record(key == null ? "Selected key is unavailable." : $"Key selected · serial {key.Key.Serial} · {key.PinLabel}");
@@ -219,6 +220,7 @@ public partial class MainWindow
         var previousTarget = _selectedKey?.Key ?? _lastKnownKey;
         var targetMissing = previousTarget != null && !entries.Any(x => x.Key == previousTarget);
         _inventoryDirty = false; _inventoryLoaded = true; _knownKeys = entries; _unavailableKeys = unavailable;
+        if (StatusText.Text.StartsWith("Target unavailable ·", StringComparison.Ordinal)) StatusText.Text = "";
         if (targetMissing)
         {
             _choosingTarget = true;
@@ -226,7 +228,7 @@ public partial class MainWindow
             _resetReviewTarget = null;
             if (_resetStep == 1) _resetStep = 0;
             if (_enrollStep > 0 && _enrollStep < EnrollmentResultStep) _enrollStep = 0;
-            StatusText.Text = "Target unavailable · serial " + previousTarget!.Serial + ". Select a connected key to continue.";
+            if (PreparePage.IsVisible || ResetPage.IsVisible) StatusText.Text = "Target unavailable · serial " + previousTarget!.Serial + ". Select a connected key to continue.";
         }
         // Preserve an unconfirmed choice across a refresh, but never make the first choice for the operator.
         var candidate = (EnrollmentKeys.SelectedItem as KeyStatus)?.Key ?? _lastKnownKey;
@@ -293,6 +295,8 @@ public partial class MainWindow
     private void InvalidateDeviceInventory()
     {
         _inventoryDirty = true;
+        ClearManagedMatches();
+        BatchRegister.IsEnabled = false;
         SetInventoryMessage("");
         (_hostedWindow as SettingsWindow)?.UpdateProfileKey(null);
         ResetLocalPage();
@@ -370,7 +374,11 @@ public partial class MainWindow
         var enrollment = Path.GetFileName(executable).Equals("yubienroll.exe", StringComparison.OrdinalIgnoreCase) && args.Take(2).SequenceEqual(new[] { "credentials", "add" });
         var login = args.SequenceEqual(new[] { "login" });
         var terminalTarget = explicitTarget ?? _selectedKey?.Key;
-        var terminal = new TerminalPanel(enrollment ? (_addPasskey ? "Add a passkey · serial " : "Set up a YubiKey · serial ") + terminalTarget?.Serial : "Clear passkeys & PIN · serial " + terminalTarget?.Serial, enrollment, login, _addPasskey, _captureGeneratedPin ? terminalTarget?.Serial : null, terminalTarget?.IsNfc == true, single, _captureGeneratedPin && InitialPinLogging, setup?.Name);
+        var account = single ? _receipt?.User : _batch?.Current?.User;
+        var tenantName = single ? _receipt?.Tenant.Name : _batch?.Tenant.Name;
+        var progress = !single && _batch != null ? $"Recipient {_batch.Position + 1} of {_batch.Rows.Count} · " : "";
+        var recipient = enrollment && account != null ? $"{progress}{account.DisplayName} · {(string.IsNullOrWhiteSpace(account.UserPrincipalName) ? account.Id : account.UserPrincipalName)} · {tenantName}" : null;
+        var terminal = new TerminalPanel(enrollment ? (_addPasskey ? "Add a passkey · serial " : "Set up a YubiKey · serial ") + terminalTarget?.Serial : "Clear passkeys & PIN · serial " + terminalTarget?.Serial, enrollment, login, _addPasskey, _captureGeneratedPin ? terminalTarget?.Serial : null, terminalTarget?.IsNfc == true, single, _captureGeneratedPin && InitialPinLogging, setup?.Name, recipient);
         TerminalOverlay.Content = terminal; TerminalOverlay.Visibility = Visibility.Visible;
         terminal.NativeFinished = nativeFinished;
         try { var code = await terminal.RunAsync(executable, args); _lastInteractiveFailure = terminal.FailureDetail; return code; }

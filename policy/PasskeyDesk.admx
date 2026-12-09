@@ -184,6 +184,7 @@
             </value>
           </item>
         </enum>
+        <decimal id="LogSettingsRegistrationPinRetentionDays" valueName="PinRetentionDays" key="Software\Policies\PasskeyDesk\AppSettings\Logging\Registration" required="true" minValue="1" maxValue="3650" />
       </elements>
     </policy>
     <policy name="AllowHandoverMessages" class="Machine" key="Software\Policies\PasskeyDesk\AppSettings\Handover" valueName="Enabled" displayName="$(string.AllowHandoverLabel)" explainText="$(string.AllowHandoverHelp)">

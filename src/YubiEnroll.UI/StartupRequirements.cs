@@ -96,14 +96,14 @@ public partial class MainWindow
         StartupSummary.Text = report.Ready ? "Everything is ready. Opening Home…" : "Complete these requirements before working with a key.";
         StartupAdminStatus.Text = report.Administrator ? "Ready" : "Administrator access is required";
         StartupEnrollStatus.Text = report.Enrollment.Detail;
-        StartupManagerStatus.Text = report.Manager.Detail;
+        StartupManagerStatus.Text = report.Manager.Detail + (report.ManagerReady ? "" : $" · Requires {KeyResetService.MinimumVersion} or later");
         var normal = new SolidColorBrush(Color.FromRgb(38, 50, 56));
         var attention = new SolidColorBrush(Color.FromRgb(133, 64, 24));
         StartupAdminStatus.Foreground = report.Administrator ? normal : attention;
         StartupEnrollStatus.Foreground = report.Enrollment.Installed ? normal : attention;
-        StartupManagerStatus.Foreground = report.Manager.Installed ? normal : attention;
+        StartupManagerStatus.Foreground = report.ManagerReady ? normal : attention;
         StartupElevate.Visibility = report.Administrator ? Visibility.Collapsed : Visibility.Visible;
-        StartupRequirements.Visibility = report.Enrollment.Installed && report.Manager.Installed ? Visibility.Collapsed : Visibility.Visible;
+        StartupRequirements.Visibility = report.Enrollment.Installed && report.ManagerReady ? Visibility.Collapsed : Visibility.Visible;
         StartupFeedback.Text = report.Administrator ? "" : "Restarting opens the Windows permission prompt. Using a different administrator account loads that account’s configuration and sign-in. ";
     }
 }

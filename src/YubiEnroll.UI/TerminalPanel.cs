@@ -29,7 +29,7 @@ internal sealed class TerminalPanel : Border
     private readonly bool _enrollment, _addPasskey;
     internal int? CompletedExitCode { get; private set; }
     private readonly bool _autoCloseOnSuccess, _single;
-    internal TerminalPanel(string title, bool enrollment, bool autoCloseOnSuccess = false, bool addPasskey = false, string? captureSerial = null, bool nfc = false, bool single = false, bool savePin = false, string? profile = null)
+    internal TerminalPanel(string title, bool enrollment, bool autoCloseOnSuccess = false, bool addPasskey = false, string? captureSerial = null, bool nfc = false, bool single = false, bool savePin = false, string? profile = null, string? recipient = null)
     {
         _done.Content = single ? "View registration summary" : enrollment ? "Continue" : autoCloseOnSuccess ? "Continue" : "View reset result";
         _single = single;
@@ -38,7 +38,12 @@ internal sealed class TerminalPanel : Border
         Background = new SolidColorBrush(Color.FromRgb(245, 247, 250));
         var page = new DockPanel(); Child = page;
         var layout = new DockPanel { Margin = new Thickness(24,24,24,0) };
-        var heading = new TextBlock { Text = title + (enrollment && !addPasskey && !string.IsNullOrEmpty(profile) ? " · " + profile : ""), TextWrapping = TextWrapping.Wrap, FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        if (recipient != null)
+        {
+            var context = new TextBlock { Text = recipient, TextWrapping = TextWrapping.Wrap, FontSize = 17, FontWeight = FontWeights.SemiBold };
+            DockPanel.SetDock(context, Dock.Top); layout.Children.Add(context);
+        }
+        var heading = new TextBlock { Text = title + (enrollment && !addPasskey && !string.IsNullOrEmpty(profile) ? " · " + profile : ""), TextWrapping = TextWrapping.Wrap, FontSize = recipient == null ? 24 : 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(heading, Dock.Top); layout.Children.Add(heading);
         var help = new TextBlock { Text = autoCloseOnSuccess ? "Complete any confirmation below, then sign in in your browser. This page returns automatically after sign-in." : nfc ? "Follow the Yubico prompts below. Click the terminal to type. Keep the key flat on the NFC reader; remove and replace it only when prompted." : "Follow the Yubico prompts below. Click the terminal to type. Keep the key connected while an operation is running.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) };
         DockPanel.SetDock(help, Dock.Top); layout.Children.Add(help);

@@ -17,12 +17,22 @@ public sealed record RegistrationRecord(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? GeneratedPin { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? GeneratePinConfigured { get; init; }
-    [JsonIgnore] public string PinUnavailableLabel => GeneratePinConfigured switch
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PinRemoval { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PinInitiallyMissing { get; init; }
+    [JsonIgnore] public string PinUnavailableLabel => PinRemoval switch
+    {
+        "retention" => "PIN removed (retention)",
+        "manual" => "PIN removed (manual)",
+        _ => PinSourceLabel
+    };
+    [JsonIgnore] public string PinHelp => PinRemoval == "retention"
+        ? "The stored PIN was removed after the retention period. The registration is still in the log." : PinUnavailableLabel;
+    private string PinSourceLabel => GeneratePinConfigured switch
     {
         true => "PIN not logged",
         false when ProfileName == PasskeyAddition.OperationName && !ResetBeforeEnrollment && !ForcePinChangeOnFirstUse => "Existing PIN",
-        false => "Not generated",
-        null => "Not recorded"
+        false when Outcome == RegistrationOutcome.Succeeded && (ResetBeforeEnrollment || PinInitiallyMissing == true) => "Set during setup",
+        _ => "Unknown"
     };
     // Size the numeric field without putting the PIN into the masked visual tree.
     [JsonIgnore] public string PinLayoutSample => new('0', Math.Max(6, GeneratedPin?.Length ?? 0));
@@ -62,7 +72,10 @@ public sealed record RegistrationRecord(
     };
 }
 
-public sealed record RegistrationLogPreferences(bool Enabled, string Directory, bool SaveGeneratedPin = false, int RetentionDays = RegistrationJournal.DefaultRetentionDays);
+public sealed record RegistrationLogPreferences(bool Enabled, string Directory, bool SaveGeneratedPin = false, int RetentionDays = RegistrationJournal.DefaultRetentionDays, int? PinRetentionDays = null)
+{
+    [JsonIgnore] public int EffectivePinDays => Math.Min(RetentionDays, PinRetentionDays ?? 7);
+}
 public sealed record RegistrationAttempt(string Directory, RegistrationRecord Record, bool SaveGeneratedPin = false);
 
 public sealed class RegistrationJournal
@@ -97,13 +110,13 @@ public sealed class RegistrationJournal
         _settingsPath = Path.GetFullPath(settingsPath);
         DefaultLogDirectory = LogDirectory("RegistrationLog", localAppDataFolder);
         IsManaged = policy != null;
-        if (policy != null) { ValidateDirectory(policy.Directory); ValidateDays(policy.RetentionDays); Preferences = policy; PruneExpired(); return; }
+        if (policy != null) { ValidateDirectory(policy.Directory); ValidateDays(policy.RetentionDays); ValidateDays(policy.EffectivePinDays); Preferences = policy; PruneExpired(); return; }
         Preferences = new(false, DefaultLogDirectory);
         try
         {
             var preferences = JsonSerializer.Deserialize<RegistrationLogPreferences>(File.ReadAllText(_settingsPath), Json)
                 ?? throw new InvalidDataException();
-            ValidateDirectory(preferences.Directory); ValidateDays(preferences.RetentionDays);
+            ValidateDirectory(preferences.Directory); ValidateDays(preferences.RetentionDays); ValidateDays(preferences.EffectivePinDays);
             Preferences = preferences;
             PruneExpired();
         }
@@ -141,7 +154,12 @@ public sealed class RegistrationJournal
             if (!LogDatabase.Exists(Preferences.Directory, Filename)) return;
             using var db = LogDatabase.Open(Preferences.Directory, Filename, Schema, true);
             using var prune = db.CreateCommand();
-            prune.CommandText = "DELETE FROM registrations WHERE stamp < $cutoff";
+            prune.CommandText = """
+                DELETE FROM registrations WHERE stamp < $cutoff;
+                UPDATE registrations SET initial_pin=NULL, record=json_set(record, '$.PinRemoval', 'retention')
+                WHERE initial_pin IS NOT NULL AND stamp < $pinCutoff;
+                """;
+            prune.Parameters.AddWithValue("$pinCutoff", LogDatabase.FirstRetainedTick(Preferences.EffectivePinDays));
             prune.Parameters.AddWithValue("$cutoff", LogDatabase.FirstRetainedTick(Preferences.RetentionDays));
             prune.ExecuteNonQuery();
             RetentionError = null;
@@ -198,7 +216,7 @@ public sealed class RegistrationJournal
     public bool Complete(RegistrationAttempt? attempt, int? exitCode, string? generatedPin = null)
     {
         if (attempt == null) return true;
-        var completed = attempt with { Record = attempt.Record.Complete(exitCode) with { GeneratedPin = attempt.SaveGeneratedPin && GeneratedPinSummary.IsValid(generatedPin) ? generatedPin : null } };
+        var completed = attempt with { Record = attempt.Record.Complete(exitCode) with { GeneratedPin = exitCode == 0 && attempt.SaveGeneratedPin && GeneratedPinSummary.IsValid(generatedPin) ? generatedPin : null } };
         _pending[completed.Record.AttemptId] = completed;
         try { SaveRecord(completed); _pending.Remove(completed.Record.AttemptId); }
         catch (Exception ex) when (IsStorageError(ex)) { }
@@ -307,7 +325,7 @@ public sealed class RegistrationJournal
         using var transaction = db.BeginTransaction();
         using var cmd = db.CreateCommand();
         cmd.Transaction = transaction;
-        cmd.CommandText = "UPDATE registrations SET initial_pin=NULL WHERE id=$id AND initial_pin IS NOT NULL";
+        cmd.CommandText = "UPDATE registrations SET initial_pin=NULL, record=json_set(record, '$.PinRemoval', 'manual') WHERE id=$id AND initial_pin IS NOT NULL";
         var id = cmd.Parameters.Add("$id", SqliteType.Text);
         var cleared = 0;
         foreach (var attemptId in attemptIds.Distinct())
@@ -343,7 +361,7 @@ public sealed class RegistrationJournal
             (through == null || r.RecordedAt.LocalDateTime.Date <= through.Value.Date) &&
             (!successfulOnly || r.Outcome == RegistrationOutcome.Succeeded)).ToArray();
 
-    public static string Csv(IEnumerable<RegistrationRecord> records, string separator = ";", bool includeHeader = true)
+    public static string Csv(IEnumerable<RegistrationRecord> records, string separator = ";", bool includeHeader = true, bool includePins = false)
     {
         if (separator is not (";" or ",")) throw new ArgumentException("Use a comma or semicolon separator.");
         static string Cell(string value, bool text = false)
@@ -353,14 +371,14 @@ public sealed class RegistrationJournal
                 value.StartsWith('\t') || value.StartsWith('\r') || value.StartsWith('\n')) value = "'" + value;
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
-        string Row(IEnumerable<string> cells) => string.Join(separator, cells.Select(c => Cell(c))) + "\r\n";
+        string Row(IEnumerable<string> cells) => string.Join(separator, cells.Take(includePins ? 18 : 17).Select(c => Cell(c))) + "\r\n";
         var csv = new StringBuilder();
         if (includeHeader) csv.Append(Row(["Attempt ID", "Started at", "Completed at", "Tenant", "Tenant ID", "Display name", "UPN", "Email", "User ID", "Key model", "Target serial", "Profile", "Registration name", "Reset before enrollment (configured)", "PIN change on first use (configured)", "Result", "Native exit code", "Generated PIN"]));
         foreach (var r in records.DistinctBy(r => r.AttemptId))
         {
             string[] cells = [r.AttemptId.ToString(), r.StartedAt.ToString("o"), r.CompletedAt?.ToString("o") ?? "", r.TenantName, r.TenantId, r.DisplayName, r.UserPrincipalName, r.Email, r.UserId,
                 r.KeyModel, r.TargetSerial, r.ProfileName, r.RegistrationName, r.ResetBeforeEnrollment ? "Yes" : "No", r.ForcePinChangeOnFirstUse ? "Yes" : "No", r.OutcomeLabel, r.NativeExitCode?.ToString(CultureInfo.InvariantCulture) ?? "", r.GeneratedPin ?? ""];
-            csv.Append(string.Join(separator, cells.Select((v, i) => Cell(v, i == 10 || i == 17 && v.Length > 0)))).Append("\r\n");
+            csv.Append(string.Join(separator, cells.Take(includePins ? 18 : 17).Select((v, i) => Cell(v, i == 10 || i == 17 && v.Length > 0)))).Append("\r\n");
         }
         return csv.ToString();
     }

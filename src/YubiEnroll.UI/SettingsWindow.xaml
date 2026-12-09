@@ -89,7 +89,12 @@
      <CheckBox x:Name="EnabledChoice" Content="Save registration records"/>
      <TextBlock Text="Records the recipient, YubiKey, profile and outcome." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,4,0,12"/>
      <CheckBox x:Name="SavePinChoice" Content="Save generated PINs" IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}"/>
-     <TextBlock Text="Saves generated PINs in registration logs and CSV exports. Existing PINs are never saved." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,4,0,0"/>
+     <TextBlock Text="Saves generated PINs in the registration log. CSV export requires a separate choice. Existing PINs are never saved." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="20,4,0,0"/>
+     <WrapPanel x:Name="PinRetentionControls" Margin="20,8,0,6" IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}">
+      <TextBlock VerticalAlignment="Center" Text="Keep generated PINs for"/>
+      <TextBox x:Name="PinDays" Width="70" MaxLength="4" Margin="8,0" AutomationProperties.Name="PIN retention in days" IsEnabled="{Binding IsChecked, ElementName=SavePinChoice}"/>
+      <TextBlock Text="days (limited by record retention)" VerticalAlignment="Center"/>
+     </WrapPanel>
      <StackPanel x:Name="RegistrationPathOptions"><TextBlock Text="Registration log folder" Margin="0,0,0,4"/>
      <DockPanel IsEnabled="{Binding IsChecked, ElementName=EnabledChoice}"><Button DockPanel.Dock="Right" x:Name="DefaultFolderButton" Content="Use default" Click="DefaultLogFolder_Click" Style="{StaticResource QuietButton}" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="Change…" Click="BrowseLogFolder_Click" Margin="8,0,0,0"/><TextBox x:Name="FolderPath" IsReadOnly="True" AutomationProperties.Name="Registration log folder" VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></DockPanel>
 
@@ -156,7 +161,7 @@
        <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/>
        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
-      <TextBlock Text="YubiKey Manager CLI (ykman)" VerticalAlignment="Center"/>
+      <TextBlock Text="YubiKey Manager CLI (ykman) · 5.9.2+" VerticalAlignment="Center"/>
       <Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerInfo"/></Border>
       <Border Grid.Column="2" x:Name="ManagerStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="ManagerStatus" Text="Checking…"/></Border>
       <Button Grid.Column="3" x:Name="ManagerAction" Margin="8,0,0,0" Visibility="Collapsed" Content="Download" Click="Link_Click" Tag="https://developers.yubico.com/yubikey-manager/Releases/"/>
@@ -171,7 +176,7 @@
        <ColumnDefinition Width="Auto" SharedSizeGroup="ComponentStatus"/>
        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
-      <TextBlock Text=".NET Desktop Runtime (x64)" VerticalAlignment="Center"/>
+      <TextBlock Text=".NET Desktop Runtime (x64) · 10.0.10+" VerticalAlignment="Center"/>
       <Border Grid.Column="1" Margin="12,0,8,0" Style="{StaticResource VersionPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeVersion"/></Border>
       <Border Grid.Column="2" x:Name="RuntimeStatusPill" Style="{StaticResource StatusPill}"><TextBlock HorizontalAlignment="Center" x:Name="RuntimeStatus" Text="Installed"/></Border>
      </Grid>

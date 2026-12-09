@@ -80,7 +80,7 @@ Include `{Pin}` only when issuing a generated PIN. The field is empty when the r
 
 ### What happens to a temporary PIN?
 
-The registration summary masks the PIN and offers **Show PIN** for handover. The profile can require the recipient to change it on first use. The PIN logging setting controls whether generated PINs are saved in the registration log and included in its CSV exports. Existing PINs are never recorded there.
+Hold the eye or press and hold Space while the eye has focus to view a generated PIN. Releasing it hides the PIN. New profiles require a PIN change at first use by default. **Save generated PINs** is optional. CSV files omit the PIN column unless **Include PINs** is selected for that export.
 
 ## Hardware and troubleshooting
 
@@ -108,9 +108,9 @@ Open **Settings → Activity log** and search for the serial to find actions suc
 
 - **Usage reporting.** Passkey Desk does not collect or send usage telemetry.
 - **Sign-in and enrollment.** Passkey Desk uses Microsoft Entra ID and Microsoft Graph to find recipients and manage their registrations in the selected tenant. YubiEnroll CLI performs enrollment. These operations use the account and key details needed for the task.
-- **Logs and exports.** On a fresh installation with no policy or saved preferences, activity logging, registration logging and saving generated PINs are enabled, with a 30-day log retention period. Logs default to the workstation and can include names, sign-in names, tenant details and key serial numbers. To omit generated PINs from new registration records, turn off **Save generated PINs** before issuing keys. When included, PINs can also appear in registration CSV exports. [Storage locations](#where-does-passkey-desk-store-files-and-which-locations-can-i-change)
+- **Logs and exports.** Activity and registration logging start enabled with 30 days of retention. Saving generated PINs starts disabled. **Settings → App settings** and the optional log policy allow a shorter PIN retention period (default 7 days). Cleanup runs on opening or using the enabled log and removes old PINs independently of the records. The registration log distinguishes manual removal from retention cleanup. Existing preferences and policies still apply. [Storage locations](#where-does-passkey-desk-store-files-and-which-locations-can-i-change)
 - **Update checks.** When enabled, the app requests release information from GitHub and includes the installed app version in the request. This request contains no tenant, recipient, key or PIN details. [Update check settings](#when-does-the-app-check-for-updates)
-- **Handover.** Choosing **Copy message** places the displayed text on the Windows clipboard, including the generated PIN if the profile uses that field.
+- **Handover.** Choosing **Copy message** places the displayed text on the Windows clipboard, including the generated PIN if the profile uses that field. For PIN-bearing messages and registration rows, the app requests exclusion from clipboard history and sync. It clears its own clipboard entry after 10 seconds or on normal exit. Copying something else cancels the previous countdown.
 
 ## Deployment and policy
 

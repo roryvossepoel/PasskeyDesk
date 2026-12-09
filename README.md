@@ -14,13 +14,13 @@ Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows
 
 **Windows x64 and local administrator rights are required.**
 
-Both CLIs can also be used independently.
+Both CLIs can also be used independently. YubiKey Manager CLI and the .NET Desktop Runtime accept all stable versions from the tested minimum onward, including later major versions. Future major versions still need hands-on testing.
 
 | Required component | Tested version | Used for | Download |
 | --- | --- | --- | --- |
 | YubiEnroll CLI | 1.2.0 | Applies enrollment profiles and registers YubiKeys for Entra users. | [Yubico downloads](https://www.yubico.com/support/download/#h-yubienroll) |
 | YubiKey Manager CLI (`ykman`) | 5.9.2 | Identifies connected keys, inspects FIDO settings and performs FIDO resets. | [YubiKey Manager CLI releases](https://developers.yubico.com/yubikey-manager/Releases/) |
-| .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
+| .NET Desktop Runtime (x64) | 10.0.10 | Runs the Windows desktop interface. Select **.NET Desktop Runtime 10.0.10 or later** and the **Windows x64** installer. | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
 
 ## Quick start
 
@@ -45,7 +45,7 @@ To make the same tenants and profiles available on multiple workstations, you ca
 
 1. From **Home**, choose **Set up a YubiKey**. Sign in to the intended tenant and verify the recipient’s sign-in name.
 2. Connect the recipient’s key via **USB**, or place an NFC-enabled key on the [HID OMNIKEY 5022 reader](https://www.hidglobal.com/products/omnikey-5022-reader). Select the recipient’s YubiKey in Passkey Desk. Check its serial number and review the profile before confirming. A FIDO reset erases the selected key’s existing FIDO passkeys and PIN.
-3. Follow the prompts. On success, check the recipient and serial number together on the summary, then label the key. If the profile generated a temporary PIN, you can reveal it here.
+3. Follow the prompts. On success, check the recipient and serial number together on the summary, then label the key. If the profile generated a temporary PIN, press and hold the eye to reveal it here.
 4. If handover messages are enabled and the profile has a message, choose **Handover message** and select **Copy message** to copy the instructions for this recipient.
 
 ![Illustrated registration summary showing the recipient, key serial, masked temporary PIN and handover action](assets/registration-summary.svg)
@@ -65,6 +65,8 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 | Inspect or remove a user’s registration in Microsoft Entra | **Manage user passkeys** |
 | Clear all FIDO passkeys and the PIN on the physical key | **Clear passkeys & PIN**. Entra registrations remain on the account. |
 
+On **Manage user passkeys**, choose **Check connected YubiKey…** to compare the selected user’s registrations with one USB or NFC key. An exact credential match enables an optional second removal. Confirm with the key’s FIDO PIN. The app verifies the key and passkey before submitting the Entra removal. It only attempts local removal after verifying the change in Entra. If the second step fails, check the key separately. **Passkeys on a YubiKey** still works without a tenant sign-in.
+
 ## Privacy
 
 Passkey Desk does not collect or send usage telemetry. [Data handling, logging defaults and update checks](docs/FAQ.md#what-data-does-passkey-desk-process-and-share)
@@ -74,7 +76,7 @@ Passkey Desk does not collect or send usage telemetry. [Data handling, logging d
 - **Settings → Activity log** records actions, warnings and errors. Search by key serial number to trace an operation, such as a FIDO reset.
 - **Settings → Registration log** shows which key was registered for which recipient, when, and with what result. Search by user, tenant or serial number, then export the filtered records to CSV.
 
-Under **Settings → App settings → Log settings**, you can enable each log independently. To keep generated temporary PINs, enable **Save registration records** and **Save generated PINs**. Generated PINs from subsequent registrations are then stored in the registration log and included in its CSV exports. Existing PINs are never recorded.
+Under **Settings → App settings → Log settings**, you can enable each log independently. To keep generated temporary PINs, enable **Save registration records** and **Save generated PINs**. Saving generated PINs is off by default. PIN retention defaults to seven days and is limited by the record retention period. Both CSV exports omit the PIN column unless **Include PINs** is selected for that export. Existing PINs are never recorded.
 
 ## Configure settings with Group Policy or Intune
 

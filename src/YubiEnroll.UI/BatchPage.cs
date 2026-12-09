@@ -22,9 +22,16 @@ public partial class MainWindow
     private const string PinNotSavedWarning = "PINs are not saved. Record each PIN securely before continuing.";
     private const string BatchPinNotice = "PIN logging is off. You can view generated PINs in the batch results until you leave this batch.";
     private bool InitialPinLogging => _registrationJournal.Preferences.Enabled && _registrationJournal.Preferences.SaveGeneratedPin;
-    private sealed record BatchKeyChoice(KeyStatus Device, string? Problem)
+    private sealed record BatchKeyChoice(KeyStatus Device, string? Problem, IssuanceRow? Previous)
     {
-        public bool Eligible => Problem == null;
+        public bool Eligible => Previous == null && Problem == null;
+        public bool Used => Previous != null;
+        public string Warning => Previous?.Status == IssueStatus.Registered
+            ? "YubiKey already registered in this batch" : "Registration previously attempted";
+        public string Detail => $"{Device.Label} · {Previous?.User.UserPrincipalName}";
+        public string Instruction => Device.Key.IsNfc ? "Remove this YubiKey from the NFC reader and place a different one on it."
+            : "Unplug this YubiKey and connect a different one.";
+
     }
     private sealed record BatchReviewRow(int Number, UserCandidate User);
     private void Stage(BatchStage stage)
@@ -107,6 +114,7 @@ public partial class MainWindow
     private void BatchTenant_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_batchLoading || _batch != null || BatchBack == null) return;
+        ResetBatchIssues();
         Tenants.SelectedItem = BatchTenant.SelectedItem; _verified = []; RenderBatch();
     }
     private void BatchProfile_Changed(object sender, SelectionChangedEventArgs e)
@@ -135,10 +143,70 @@ public partial class MainWindow
     private void BatchText_Changed(object sender, TextChangedEventArgs e)
     {
         _verified = [];
-        _invalidBatchLines.Clear(); _gutterFirst = -1;
-        if (BatchProblems != null) BatchProblems.Text = "";
+        if (BatchProblems != null) UpdateBatchIssues();
         RenderBatch();
     }
+
+    private readonly Dictionary<string, Guid?> _checkedAccounts = new(StringComparer.OrdinalIgnoreCase);
+    private bool _batchChecked;
+
+    private void ResetBatchIssues()
+    {
+        _batchChecked = false;
+        _checkedAccounts.Clear();
+        _invalidBatchLines.Clear();
+        _gutterFirst = -1;
+        BatchProblems.Text = "";
+        BatchIssueNavigation.Visibility = Visibility.Collapsed;
+    }
+
+    // Only re-map the last check while editing. All users are checked again before Review.
+    private void UpdateBatchIssues()
+    {
+        if (!_batchChecked) return;
+        _invalidBatchLines.Clear();
+        _gutterFirst = -1;
+        BatchIssueNavigation.Visibility = Visibility.Collapsed;
+        var lines = new List<int>();
+        string[] names;
+        try { names = BatchRoster.Import(BatchText.Text, lines); }
+        catch (ArgumentException ex) { BatchProblems.Text = string.IsNullOrWhiteSpace(BatchText.Text) ? "" : ex.Message; return; }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<Guid>();
+        var problems = new List<string>();
+        for (int i = 0; i < names.Length; i++)
+        {
+            var name = names[i];
+            string? reason = null;
+            if (!BatchRoster.ValidUpn(name)) reason = "enter the full sign-in name (UPN).";
+            else if (!seen.Add(name)) reason = "duplicate sign-in name (UPN).";
+            else if (_checkedAccounts.TryGetValue(name, out var id))
+            {
+                if (id == null) reason = "no unique exact match in this tenant.";
+                else if (!ids.Add(id.Value)) reason = "this account already appears in the list.";
+            }
+            if (reason == null) continue;
+            _invalidBatchLines.Add(lines[i]);
+            problems.Add($"Row {lines[i]} · {name}: {reason}");
+        }
+        BatchIssueNavigation.Visibility = Visible(problems.Count > 0);
+        IssueCount.Text = problems.Count == 1 ? "1 issue" : $"{problems.Count} issues";
+        BatchProblems.Text = string.Join("\n", problems);
+    }
+
+    private void MoveIssue_Click(object sender, RoutedEventArgs e)
+    {
+        if (_invalidBatchLines.Count == 0) return;
+        var lines = _invalidBatchLines.Order().ToArray();
+        var current = BatchText.GetLineIndexFromCharacterIndex(BatchText.SelectionStart) + 1;
+        var line = (sender == PreviousIssue ? lines.LastOrDefault(x => x < current, lines[^1]) :
+            lines.FirstOrDefault(x => x > current, lines[0])) - 1;
+        if (line < 0 || line >= BatchText.LineCount) return;
+        BatchText.Focus();
+        BatchText.Select(BatchText.GetCharacterIndexFromLineIndex(line), BatchText.GetLineText(line).TrimEnd('\r','\n').Length);
+        BatchText.ScrollToLine(line);
+    }
+
     private readonly HashSet<int> _invalidBatchLines = [];
     private int _gutterFirst = -1, _gutterLast = -1;
     private double _gutterTop = double.NaN;
@@ -196,7 +264,6 @@ public partial class MainWindow
             var combined = prior.Length == 0 ? imported : prior + Environment.NewLine + imported;
             if (combined.Length > BatchRoster.MaxCharacters) throw new ArgumentException("The combined user list is too large.");
             BatchText.Text = combined;
-            BatchProblems.Text = "";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { BatchProblems.Text = ex is ArgumentException ? ex.Message : "Could not read the file. Check access and try again."; }
@@ -227,37 +294,41 @@ public partial class MainWindow
         await RunAsync(async () =>
         {
             _verified = [];
-            var sourceLines = new List<int>();
+            ResetBatchIssues();
             string[] upns;
-            try { upns = BatchRoster.Import(BatchText.Text, sourceLines); }
+            try { upns = BatchRoster.Import(BatchText.Text); }
             catch (ArgumentException ex) { BatchProblems.Text = ex.Message; return; }
             var provider = SelectedProvider;
             await activate(provider, profile);
             var users = new List<UserCandidate>();
-            var problems = new List<string>();
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var ids = new HashSet<Guid>();
             for (var i = 0; i < upns.Length; i++)
             {
                 var upn = upns[i];
-                void Problem(string reason)
-                {
-                    _invalidBatchLines.Add(sourceLines[i]);
-                    problems.Add($"Row {sourceLines[i]} · {upn}: {reason}");
-                    _gutterFirst = -1;
-                }
-                if (!BatchRoster.ValidUpn(upn)) { Problem("enter the full sign-in name (UPN)."); continue; }
-                if (!names.Add(upn)) { Problem("duplicate sign-in name (UPN)."); continue; }
+                if (!BatchRoster.ValidUpn(upn) || _checkedAccounts.ContainsKey(upn)) continue;
                 BatchProblems.Text = $"Checking {i + 1} of {upns.Length}…";
                 var user = BatchRoster.Exact(upn, await lookup(provider, upn));
-                if (user == null) Problem("no unique exact match in this tenant.");
-                else if (!ids.Add(Guid.Parse(user.Id))) Problem("this account already appears in the list.");
-                else users.Add(user);
+                _checkedAccounts[upn] = user == null ? null : Guid.Parse(user.Id);
+                if (user != null) users.Add(user);
             }
-            if (problems.Count != 0) { BatchProblems.Text = "Edit or remove these rows, then check again:\n" + string.Join("\n", problems); return; }
-            BatchProblems.Text = "";
+            _batchChecked = true;
+            UpdateBatchIssues();
+            if (_invalidBatchLines.Count > 0 || users.Count != upns.Length) return;
             _verified = users.ToArray(); BatchReviewUsers.ItemsSource = users.Select((user, index) => new BatchReviewRow(index + 1, user)).ToArray();
             BatchReviewCount.Text = $"{users.Count} verified recipient(s). Starting the batch opens the first recipient.";
+            if (_batchPolicy is { } policy)
+            {
+                BatchProfileSummary.IsExpanded = false;
+                BatchResetNotice.Visibility = Visible(policy.Reset == true);
+                var settings = new List<string> {
+                    policy.RandomPin == true ? $"Generated PIN ({policy.RandomPinLength?.ToString() ?? "default"} characters)" : "PIN set during setup",
+                    $"Minimum PIN length · {policy.MinPinLength?.ToString() ?? "key default"}",
+                    $"Change at first use · {(policy.ForcePinChange == true ? "required" : "optional")}",
+                    $"Handover message · {(HandoverEnabled && !string.IsNullOrWhiteSpace(policy.HandoverMessage) ? "enabled" : "off")}"
+                };
+                if (policy.RequireAlwaysUv == true) settings.Add("Always require verification");
+                if (policy.RequireEa == true) settings.Add("Enterprise attestation required");
+                BatchPolicyText.Text = string.Join(Environment.NewLine, settings);
+            }
             Stage(BatchStage.Review);
         }, "Check batch recipients");
     }
@@ -290,7 +361,8 @@ public partial class MainWindow
     private void UpdateBatchKeyCards()
     {
         var selected = (BatchKeys.SelectedValue as KeyStatus)?.Key;
-        var cards = _knownKeys.Select(device => new BatchKeyChoice(device, BatchProfileProblem(device))).ToArray();
+        var cards = _knownKeys.Select(device => new BatchKeyChoice(device, BatchProfileProblem(device),
+            _batch?.Rows.FirstOrDefault(r => r.Serial == device.Key.Serial && r.Status is IssueStatus.Registered or IssueStatus.CheckRequired))).ToArray();
         BatchKeys.ItemsSource = cards;
         BatchKeys.SelectedItem = cards.FirstOrDefault(c => c.Eligible && c.Device.Key == selected);
     }
@@ -300,7 +372,7 @@ public partial class MainWindow
         if (!BatchSignedIn) return "Reconnect to the reviewed tenant before registering a key.";
         if (_inventoryDirty) return "Checking connected keys…";
         if (batch.StillConnected(_knownKeys.Select(k => k.Key)) is { } previous)
-            return $"Serial {previous} was already attempted in this batch. Remove it before issuing the next YubiKey.";
+            return $"Remove YubiKey {previous} before selecting a different key for {batch.Current?.User.UserPrincipalName}.";
         if (candidate == null || !_knownKeys.Contains(candidate)) return "Connect a new YubiKey by USB or place it on your NFC reader, then select it.";
         if (!EnrollmentTargetGuard.CanStart(candidate.Key, _knownKeys.Select(k => k.Key).ToArray(), _unavailableKeys))
             return EnrollmentTargetGuard.Explain(candidate.Key, _knownKeys.Select(k => k.Key).ToArray(), _unavailableKeys);
@@ -312,7 +384,6 @@ public partial class MainWindow
     {
         if (_busy || _batchStage != BatchStage.Issue || _batch is not { Current: { Status: IssueStatus.Pending } row } batch ||
             BatchKeys.SelectedValue is not KeyStatus key || BatchKeyProblem(batch, key) != null) return;
-        if (_batchPolicy?.Reset == true && !ConfirmBatchReset(key.Key, row.User)) return;
         await RunAsync(async () =>
         {
             await ExecuteEnrollmentAsync(batch.Tenant, batch.Profile, row.User, key.Key, key.Key.RegistrationName, batch);
@@ -340,6 +411,7 @@ public partial class MainWindow
         BatchReceipt.SetHandover(false, null);
         BatchReceipt.ReceiptDetails.Children.Clear();
         BatchKeys.SelectedItem = null; _registrationResultMessage = ""; StatusText.Text = "";
+        UpdateBatchKeyCards();
         if (_batch?.Current == null) { Record("Batch finished."); Stage(BatchStage.Results); } else RenderBatch();
     }
     private void BatchRetryLog_Click(object sender, RoutedEventArgs e) { RetryRegistrationLog_Click(sender, e); RenderBatch(); }
@@ -372,7 +444,7 @@ public partial class MainWindow
         if (_batch is not { } batch || _batchStage != BatchStage.Results || BatchRows.Items.Count == 0) return;
         var filter = CurrentBatchFilter;
         var includePins = batch.Rows.Any(r => filter.Matches(r) && r.GeneratedPin != null)
-            ? ChooseBatchPinExport() : false;
+            ? ChoosePinExport("Export batch results") : false;
         if (includePins == null) return;
         var dialog = new SaveFileDialog { Filter = "CSV file|*.csv", DefaultExt = ".csv", FileName = $"yubikey-batch-{DateTime.Now:yyyyMMdd-HHmmss}.csv" };
         if (dialog.ShowDialog(this) != true) return;
@@ -416,6 +488,7 @@ public partial class MainWindow
         BatchRows.ItemsSource = BatchReviewUsers.ItemsSource = null;
         ClearBatchInput(BatchSearch);
         BatchResultStatus.SelectedIndex = 0;
+        ResetBatchIssues();
         ClearBatchInput(BatchText);
         BatchProblems.Text = "";
         BatchReviewCount.Text = "";

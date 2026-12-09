@@ -82,12 +82,13 @@ policy("ProfileList", "Configuration profiles (JSON)",
        "Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Use the optional handoverMessage string for the profile text when handover messages are allowed. Use JSON newline escapes in the message. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.",
        [("ProfilesJson", "Profile list (single-line JSON)", "text", 1048576)], "Profiles", r"YubiEnroll\Profiles")
 policy("LogSettings", "Log settings",
-       "Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\\Passkey Desk. Generated PINs are saved only with registration logging enabled.",
+       "Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\\Passkey Desk. Saving generated PINs is off by default. When enabled with registration logging, PINs are kept for seven days by default and never longer than their records.",
        [("Storage/Folder", "Base folder", "folder", 32767),
         ("Storage/RetentionDays", "Keep records for (days)", "number", (1, 3650, 30)),
         ("Activity/Enabled", "Log app activity", "flag", 1),
         ("Registration/Enabled", "Save registration records", "flag", 1),
-        ("Registration/SaveGeneratedPin", "Save generated PINs", "flag", 1)], "AppSettings", r"AppSettings\Logging")
+        ("Registration/SaveGeneratedPin", "Save generated PINs", "flag", 0),
+        ("Registration/PinRetentionDays", "Keep generated PINs for (days, up to record retention)", "number", (1, 3650, 7))], "AppSettings", r"AppSettings\Logging")
 handover = sub(policies, "policy", name="AllowHandoverMessages", **{"class": "Machine"},
                key=KEY + r"\AppSettings\Handover", valueName="Enabled",
                displayName=string("AllowHandoverLabel", "Enable handover messages"),
@@ -116,7 +117,7 @@ for i in range(1, 11):
               ("RandomPin", "Generate a random PIN", "flag", 1),
               ("RandomPinLength", "Generated PIN length (0 = CLI default, otherwise 4–63)", "number", (0, 63, 6)),
               ("MinPinLength", "Minimum PIN length (0 = no override, otherwise 4–63)", "number", (0, 63, 0)),
-              ("ForcePinChange", "Require PIN change at first use", "flag", 0),
+              ("ForcePinChange", "Require PIN change at first use", "flag", 1),
               ("AlwaysUv", "Always require user verification", "flag", 0), ("RequireEa", "Require enterprise attestation", "flag", 0),
               ("HandoverMessage", r"Handover message (optional, use \n for line breaks)", "optional_text", 8192)]
     policy(name, "Configuration profile " + str(i),

@@ -47,6 +47,7 @@
     </StackPanel>
     <StackPanel Grid.Row="3" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="0,6,0,0">
      <CheckBox x:Name="ForcePinChange" Content="Require PIN change at first use"/>
+     <TextBlock x:Name="PinChangeWarning" Visibility="Collapsed" Foreground="#975100" TextWrapping="Wrap" Margin="16,4,0,0" Text="The generated PIN will remain valid until the recipient changes it."/>
     </StackPanel>
    </Grid>
    <TextBlock Text="Advanced settings" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>

@@ -103,7 +103,7 @@ internal static class PolicyTemplateFixture
                 check(InCategory(p, "CliConfig") && single is { Activity: null, Registration: null, EmbeddedTerminal: null },
                     "CLI configuration policy does not supply app preferences: " + A(p,"name"));
             if (A(p,"name") == "LogSettings")
-                check(single is { Storage.RetentionDays: 30, Activity.Enabled: true, Registration.Enabled: true, Registration.SaveGeneratedPin: true },
+                check(single is { Storage.RetentionDays: 30, Activity.Enabled: true, Registration.Enabled: true, Registration.SaveGeneratedPin: false, Registration.PinRetentionDays: 7 },
                     "One logging policy supplies storage, retention and all logging switches");
             foreach (var section in sections) values.Add(section.Key, section.Value);
         }

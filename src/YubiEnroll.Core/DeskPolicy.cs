@@ -91,7 +91,8 @@ public sealed class DeskPolicy
         var registrationSection = Open(@"AppSettings\Logging\Registration");
         RegistrationLogPreferences? registration = registrationSection.HasAny("Enabled", "Folder", "SaveGeneratedPin", "RetentionDays")
             ? new(registrationSection.Flag("Enabled"), registrationSection.Folder(defaultRegistration), registrationSection.Flag("SaveGeneratedPin"),
-                registrationSection.HasAny("RetentionDays") ? registrationSection.Number("RetentionDays", 1, RegistrationJournal.MaxRetentionDays) : 30) : null;
+                registrationSection.HasAny("RetentionDays") ? registrationSection.Number("RetentionDays", 1, RegistrationJournal.MaxRetentionDays) : 30,
+                registrationSection.HasAny("PinRetentionDays") ? registrationSection.Number("PinRetentionDays", 1, 3650) : null) : null;
         var terminalSection = Open(@"AppSettings\Terminal");
         bool? terminal = terminalSection.HasAny("EmbeddedTerminal") ? terminalSection.Flag("EmbeddedTerminal") : null;
         var updates = Open(@"AppSettings\Updates");

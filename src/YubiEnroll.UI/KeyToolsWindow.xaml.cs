@@ -31,10 +31,10 @@ public partial class KeyToolsWindow : Window
         _administrator = administrator;
         _autoRefresh = autoRefresh;
         InitializeComponent();
-        MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         DownloadButton.Visibility = _service == null ? Visibility.Visible : Visibility.Collapsed;
         ElevateButton.Visibility = administrator ? Visibility.Collapsed : Visibility.Visible;
-        PrerequisiteText.Text = "Requires YubiKey Manager CLI 5.9.2+ (5.x), installed separately, and administrator rights.";
+        PrerequisiteText.Text = "Requires YubiKey Manager CLI 5.9.2+, installed separately, and administrator rights.";
     }
 
     private static KeyResetService? CreateService(Func<string, string[], Task<int>>? interactive)

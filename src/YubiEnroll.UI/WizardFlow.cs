@@ -248,10 +248,10 @@ public partial class MainWindow
         SetNameEditing(false); EditNameButton.Focus(); e.Handled = true;
     }
 
-    private void RegistrationRows(StackPanel group, ResetKey? key, bool adding, string? profile, Provider? tenant, UserCandidate? user)
+    private void RegistrationRows(StackPanel group, ResetKey? key, bool adding, string? profile, Provider? tenant, UserCandidate? user, bool receipt = false)
     {
         SummaryRow(group, "YubiKey", key == null ? "Unavailable" : $"{key.Model} · Serial {key.Serial}");
-        SummaryRow(group, adding ? "Action" : "Profile", adding ? "Add a passkey · keep existing passkeys, PIN and key settings" : profile ?? "—");
+        if (!receipt || !adding) SummaryRow(group, adding ? "Action" : "Profile", adding ? "Add a passkey · keep existing passkeys, PIN and key settings" : profile ?? "—");
         SummaryRow(group, "Tenant", tenant?.NameWithTenantId ?? "—");
         var account = new[] { user?.DisplayName, user?.UserPrincipalName }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase);
         var display = string.Join(" · ", account);
@@ -346,17 +346,11 @@ public partial class MainWindow
         _enrollStep = EnrollmentResultStep; EnrollmentResultText.Text = message; StatusText.Text = "";
         var details = SingleReceipt.ReceiptDetails;
         details.Children.Clear();
-        if (_receiptSuccess && _receipt is { Adding: true } addition)
+        if (_receipt is { } r)
         {
-            if (string.IsNullOrWhiteSpace(addition.User.UserPrincipalName))
-                SummaryRow(details, "Account object ID", addition.User.Id);
-            else
-                SummaryRow(details, "Account", addition.User.UserPrincipalName);
-            SummaryRow(details, "YubiKey serial", addition.Key.Serial);
-        }
-        else if (_receipt is { } r)
-        {
-            RegistrationRows(details, r.Key, r.Adding, r.Profile.Name, r.Tenant, r.User);
+            RegistrationRows(details, r.Key, r.Adding, r.Profile.Name, r.Tenant, r.User, receipt: true);
+            if (r.Adding && string.IsNullOrWhiteSpace(r.User.UserPrincipalName))
+                SummaryRow(details, "Account object ID", r.User.Id);
             SummaryRow(details, "Registration name", r.Name);
             SummaryRow(details, "Finished", DateTimeOffset.Now.ToString("g"));
         }

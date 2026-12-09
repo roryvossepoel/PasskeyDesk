@@ -34,6 +34,10 @@ internal static class Workflow056Tests
         try
         {
             Directory.CreateDirectory(root);
+            var defaults = AppPreferences.Load(Path.Combine(root, "fresh.json"));
+            check(!defaults.SavePins && defaults.Registration.EffectivePinDays == 7 &&
+                (defaults with { Storage = new(root, 3) }).Registration.EffectivePinDays == 3,
+                "PIN storage requires opt-in and PIN retention never exceeds record retention");
             var path = Path.Combine(root, "prefs.json"); var folder = Path.Combine(root, "records");
             File.WriteAllText(path, JsonSerializer.Serialize(new { Enabled = true, Directory = folder }));
             var journal = new RegistrationJournal(path);
@@ -47,17 +51,34 @@ internal static class Workflow056Tests
             journal.Configure(true, folder, false);
             check(journal.Complete(second, 0, "001234"), "PIN preference is snapshotted at enrollment start");
             var saved = new RegistrationJournal(path).Read().Single(r => r.AttemptId == second!.Record.AttemptId);
-            check(saved.GeneratedPin == "001234" && RegistrationJournal.Csv([saved]).Contains("\"'001234\""), "Opted-in generated PIN is in the registration row and CSV as text");
+            check(saved.GeneratedPin == "001234" && RegistrationJournal.Csv([saved], includePins: true).Contains("\"'001234\""), "Opted-in generated PIN is in the registration row and CSV as text");
+            check(!RegistrationJournal.Csv([saved]).Contains("Generated PIN") && !RegistrationJournal.Csv([saved]).Contains("001234\\\""),
+                "Exports omit the PIN column by default");
             journal.Configure(true, folder, true);
             var third = journal.Begin(record with { AttemptId = Guid.NewGuid() })!;
             journal.Complete(third, 0, "654321");
             check(journal.ClearInitialPins([saved.AttemptId]) == 1 && journal.ClearInitialPins([saved.AttemptId]) == 0,
                 "Filtered PIN removal is idempotent");
             var reread = new RegistrationJournal(path).Read();
-            check(reread.Count == 3 && reread.Single(r => r.AttemptId == saved.AttemptId) == (saved with { GeneratedPin = null })
+            check(reread.Count == 3 && reread.Single(r => r.AttemptId == saved.AttemptId) == (saved with { GeneratedPin = null, PinRemoval = "manual" })
                 && reread.Single(r => r.AttemptId == third.Record.AttemptId).GeneratedPin == "654321"
-                && !RegistrationJournal.Csv(reread).Contains("001234\""),
+                && !RegistrationJournal.Csv(reread, includePins: true).Contains("001234\""),
                 "Removing a filtered PIN preserves the row and other PINs across restart and export");
+            using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(folder, "registrations.db")};Pooling=False"))
+            {
+                db.Open();
+                using var change = db.CreateCommand();
+                change.CommandText = "UPDATE registrations SET stamp=$past WHERE initial_pin IS NOT NULL";
+                change.Parameters.AddWithValue("$past", DateTime.UtcNow.AddDays(-8).Ticks);
+                change.ExecuteNonQuery();
+            }
+            var expired = new RegistrationJournal(path).Read();
+            check(expired.Count == 3 && expired.Single(r => r.AttemptId == third.Record.AttemptId) is
+                { GeneratedPin: null, PinUnavailableLabel: "PIN removed (retention)" } &&
+                expired.Single(r => r.AttemptId == saved.AttemptId).PinUnavailableLabel == "PIN removed (manual)",
+                "PIN retention clears the value and preserves the record and separate manual cleanup label");
+            check((record with { GeneratePinConfigured = false, PinInitiallyMissing = true }).Complete(0).PinUnavailableLabel == "Set during setup",
+                "Manual setup of a new PIN is identifiable");
 
         }
         finally { Directory.Delete(root, true); }

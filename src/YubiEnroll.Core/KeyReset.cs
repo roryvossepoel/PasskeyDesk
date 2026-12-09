@@ -45,14 +45,16 @@ public sealed class KeyResetService(
         return candidates.FirstOrDefault(File.Exists) ?? "";
     }
 
-    public static Version ParseVersion(string output)
+    public static readonly Version MinimumVersion = new(5, 9, 2);
+    public static Version? ReadVersion(string output)
     {
-        var match = Regex.Match(output.Trim(), @"\AYubiKey Manager \(ykman\) version: (?<version>[0-9]+\.[0-9]+\.[0-9]+)\z");
-        if (!match.Success || !Version.TryParse(match.Groups["version"].Value, out var version) ||
-            version < new Version(5, 9, 2) || version.Major != 5)
-            throw new InvalidOperationException("Install YubiKey Manager CLI 5.9.2 or a newer 5.x release in its standard location, then Refresh.");
-        return version;
+        var match = Regex.Match(output.Trim(), @"\A(?:YubiKey Manager \(ykman\) version: |ykman (?:version: )?)(?<version>[0-9]+\.[0-9]+\.[0-9]+)\z");
+        return Version.TryParse(match.Groups["version"].Value, out var version) ? version : null;
     }
+
+    public static Version ParseVersion(string output) =>
+        ReadVersion(output) is { } version && version >= MinimumVersion ? version :
+            throw new InvalidOperationException($"Install YubiKey Manager CLI {MinimumVersion} or later in its standard location, then Refresh.");
 
     public async Task<Version> CheckVersionAsync() => ParseVersion(await ReadAsync(["--version"]));
 

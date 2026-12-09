@@ -39,7 +39,7 @@
       <string id="ProfileListLabel">Configuration profiles (JSON)</string>
       <string id="ProfileListHelp">Supply a JSON array with name, reset, minPinLength, alwaysUv, requireEa, forcePinChange, randomPin and randomPinLength. Use the optional handoverMessage string for the profile text when handover messages are allowed. Use JSON newline escapes in the message. Flags are booleans. Use 0 for a default PIN length. JSON replaces all profile slots. An explicit [] clears profiles. Remove the JSON policy to use the configured slots.</string>
       <string id="LogSettingsLabel">Log settings</string>
-      <string id="LogSettingsHelp">Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\Passkey Desk. Generated PINs are saved only with registration logging enabled.</string>
+      <string id="LogSettingsHelp">Manage both logs using one base folder and retention period. A blank folder uses %ProgramData%\Passkey Desk. Saving generated PINs is off by default. When enabled with registration logging, PINs are kept for seven days by default and never longer than their records.</string>
       <string id="AllowHandoverLabel">Enable handover messages</string>
       <string id="AllowHandoverHelp">Allow profile messages to be viewed and copied after a successful YubiKey setup. Disabled hides profile message editors and handover actions. When not configured, the local app setting applies and defaults to off.</string>
       <string id="ProfileHandoverVersionLabel">Passkey Desk 0.11.22 or later</string>
@@ -229,7 +229,8 @@
         <decimalTextBox refId="LogSettingsStorageRetentionDays" defaultValue="30">Keep records for (days)</decimalTextBox>
         <dropdownList refId="LogSettingsActivityEnabled" defaultItem="1">Log app activity</dropdownList>
         <dropdownList refId="LogSettingsRegistrationEnabled" defaultItem="1">Save registration records</dropdownList>
-        <dropdownList refId="LogSettingsRegistrationSaveGeneratedPin" defaultItem="1">Save generated PINs</dropdownList>
+        <dropdownList refId="LogSettingsRegistrationSaveGeneratedPin" defaultItem="0">Save generated PINs</dropdownList>
+        <decimalTextBox refId="LogSettingsRegistrationPinRetentionDays" defaultValue="7">Keep generated PINs for (days, up to record retention)</decimalTextBox>
       </presentation>
       <presentation id="Terminal">
         <dropdownList refId="TerminalEmbeddedTerminal" defaultItem="1">Terminal</dropdownList>
@@ -242,7 +243,7 @@
         <dropdownList refId="Profile1RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile1RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile1MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile1ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile1ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile1AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile1RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile1HandoverMessage">
@@ -257,7 +258,7 @@
         <dropdownList refId="Profile2RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile2RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile2MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile2ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile2ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile2AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile2RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile2HandoverMessage">
@@ -272,7 +273,7 @@
         <dropdownList refId="Profile3RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile3RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile3MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile3ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile3ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile3AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile3RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile3HandoverMessage">
@@ -287,7 +288,7 @@
         <dropdownList refId="Profile4RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile4RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile4MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile4ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile4ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile4AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile4RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile4HandoverMessage">
@@ -302,7 +303,7 @@
         <dropdownList refId="Profile5RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile5RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile5MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile5ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile5ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile5AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile5RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile5HandoverMessage">
@@ -317,7 +318,7 @@
         <dropdownList refId="Profile6RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile6RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile6MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile6ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile6ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile6AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile6RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile6HandoverMessage">
@@ -332,7 +333,7 @@
         <dropdownList refId="Profile7RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile7RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile7MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile7ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile7ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile7AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile7RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile7HandoverMessage">
@@ -347,7 +348,7 @@
         <dropdownList refId="Profile8RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile8RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile8MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile8ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile8ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile8AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile8RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile8HandoverMessage">
@@ -362,7 +363,7 @@
         <dropdownList refId="Profile9RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile9RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile9MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile9ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile9ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile9AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile9RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile9HandoverMessage">
@@ -377,7 +378,7 @@
         <dropdownList refId="Profile10RandomPin" defaultItem="1">Generate a random PIN</dropdownList>
         <decimalTextBox refId="Profile10RandomPinLength" defaultValue="6">Generated PIN length (0 = CLI default, otherwise 4–63)</decimalTextBox>
         <decimalTextBox refId="Profile10MinPinLength" defaultValue="0">Minimum PIN length (0 = no override, otherwise 4–63)</decimalTextBox>
-        <dropdownList refId="Profile10ForcePinChange" defaultItem="0">Require PIN change at first use</dropdownList>
+        <dropdownList refId="Profile10ForcePinChange" defaultItem="1">Require PIN change at first use</dropdownList>
         <dropdownList refId="Profile10AlwaysUv" defaultItem="0">Always require user verification</dropdownList>
         <dropdownList refId="Profile10RequireEa" defaultItem="0">Require enterprise attestation</dropdownList>
         <textBox refId="Profile10HandoverMessage">

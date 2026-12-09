@@ -18,6 +18,10 @@
   </Style>
   <Style x:Key="LogColumnHeader" TargetType="DataGridColumnHeader"><Setter Property="Padding" Value="10,8"/><Setter Property="Background" Value="#F3F6F7"/><Setter Property="BorderThickness" Value="0,0,1,1"/><Setter Property="BorderBrush" Value="#DCE3EB"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
   <!-- Paint the exposed corner above a vertical scrollbar as part of the 40-DIP header. -->
+  <Style x:Key="LogText" TargetType="TextBlock">
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+  </Style>
   <Style x:Key="LogTable" TargetType="DataGrid">
    <Setter Property="ColumnHeaderHeight" Value="40"/>
    <Setter Property="ColumnHeaderStyle" Value="{StaticResource LogColumnHeader}"/>
@@ -74,14 +78,14 @@
     <Style TargetType="DataGridCell"><Setter Property="Padding" Value="10,4"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter></Style>
    </DataGrid.Resources>
    <DataGrid.Columns>
-    <DataGridTextColumn Header="Date/time" Binding="{Binding Time,StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="Auto"/>
-    <DataGridTemplateColumn Header="Level" Width="Auto" SortMemberPath="Level"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+    <DataGridTextColumn Header="Date/time" Binding="{Binding Time,StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="151" MinWidth="95"/>
+    <DataGridTemplateColumn Header="Level" Width="95" MinWidth="76" SortMemberPath="Level"><DataGridTemplateColumn.CellTemplate><DataTemplate>
      <Border x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#E5F1F7" CornerRadius="12" Padding="10,4"><TextBlock x:Name="Label" Text="{Binding Level}" Foreground="#214E66" FontSize="12"/></Border>
      <DataTemplate.Triggers><DataTrigger Binding="{Binding Level}" Value="Warning"><Setter TargetName="Badge" Property="Background" Value="#FFF2DC"/><Setter TargetName="Label" Property="Foreground" Value="#704408"/></DataTrigger><DataTrigger Binding="{Binding Level}" Value="Error"><Setter TargetName="Badge" Property="Background" Value="#FBECEE"/><Setter TargetName="Label" Property="Foreground" Value="#83263A"/></DataTrigger></DataTemplate.Triggers>
     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-    <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="Auto" MinWidth="180"/>
-    <DataGridTextColumn Header="Details" Binding="{Binding Detail}" Width="Auto" MinWidth="150"/>
-    <DataGridTemplateColumn Header="Copy" Width="Auto" CanUserSort="False"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Tag="CopyActivity" Style="{StaticResource LogCopyButton}" ToolTip="Copy activity entry" AutomationProperties.Name="Copy activity entry"><Path Width="15" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M6,5 H15 V17 H6 Z M3,13 H2 V1 H11 V2"/></Button></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+    <DataGridTextColumn Header="Message" Binding="{Binding MessageLine}" ElementStyle="{StaticResource LogText}" Width="2*" MinWidth="180"/>
+    <DataGridTextColumn Header="Details" Binding="{Binding DetailLine}" ElementStyle="{StaticResource LogText}" Width="*" MinWidth="150"/>
+    <DataGridTemplateColumn Header="Copy" Width="62" MinWidth="55" CanUserSort="False"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Tag="CopyActivity" Style="{StaticResource LogCopyButton}" ToolTip="Copy activity entry" AutomationProperties.Name="Copy activity entry"><Path Width="15" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M6,5 H15 V17 H6 Z M3,13 H2 V1 H11 V2"/></Button></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
    </DataGrid.Columns>
   </DataGrid>
   <Style x:Key="InfoNotice" TargetType="Border">

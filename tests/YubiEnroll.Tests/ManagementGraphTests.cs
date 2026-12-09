@@ -14,6 +14,15 @@ internal static class ManagementGraphTests
 
     internal static async Task Run(Action<bool, string> check)
     {
+        foreach (var (hex, encoded) in new[] { ("fb", "-w2"), ("fbff", "-_81"), ("fbff00", "-_8A0") })
+        {
+            var card = new RegistrationCard(new("Office", "YubiKey 5", encoded), null);
+            var key = new LocalPasskey(hex, "login.microsoft.com", "", "sample", "");
+            check(card.Matches(key) && !card.Matches(key with { Id = hex + "00" }) &&
+                !card.Matches(key with { Service = "login.example.test" }) &&
+                !(card with { Credential = card.Credential with { Id = encoded[..^1] } }).Matches(key),
+                "Only the full credential ID and Microsoft RP match, padding " + encoded[^1]);
+        }
         var user = Guid.NewGuid();
         var endpoint = $"https://graph.microsoft.com/v1.0/users/{user:D}/authentication/fido2Methods";
         var token = (CancellationToken _) => Task.FromResult("mock");
@@ -50,7 +59,7 @@ internal static class ManagementGraphTests
             catch (InvalidDataException) { check(calls == 1, "Graph does not follow a foreign, different-user or repeated continuation"); }
         }
 
-        foreach (var scenario in new[] {"removed","propagated","changed","unknown-model","phone-target","invalid-user","unsafe-id","duplicate-id","still-present",
+        foreach (var scenario in new[] {"disconnected","removed","propagated","changed","unknown-model","phone-target","invalid-user","unsafe-id","duplicate-id","still-present",
                     "missing-phone","denied","timeout","post-list-failed","invalid-success"})
         {
             const string model = "YubiKey 5 Series";
@@ -87,12 +96,12 @@ internal static class ManagementGraphTests
             bool verified = false;
             try
             {
-                var remaining = await new ManagementGraph(mock,token).RemoveAsync(scenario == "invalid-user" ? Guid.Empty : user, selected, default);
+                var remaining = await new ManagementGraph(mock,token).RemoveAsync(scenario == "invalid-user" ? Guid.Empty : user, selected, default, stillCurrent: () => scenario != "disconnected");
                 verified = true;
                 check(remaining.Select(r=>r.Id).SequenceEqual(new[]{"Key-10","key-1","phone"}),"Similar IDs, duplicate names and the hidden phone remain");
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or HttpRequestException) { }
-            var expected = scenario is "changed" or "duplicate-id" ? new[] {"GET"} :
+            var expected = scenario is "disconnected" or "changed" or "duplicate-id" ? new[] {"GET"} :
                 scenario is "unsafe-id" or "phone-target" or "unknown-model" or "invalid-user" ? Array.Empty<string>() :
                 scenario == "propagated" ? new[] {"GET","DELETE","GET","GET"} :
                 scenario == "still-present" ? new[] {"GET","DELETE","GET","GET","GET","GET"} :

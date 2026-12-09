@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><ApplicationIcon>ConsoleHost.ico</ApplicationIcon><AssemblyName>PasskeyDesk.ConsoleHost</AssemblyName><OutputType>Exe</OutputType></PropertyGroup>
+  <PropertyGroup>
+    <RuntimeFrameworkVersion>10.0.10</RuntimeFrameworkVersion>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
 </Project>

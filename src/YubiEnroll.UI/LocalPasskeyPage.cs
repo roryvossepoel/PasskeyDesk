@@ -21,6 +21,7 @@ public partial class MainWindow
     private void ResetLocalPage()
     {
         if (LocalBack == null) return;
+        LocalSuccess.Text = "";
         _localStep = 0; _localList = null; LocalPin.Clear(); LocalRows.ItemsSource = null;
         LocalKeys.SelectedItem = null;
         LocalFeedback.Text = ""; RenderLocalPage();
@@ -58,6 +59,10 @@ public partial class MainWindow
     {
         if (e.Key == System.Windows.Input.Key.Enter && _localStep == 1 && UnlockPinButton.IsEnabled)
         { e.Handled = true; UnlockPin_Click(UnlockPinButton, e); }
+    }
+    private void LocalRows_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (LocalRows.SelectedItem != null) LocalSuccess.Text = "";
     }
     private void LocalSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -132,12 +137,10 @@ public partial class MainWindow
             Record((row == null ? "On-key passkeys read" : "Passkey removed from YubiKey") + " · serial " + choice.Key.Serial + ".");
             LocalRows.ItemsSource = updated; RenderLocalPage();
             const string empty = "No discoverable passkeys are stored on this YubiKey.";
-            const string removed = "Passkey removed from this YubiKey.";
-            LocalFeedback.Text = (row, updated.Count) switch
-            {
-                (null, 0) => empty, (null, _) => "",
-                (_, 0) => removed + " " + empty, _ => removed
-            };
+            LocalRows.SelectedIndex = -1;
+            LocalFeedback.Text = updated.Count == 0 ? empty : "";
+            LocalSuccess.Text = row == null ? "" :
+                $"Removed the passkey for {row.Account} ({row.Service}) from YubiKey {choice.Key.Serial}. The registration at the service is unchanged.";
         }, "Manage local YubiKey passkeys", false);
         if (failure != null || !Current() && _localList == null)
             Record((row == null ? "On-key passkey read did not complete" : "On-key removal outcome unverified") + " · serial " + choice.Key.Serial + ".", "Warning");

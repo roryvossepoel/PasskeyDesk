@@ -42,9 +42,16 @@ public partial class MainWindow
         BatchText.Text = a.UserPrincipalName + "\n" + a.UserPrincipalName;
         await ValidateBatchAsync((_, _) => Task.CompletedTask, Lookup);
         Assert(_batchStage == BatchStage.Users && BatchProblems.Text.Contains("duplicate"), "Duplicate input blocks review until corrected");
+        BatchText.Text += "\nunknown@example.test\ninvalid";
+        await ValidateBatchAsync((_, _) => Task.CompletedTask, Lookup);
+        BatchText.Text = a.UserPrincipalName + "\n\nunknown@example.test\ninvalid";
+        Assert(_invalidBatchLines.SetEquals([3,4]), "Erasing a duplicate preserves the remaining issues");
+        BatchText.Text = a.UserPrincipalName + "\nunknown@example.test\ninvalid";
+        Assert(_invalidBatchLines.SetEquals([2,3]), "Deleting the line renumbers the remaining issues");
         BatchText.Text = a.UserPrincipalName + "\n" + b.UserPrincipalName;
         await ValidateBatchAsync((_, _) => Task.CompletedTask, Lookup);
         Assert(_batchStage == BatchStage.Review && BatchReviewUsers.Items.Count == 2, "Batch review lists exactly the two verified people");
+        CaptureWindow(this, "batch-review.png");
         BatchStart_Click(this, e);
         var batch = _batch ?? throw new Exception("Batch did not start");
         var key = new ResetKey("12345678", "YubiKey 5C NFC (5.7.1)");
@@ -75,17 +82,18 @@ public partial class MainWindow
         CheckHandoverDialog(BatchReceipt, "Hello Alex Example / 004815");
         var handoffValue = BatchReceipt.ReceiptPin;
         Assert(handoffValue.IsVisible && handoffValue.Text == "••••••", "The current recipient's handoff PIN starts masked");
-        BatchReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        BatchReceipt.RevealPin.IsChecked = true;
         Assert(handoffValue.Text == "004815", "The handoff button reveals the current recipient's PIN");
-        BatchNext_Click(this, e); BatchKeys.SelectedValue = status;
+        BatchNext_Click(this, e);
         Assert(!BatchReceipt.IsVisible && handoffValue.Text == "", "The next recipient cannot see the previous PIN");
-        Assert(!BatchRegister.IsEnabled && BatchRecipient.Text == b.DisplayName && BatchKeyHint.Text.Contains("already attempted"),
+        Assert(!BatchRegister.IsEnabled && BatchRecipient.Text == b.DisplayName && BatchKeys.SelectedItem == null && BatchKeys.Items.OfType<BatchKeyChoice>().Single() is { Eligible: false, Previous.Status: IssueStatus.Registered },
             "Leaving the first key on the reader cannot register it for the next person");
+        CaptureWindow(this, "batch-used-key.png");
         var second = status with { Key = key with { Serial = "98765432", Reader = "Test NFC 0" }, Capabilities = status.Capabilities! with { Serial = "98765432", IsNfc = true } };
         ApplyInventory([status, second], 0); BatchKeys.SelectedValue = second;
         Assert(!BatchRegister.IsEnabled, "An issued USB key still connected blocks the next NFC target");
         ApplyInventory([second], 0); BatchKeys.SelectedValue = second;
-        Assert(BatchRegister.IsEnabled, "Removing the issued key unlocks the new serial for the next recipient");
+        Assert(!StatusText.Text.Contains("Target unavailable") && BatchRegister.IsEnabled, "Removing the issued key unlocks the new serial for the next recipient");
         BatchSkip_Click(this, e);
         Assert(_batchStage == BatchStage.Results && BatchRows.Items.Count == 2 && BatchSkipped.Text == "1 Skipped" &&
             BatchRegistered.Text == "1 Registered" && BatchCheckRequired.Text == "0 Check required" &&
@@ -118,7 +126,7 @@ public partial class MainWindow
                 warningVisible = VisualDescendants<TextBlock>(dialog).Any(t => t.Text.Contains("can read the exported PINs"));
                 dialog.DialogResult = true;
             }));
-            var include = ChooseBatchPinExport();
+            var include = ChoosePinExport("Export batch results");
             Assert(initial == false && warningVisible == optIn, "Each export starts without PINs and warns on explicit opt-in");
             return include;
         }

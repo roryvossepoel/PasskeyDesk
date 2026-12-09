@@ -7,7 +7,6 @@ namespace YubiEnroll.UI;
 public partial class RegistrationReceiptCard : UserControl
 {
     private string? _pin;
-    private bool _revealed;
     public event RoutedEventHandler? Handover;
 
     public RegistrationReceiptCard()
@@ -41,16 +40,10 @@ public partial class RegistrationReceiptCard : UserControl
 
     private void MaskPin()
     {
-        _revealed = false;
+        RevealPin.IsChecked = false;
         ReceiptPin.Text = _pin == null ? "" : "••••••";
-        RevealPin.Content = "Show PIN";
     }
 
-    private void RevealPin_Click(object sender, RoutedEventArgs e)
-    {
-        if (_pin == null) return;
-        _revealed = !_revealed;
-        ReceiptPin.Text = _revealed ? _pin : "••••••";
-        RevealPin.Content = _revealed ? "Hide PIN" : "Show PIN";
-    }
+    private void RevealPin_Changed(object sender, RoutedEventArgs e) =>
+        ReceiptPin.Text = _pin == null ? "" : RevealPin.IsChecked == true ? _pin : "••••••";
 }

@@ -41,7 +41,7 @@ public sealed class ManagementGraph(HttpClient http, Func<CancellationToken, Tas
         return await ReadMethods(endpoint, await silentToken(ct), ct);
     }
 
-    public async Task<IReadOnlyList<RegistrationCard>> RemoveAsync(Guid user, RegisteredCredential target, CancellationToken ct, Action? refreshing = null)
+    public async Task<IReadOnlyList<RegistrationCard>> RemoveAsync(Guid user, RegisteredCredential target, CancellationToken ct, Action? refreshing = null, Func<bool>? stillCurrent = null)
     {
         var endpoint = Methods(user);
         if (!target.IsYubicoHardware || !Regex.IsMatch(target.Id, @"\A[A-Za-z0-9_+-]+={0,2}\z"))
@@ -51,6 +51,8 @@ public sealed class ManagementGraph(HttpClient http, Func<CancellationToken, Tas
         if (!before.Any(r => r.Credential == target))
             throw new InvalidOperationException("The selected registration changed. Refresh and review it again.");
 
+        if (stillCurrent != null && !stillCurrent())
+            throw new InvalidOperationException("The selected key or account changed. Nothing was removed.");
         using var request = Request(HttpMethod.Delete, new Uri(endpoint.AbsoluteUri + "/" + Uri.EscapeDataString(target.Id)), token);
         ct.ThrowIfCancellationRequested();
         try

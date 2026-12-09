@@ -10,7 +10,7 @@ public sealed record LogStorage(string BaseFolder, int RetentionDays)
 }
 
 public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool SaveRegistrations, bool SavePins,
-    bool EmbeddedTerminal = true, bool AllowHandoverMessages = false, bool AutomaticUpdateChecks = true)
+    bool EmbeddedTerminal = true, bool AllowHandoverMessages = false, bool AutomaticUpdateChecks = true, int? PinRetentionDays = null)
 {
     public static string SettingsFile => Path.Combine(Path.GetDirectoryName(RegistrationJournal.DefaultSettingsPath)!, "settings.json");
     public static string DefaultBase => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Passkey Desk");
@@ -48,17 +48,18 @@ public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool 
             return settings;
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        { return new(new(DefaultBase, 30), true, true, true); }
+        { return new(new(DefaultBase, 30), true, true, false); }
     }
 
     public AppPreferences Effective(DeskPolicy? policy) => new(policy?.Storage ?? Storage,
         policy?.Activity?.Enabled ?? SaveActivity, policy?.Registration?.Enabled ?? SaveRegistrations,
         policy?.Registration?.SaveGeneratedPin ?? SavePins, policy?.EmbeddedTerminal ?? EmbeddedTerminal,
-        policy?.AllowHandoverMessages ?? AllowHandoverMessages, policy?.AutomaticUpdateChecks ?? AutomaticUpdateChecks);
+        policy?.AllowHandoverMessages ?? AllowHandoverMessages, policy?.AutomaticUpdateChecks ?? AutomaticUpdateChecks,
+        policy?.Registration == null ? PinRetentionDays : policy.Registration.PinRetentionDays);
 
     private void Validate()
     {
-        if (Storage == null || !Path.IsPathFullyQualified(Storage.BaseFolder) || Storage.RetentionDays is < 1 or > 3650)
+        if (PinRetentionDays is < 1 or > 3650 || Storage == null || !Path.IsPathFullyQualified(Storage.BaseFolder) || Storage.RetentionDays is < 1 or > 3650)
             throw new InvalidDataException("Invalid logging location or retention period.");
     }
 
@@ -69,5 +70,5 @@ public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool 
     }
 
     public ActivityPreferences Activity => new(SaveActivity, Storage.Directory, Storage.RetentionDays);
-    public RegistrationLogPreferences Registration => new(SaveRegistrations, Storage.Directory, SavePins, Storage.RetentionDays);
+    public RegistrationLogPreferences Registration => new(SaveRegistrations, Storage.Directory, SavePins, Storage.RetentionDays, PinRetentionDays);
 }

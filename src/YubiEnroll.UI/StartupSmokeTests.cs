@@ -108,8 +108,8 @@ public partial class MainWindow
             {
                 try
                 {
-                    Assert(profileDialog.MinimumPinLength.Text.Length == 0 && profileDialog.ForcePinChange.IsChecked == false,
-                        "New profile starts with basic settings suitable for older FIDO2 keys");
+                    Assert(profileDialog.MinimumPinLength.Text.Length == 0 && profileDialog.ForcePinChange.IsChecked == true,
+                        "New profile starts with a required first-use PIN change");
                     profileDialog.ForcePinChange.IsChecked = true;
                     Assert(profileDialog.RequirementsText.Text.Contains("forced PIN change") && profileDialog.MinimumPinLength.Text.Length == 0,
                         "Changing one PIN option updates compatibility without changing other options");
@@ -388,6 +388,14 @@ public partial class MainWindow
             });
             Assert(removalReview.ShowDialog() != true, "Closing the removal review does not confirm");
             await inspectReview.Task;
+            var both = new RemoveRegistrationWindow(this, SelectedProvider, managedUser, office.Credential, office.DateLine, new ResetKey("12345678", "YubiKey 5"));
+            Assert(both.RemoveLocal.IsChecked == false && both.RemoveAction.IsEnabled, "An exact match still defaults to Entra only");
+            both.RemoveLocal.IsChecked = true;
+            Assert(!both.RemoveAction.IsEnabled, "Combined removal requires a new PIN confirmation");
+            both.ConfirmPin.Password = "test-only";
+            both.RemoveLocal.IsChecked = false;
+            Assert(both.ConfirmPin.Password.Length == 0, "Switching back to Entra only discards the PIN");
+            both.Close();
             var dismiss = Dispatcher.InvokeAsync(() =>
             {
                 var cancel = OwnedWindows.OfType<RemoveRegistrationWindow>().Single().CancelAction;
@@ -525,18 +533,18 @@ public partial class MainWindow
         calls = 0;
         var otherVersions = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable, _ =>
             Task.FromResult(new CliResult(0, ++calls == 1 ? "YubiEnroll, version 2.0.0-beta.1+build.2" : "YubiKey Manager (ykman) version: 5.8.0", "")));
-        Assert(otherVersions.Ready && otherVersions.Manager.Version == "5.8.0" && otherVersions.Enrollment.Version == "2.0.0-beta.1+build.2",
-            "Older and prerelease versions are displayed in full without a version threshold");
+        Assert(!otherVersions.Ready && otherVersions.Manager.Version == "5.8.0" && otherVersions.Enrollment.Version == "2.0.0-beta.1+build.2",
+            "Old ykman blocks tasks while YubiEnroll versions display in full");
         var unrecognized = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
             _ => Task.FromResult(new CliResult(0, "unrecognized output", "")));
-        Assert(unrecognized.Ready && unrecognized.Enrollment.Version == null && unrecognized.Manager.Version == null, "Unknown version output does not block installed tools");
+        Assert(!unrecognized.Ready && unrecognized.Enrollment.Version == null && unrecognized.Manager.Version == null, "Unknown ykman version cannot establish readiness");
         var failed = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
             _ => Task.FromResult(new CliResult(2, "private error marker", "private error marker")));
-        Assert(failed.Ready && failed.Manager.Version == null && !failed.Manager.Detail.Contains("private error marker"),
+        Assert(!failed.Ready && failed.Manager.Version == null && !failed.Manager.Detail.Contains("private error marker"),
             "Failed version queries do not hide installed tools or disclose process output");
         var timedOut = await Requirements.ProbeAsync(true, mockExecutable, mockExecutable,
             _ => Task.FromException<CliResult>(new TimeoutException()));
-        Assert(timedOut.Ready && timedOut.Enrollment.Version == null, "A stalled version query does not block startup");
+        Assert(!timedOut.Ready && timedOut.Enrollment.Version == null, "A stalled version query leaves recovery available");
         var ready = toolsReady with { Administrator = true };
         await CheckRequirementsAsync(() => Task.FromResult(ready));
         Assert(OverviewPage.IsVisible && !StartupPage.IsVisible && !_inventoryLoaded,
@@ -559,8 +567,8 @@ public partial class MainWindow
             "Installed CLI versions including ykman 6.0.0 and the loaded desktop runtime are shown without update actions");
         CaptureWindow(this, "prerequisites-ready.png");
         settings.SetRequirements(timedOut);
-        Assert(settings.ManagerInfo.Text == "Version unavailable" && settings.ManagerStatus.Text == "Installed" &&
-            !settings.ManagerAction.IsVisible, "A missing version keeps the installed badge and hides the download action");
+        Assert(settings.ManagerInfo.Text == "Version unavailable" && settings.ManagerStatus.Text == "Check version" &&
+            settings.ManagerAction.IsVisible, "Unverified ykman exposes recovery");
         await CheckRequirementsAsync(() => Requirements.ProbeAsync(true, "", mockExecutable,
             _ => Task.FromResult(new CliResult(0, "ykman 6.0.0", ""))));
         UpdateLayout();
@@ -728,7 +736,11 @@ public partial class MainWindow
         ShowEnrollmentResult(0);
         CheckHandoverDialog(SingleReceipt, "Beste Alex Example / 009876");
         Assert(SingleReceipt.ReceiptNextStep.Text == "You must change this PIN on first use." && SingleReceipt.ReceiptPin.Text == "••••••" && _receiptPin != null, "Receipt masks the PIN by default");
-        SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); Assert(SingleReceipt.ReceiptPin.Text == "009876", "Reveal only on request"); SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        Assert(SingleReceipt.ReceiptPin.Text == "••••••", "Click does not latch PIN visibility");
+        SingleReceipt.RevealPin.IsChecked = true;
+        Assert(SingleReceipt.ReceiptPin.Text == "009876", "Reveal only while held");
+        SingleReceipt.RevealPin.IsChecked = false;
         CaptureWindow(this, "enroll-result.png");
         Assert(_enrollStep == 5 && !EnrollButton.IsVisible && EnrollNext.IsEnabled, "Enrollment result offers another key without repeating enrollment");
         AddPasskey_Click(this, e); UpdateLayout();
@@ -1175,6 +1187,13 @@ public partial class MainWindow
             var copy = (Button)LogicalTreeHelper.FindLogicalNode(dialog, "CopyHandoverMessage");
             copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Clipboard.GetText() == expectedBody, "Copy places exactly the reviewed text on the clipboard");
+            Assert(Clipboard.ContainsData("ExcludeClipboardContentFromMonitorProcessing"), "Sensitive handover excludes clipboard history");
+            SensitiveClipboard.Clear();
+            Assert(!Clipboard.ContainsText(), "Sensitive clipboard can clear its own data");
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Clipboard.SetText("replacement");
+            SensitiveClipboard.Clear();
+            Assert(Clipboard.GetText() == "replacement", "Cleanup preserves external clipboard replacements");
         }
         finally { dialog.Close(); }
     }

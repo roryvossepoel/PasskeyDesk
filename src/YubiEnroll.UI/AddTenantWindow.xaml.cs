@@ -19,7 +19,7 @@ public partial class AddTenantWindow : Window
         _editName = editName;
         _readOnly = readOnly;
         InitializeComponent();
-        MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
 
         if (editName != null)
         {

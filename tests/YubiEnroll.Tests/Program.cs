@@ -379,7 +379,9 @@ try
 finally { if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true); }
 Check(KeyResetService.ParseVersion("YubiKey Manager (ykman) version: 5.9.2\r\n") == new Version(5, 9, 2), "Official ykman version format accepted");
 Reject(() => KeyResetService.ParseVersion("YubiKey Manager (ykman) version: 5.7.2"), "Old ykman rejected before reset");
-Reject(() => KeyResetService.ParseVersion("YubiKey Manager (ykman) version: 6.0.0"), "Unknown ykman major rejected");
+Reject(() => KeyResetService.ParseVersion("ykman 5.9.1"), "Version below the tested minimum rejected");
+foreach (var release in new[] { "5.10.0", "6.0.0", "7.0.0" })
+    Check(KeyResetService.ParseVersion("YubiKey Manager (ykman) version: " + release) == Version.Parse(release), "No upper version bound for " + release);
 Reject(() => KeyResetService.ParseVersion("YubiKey Manager (ykman) version: 5.9.2-dev"), "Unverified development version rejected");
 const string keyRow = "YubiKey 5 NFC (5.7.1) [OTP+FIDO+CCID] Serial: 12345678";
 var keys = KeyResetService.ParseKeys(keyRow + "\nSecurity Key NFC (5.7.1) [FIDO]\nYubiKey [FIDO] <access denied>\nYubiKey 5 [OTP+CCID] Serial: 87654321");

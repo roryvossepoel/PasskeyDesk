@@ -84,7 +84,8 @@ public sealed record IssuanceRow(UserCandidate User, IssueStatus Status = IssueS
     public bool? GeneratesPin { get; init; }
     public string? GeneratedPin { get; init; }
     public string PinLayoutSample => new('0', Math.Max(6, GeneratedPin?.Length ?? 0));
-    public string PinUnavailableLabel => Status == IssueStatus.Skipped ? "—" : GeneratesPin == false ? "Not generated" : "Unavailable";
+    public string PinHelp => PinUnavailableLabel;
+    public string PinUnavailableLabel => Status == IssueStatus.Skipped ? "—" : Status == IssueStatus.Registered && GeneratesPin == false ? "Set during setup" : "Unknown";
     public override string ToString() => $"{User.UserPrincipalName} · {Serial} · {StatusLabel}";
     public string StatusLabel => Status switch { IssueStatus.Registered => "Registered", IssueStatus.Skipped => "Skipped",
         IssueStatus.CheckRequired => "Check required", IssueStatus.InProgress => "In progress", _ => "Not started" };

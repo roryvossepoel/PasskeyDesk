@@ -1,0 +1,113 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace YubiEnroll.UI;
+
+internal static class SensitiveClipboard
+{
+    private const int LifetimeMs = 10000;
+    private static readonly DispatcherTimer Timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private static event Action<double>? Changed;
+    private static long deadline;
+    private static uint sequence;
+    private static IntPtr owner;
+
+    static SensitiveClipboard()
+    {
+        Timer.Tick += (_, _) => Check();
+        Application.Current.Exit += (_, _) => Clear();
+    }
+
+    internal static FrameworkElement Notice()
+    {
+        var label = new TextBlock();
+        var bar = new ProgressBar { Height = 4, Maximum = LifetimeMs, Foreground = Brushes.Green, Margin = new Thickness(0,4,0,0) };
+        var panel = new StackPanel { Margin = new Thickness(20,6,20,8), Visibility = Visibility.Collapsed };
+        panel.Children.Add(label);
+        panel.Children.Add(bar);
+        DockPanel.SetDock(panel, Dock.Bottom);
+        void Update(double ms)
+        {
+            panel.Visibility = sequence == 0 ? Visibility.Collapsed : Visibility.Visible;
+            label.Text = ms > 0 ? $"Clearing PIN from clipboard in {Math.Ceiling(ms / 1000)} s" : "Clipboard busy. Retrying cleanup…";
+            bar.Value = Math.Max(0, ms);
+        }
+        panel.Loaded += (_, _) => { Changed += Update; Update(deadline - Environment.TickCount64); };
+        panel.Unloaded += (_, _) => Changed -= Update;
+        return panel;
+    }
+
+    internal static void Copy(string text, bool sensitive)
+    {
+        if (!sensitive) { Clipboard.SetText(text); Stop(); return; }
+        owner = new WindowInteropHelper(Application.Current.MainWindow).EnsureHandle();
+        var exclude = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
+        if (exclude == 0 || !OpenClipboard(owner)) throw new ExternalException();
+        try
+        {
+            if (!EmptyClipboard()) throw new ExternalException();
+            // The exclusion and Unicode text are published under the same clipboard lock.
+            Set(exclude, [1, 0, 0, 0]);
+            Set(13, System.Text.Encoding.Unicode.GetBytes(text + "\\0"));
+            sequence = GetClipboardSequenceNumber();
+            deadline = Environment.TickCount64 + LifetimeMs;
+            Timer.Start();
+        }
+        finally { CloseClipboard(); }
+        Check();
+    }
+
+    private static void Set(uint format, byte[] bytes)
+    {
+        var handle = GlobalAlloc(2, (nuint)bytes.Length);
+        try
+        {
+            var data = GlobalLock(handle);
+            if (data == IntPtr.Zero) throw new ExternalException();
+            try { Marshal.Copy(bytes, 0, data, bytes.Length); }
+            finally { GlobalUnlock(handle); }
+            if (SetClipboardData(format, handle) == IntPtr.Zero) throw new ExternalException();
+            handle = IntPtr.Zero; // Windows owns the memory.
+        }
+        finally
+        {
+            if (handle != IntPtr.Zero) GlobalFree(handle);
+            Array.Clear(bytes);
+        }
+    }
+
+    private static void Stop() { Timer.Stop(); sequence = 0; Changed?.Invoke(0); }
+    private static void Check()
+    {
+        if (sequence != GetClipboardSequenceNumber()) { Stop(); return; }
+        var ms = deadline - Environment.TickCount64;
+        if (ms <= 0) Clear();
+        Changed?.Invoke(ms);
+    }
+
+    internal static void Clear()
+    {
+        if (sequence == 0 || !OpenClipboard(IntPtr.Zero)) return;
+        try
+        {
+            if (GetClipboardSequenceNumber() != sequence || GetClipboardOwner() != owner || EmptyClipboard()) Stop();
+        }
+        finally { CloseClipboard(); }
+    }
+
+    [DllImport("user32.dll")] private static extern bool OpenClipboard(IntPtr owner);
+    [DllImport("user32.dll")] private static extern bool CloseClipboard();
+    [DllImport("user32.dll")] private static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterClipboardFormat(string name);
+    [DllImport("user32.dll")] private static extern IntPtr SetClipboardData(uint format, IntPtr data);
+    [DllImport("kernel32.dll")] private static extern IntPtr GlobalAlloc(uint flags, nuint bytes);
+    [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr handle);
+    [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr handle);
+    [DllImport("kernel32.dll")] private static extern IntPtr GlobalFree(IntPtr handle);
+}

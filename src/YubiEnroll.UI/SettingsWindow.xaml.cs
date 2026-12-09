@@ -21,7 +21,10 @@ public partial class SettingsWindow : Window
             _policy?.Registration == null ? EnabledChoice.IsChecked == true : local.SaveRegistrations,
             _policy?.Registration == null ? SavePinChoice.IsChecked == true : local.SavePins,
             TerminalManaged ? local.EmbeddedTerminal : EmbeddedChoice.IsChecked == true,
-            _policy?.AllowHandoverMessages != null ? local.AllowHandoverMessages : HandoverChoice.IsChecked == true, local.AutomaticUpdateChecks);
+            _policy?.AllowHandoverMessages != null ? local.AllowHandoverMessages : HandoverChoice.IsChecked == true, local.AutomaticUpdateChecks,
+            _policy?.Registration != null || EnabledChoice.IsChecked != true || SavePinChoice.IsChecked != true ||
+            PinDays.Text == local.Registration.EffectivePinDays.ToString() ? local.PinRetentionDays :
+                int.TryParse(PinDays.Text, out int pinDays) ? pinDays : 0);
     }
 
     private void ChooseBase_Click(object sender, RoutedEventArgs e)
@@ -40,6 +43,8 @@ public partial class SettingsWindow : Window
         var effective = local.Effective(_policy);
         if (effective.Storage.RetentionDays is < 1 or > 3650)
         { StorageHint.Text = "Choose a retention period of 1–3650 days."; return false; }
+        if (local.PinRetentionDays is < 1 or > 3650)
+        { StorageHint.Text = "Choose a PIN retention period of 1–3650 days."; return false; }
         var folderChanged = !string.Equals(effective.Storage.Directory, _journal.Preferences.Directory, StringComparison.OrdinalIgnoreCase);
         if (_journal.PendingCount > 0 && folderChanged)
         { StorageHint.Text = "Retry saving pending registration results before switching folders."; return false; }
@@ -58,6 +63,7 @@ public partial class SettingsWindow : Window
             }
             local.Save();
             _localPreferences = local;
+            PinDays.Text = effective.Registration.EffectivePinDays.ToString();
             _journal.ApplySettings(effective.Registration);
             _activity.ApplySettings(effective.Activity);
             PreferencesSaved?.Invoke(local);
@@ -167,6 +173,7 @@ public partial class SettingsWindow : Window
             var effective = _localPreferences.Effective(_policy);
             LogBase.Text = effective.Storage.BaseFolder;
             SharedDays.Text = effective.Storage.RetentionDays.ToString();
+            PinDays.Text = effective.Registration.EffectivePinDays.ToString();
             ActivitySource.Text = _policy?.Activity == null ? "Configured for this Windows user" : "Configured by organization policy";
             RegistrationSource.Text = _policy?.Registration == null ? "Configured for this Windows user" : "Configured by organization policy";
         }
@@ -207,7 +214,7 @@ public partial class SettingsWindow : Window
         var log = new RegistrationLogView(_journal);
 
         RegistrationHost.Content = log;
-        MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         RuntimeVersion.Text = Requirements.DesktopRuntimeVersion();
         Attempt(RefreshLists);
         foreach (var box in new System.Windows.Controls.Primitives.ToggleButton[] { SaveActivity, EnabledChoice, SavePinChoice, EmbeddedChoice, ExternalChoice, HandoverChoice }) { box.Checked += (_,_) => RefreshDirty(); box.Unchecked += (_,_) => RefreshDirty(); }
@@ -255,8 +262,11 @@ public partial class SettingsWindow : Window
             }
             managed.Add("log settings");
         }
+        PinRetentionControls.Visibility = localPreferences == null ? Visibility.Collapsed : Visibility.Visible;
         if (localPreferences != null)
         {
+            PinDays.Text = localPreferences.Effective(policy).Registration.EffectivePinDays.ToString();
+            PinDays.TextChanged += (_, _) => { StorageHint.Text = ""; RefreshDirty(); };
             var storage = localPreferences.Effective(policy).Storage;
             ActivitySource.Text = activityManaged ? "Configured by organization policy" : "Configured for this Windows user";
             RegistrationSource.Text = registrationManaged ? "Configured by organization policy" : "Configured for this Windows user";
@@ -383,13 +393,14 @@ public partial class SettingsWindow : Window
         Set(ManagerStatusPill, ManagerStatus, ManagerInfo, report.Manager);
         void Set(Border pill, TextBlock status, TextBlock version, RequirementCheck check)
         {
-            status.Text = check.Installed ? "Installed" : "Missing";
+            var ready = pill == ManagerStatusPill ? report.ManagerReady : check.Installed;
+            status.Text = ready ? "Installed" : check.Installed ? "Check version" : "Missing";
             var action = pill == EnrollmentStatusPill ? EnrollmentAction : ManagerAction;
-            action.Visibility = check.Installed ? Visibility.Collapsed : Visibility.Visible;
+            action.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
             version.Text = check.Version ?? "Version unavailable";
             ((Border)version.Parent).Visibility = check.Installed ? Visibility.Visible : Visibility.Collapsed;
-            pill.ToolTip = check.Detail;
-            if (!check.Installed) { pill.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 242, 225)); status.Foreground = System.Windows.Media.Brushes.SaddleBrown; }
+            pill.ToolTip = check.Detail + (pill == ManagerStatusPill ? $" · Requires {KeyResetService.MinimumVersion} or later" : "");
+            if (!ready) { pill.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 242, 225)); status.Foreground = System.Windows.Media.Brushes.SaddleBrown; }
             else { pill.Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#EAF4D6")!; status.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#305A14")!; }
         }
     }

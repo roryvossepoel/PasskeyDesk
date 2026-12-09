@@ -23,8 +23,8 @@ public partial class ProfileWindow : Window
         _snapshot = snapshot;
         _editName = editName;
         InitializeComponent();
-        MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 32);
-        var profile = editName == null ? ProfileCompatibility.Basic("") : DeskPolicy.ReadProfile(snapshot.Text ?? "", editName, policy);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        var profile = editName == null ? ProfileCompatibility.Basic("") with { ForcePinChange = true } : DeskPolicy.ReadProfile(snapshot.Text ?? "", editName, policy);
         Heading.Text = editName == null ? "New configuration profile" : "Edit configuration profile";
         ProfileName.Text = profile.Name;
         Handover.Visibility = (policy?.AllowHandoverMessages ?? allowHandoverMessages) ? Visibility.Visible : Visibility.Collapsed;
@@ -90,6 +90,7 @@ public partial class ProfileWindow : Window
             options.Visibility = box.IsChecked.HasValue ? Visibility.Collapsed : Visibility.Visible;
         }
         GeneratedLengthFields.Visibility = RandomPin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PinChangeWarning.Visibility = RandomPin.IsChecked == true && ForcePinChange.IsChecked == false ? Visibility.Visible : Visibility.Collapsed;
         ResetWarning.Visibility = ResetProfile.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         static int? Length(string text) => int.TryParse(text, out var value) ? value : null;
         var p = new ProfileSetup("", ResetProfile.IsChecked, Length(MinimumPinLength.Text), AlwaysUv.IsChecked,

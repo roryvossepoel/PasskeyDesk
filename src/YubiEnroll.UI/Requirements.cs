@@ -12,7 +12,8 @@ internal sealed record RequirementCheck(bool Installed, string? Version = null)
 }
 internal sealed record RequirementReport(bool Administrator, RequirementCheck Enrollment, RequirementCheck Manager, string EnrollmentPath)
 {
-    public bool Ready => Administrator && Enrollment.Installed && Manager.Installed;
+    public bool ManagerReady => Manager.Installed && Version.TryParse(Manager.Version, out var version) && version >= KeyResetService.MinimumVersion;
+    public bool Ready => Administrator && Enrollment.Installed && ManagerReady;
 }
 
 internal static class Requirements
@@ -40,7 +41,7 @@ internal static class Requirements
         Func<string, Task<CliResult>>? version = null)
     {
         version ??= path => new CliRunner(path).CaptureWithTimeoutAsync(TimeSpan.FromSeconds(10), "--version");
-        async Task<RequirementCheck> Check(string path)
+        async Task<RequirementCheck> Check(string path, bool isManager = false)
         {
             if (!File.Exists(path)) return new(false);
             try
@@ -48,6 +49,7 @@ internal static class Requirements
                 var result = await version(path);
                 if (result.ExitCode != 0) return new(true);
                 var output = string.IsNullOrWhiteSpace(result.Output) ? result.Error : result.Output;
+                if (isManager) return new(true, KeyResetService.ReadVersion(output)?.ToString());
                 var firstLine = new StringReader(output.TrimStart()).ReadLine() ?? "";
                 var match = Regex.Match(firstLine, @"(?<![\w.])v?(?<version>\d+(?:\.\d+)+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?)(?![\w.+-])");
                 return new(true, match.Success ? match.Groups["version"].Value : null);
@@ -55,7 +57,7 @@ internal static class Requirements
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException or TimeoutException)
             { return new(File.Exists(path)); }
         }
-        var checks = await Task.WhenAll(Check(enrollment), Check(manager));
+        var checks = await Task.WhenAll(Check(enrollment), Check(manager, true));
         return new(administrator, checks[0], checks[1], enrollment);
     }
 }

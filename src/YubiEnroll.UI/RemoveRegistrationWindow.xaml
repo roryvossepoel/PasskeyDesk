@@ -22,11 +22,18 @@
      <TextBlock Grid.Row="1" Text="User" Foreground="{StaticResource Muted}"/>
      <TextBlock Grid.Row="1" Grid.Column="1" x:Name="UserLabel" TextWrapping="Wrap"/>
     </Grid>
-    <TextBlock Text="This passkey will no longer work for this account. The YubiKey, its PIN and its other passkeys stay unchanged." TextWrapping="Wrap" Margin="0,16,0,12"/>
+    <TextBlock x:Name="RemovalNotice" Text="This passkey will no longer work for this account. The YubiKey, its PIN and its other passkeys stay unchanged." TextWrapping="Wrap" Margin="0,16,0,12"/>
+    <CheckBox x:Name="RemoveLocal" Visibility="Collapsed" IsChecked="False" Checked="OptionChanged" Unchecked="OptionChanged">
+     <TextBlock Text="Also remove this passkey from the connected YubiKey" TextWrapping="Wrap"/>
+    </CheckBox>
+    <StackPanel x:Name="LocalConfirmation" Visibility="Collapsed" Margin="0,8">
+     <TextBlock x:Name="LocalKey" TextWrapping="Wrap"/>
+     <PasswordBox x:Name="ConfirmPin" MaxLength="63" PasswordChanged="OptionChanged" AutomationProperties.Name="FIDO PIN for this YubiKey"/>
+    </StackPanel>
     <Expander Header="Details" x:Name="Details">
      <StackPanel Margin="0,8,0,0">
       <TextBlock Text="User ID"/><TextBox x:Name="UserId" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="User ID" Margin="0,4,0,8"/>
-      <TextBlock Text="Registration ID"/><TextBox x:Name="RegistrationId" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="Registration ID" Margin="0,4,0,0"/>
+      <DockPanel><Button DockPanel.Dock="Right" Content="Copy ID" Click="CopyId_Click" Padding="8,2"/><TextBlock Text="Registration ID" VerticalAlignment="Center"/></DockPanel><TextBox x:Name="RegistrationId" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="Registration ID" Margin="0,4,0,0"/>
      </StackPanel>
     </Expander>
    </StackPanel>

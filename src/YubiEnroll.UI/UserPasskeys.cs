@@ -43,6 +43,7 @@ public partial class MainWindow
 
     private void ClearManagedList()
     {
+        _managedMatch = null; ManageSuccess.Text = ""; CheckManagedKey.IsEnabled = false;
         _managedList = null; ManageRows.ItemsSource = null; ManageFeedback.Text = "";
     }
 
@@ -191,6 +192,8 @@ public partial class MainWindow
         if (!Current(session, user)) return;
         var hardware = cards.Where(c => c.Credential.IsYubicoHardware).ToArray();
         _managedList = new(session.Tenant, user, hardware);
+        _managedMatch = null;
+        CheckManagedKey.IsEnabled = hardware.Length > 0;
         ManageRows.ItemsSource = hardware;
         ManageFeedback.Text = hardware.Length == 0 ? "No recognized YubiKey registrations found for this user." :
             $"{hardware.Length} YubiKey {(hardware.Length == 1 ? "registration" : "registrations")} in Entra.";
@@ -235,29 +238,157 @@ public partial class MainWindow
         _ => "Could not read the selected configuration or reach Microsoft Graph. Check your connection and try again."
     };
 
+    private sealed record KeyMatch(RegistrationList List, ResetKey Key, int Generation, Dictionary<string, LocalPasskey> Matches);
+    private KeyMatch? _managedMatch;
+
+    private void ClearManagedMatches()
+    {
+        if (_managedMatch == null) return;
+        _managedMatch = null;
+        ManageRows.ItemsSource = _managedList?.Rows;
+        ManageFeedback.Text = "The key connection changed. Check the connected YubiKey again to see matches.";
+    }
+
+    internal static void CopyRegistrationId(Window owner, string id)
+    {
+        try { Clipboard.SetText(id); }
+        catch (System.Runtime.InteropServices.ExternalException) { MessageBox.Show(owner, "Clipboard busy. Try again.", "Copy ID"); }
+    }
+    private void CopyRegistrationId_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string id }) CopyRegistrationId(this, id);
+    }
+
+    private async void CheckManagedKey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _managedList is not { } list || _management is not { } session || !Current(session, list.User)) return;
+        ManageSuccess.Text = "";
+        await RefreshOverviewAsync();
+        if (!ReferenceEquals(list, _managedList) || !Current(session, list.User)) return;
+        var generation = _deviceGeneration;
+        var candidates = _knownKeys.Where(CanReadLocal).ToArray();
+        if (candidates.Length == 0)
+        {
+            ManageFeedback.Text = "Connect a YubiKey with a FIDO PIN by USB or NFC, then check again.";
+            return;
+        }
+        var dialog = ReviewWindow("Check connected YubiKey", 520);
+        dialog.MinHeight = 0;
+        dialog.SizeToContent = SizeToContent.Height;
+        dialog.ResizeMode = ResizeMode.NoResize;
+        var body = new StackPanel { Margin = new Thickness(24) };
+        dialog.Content = body;
+        body.Children.Add(ReviewText("Choose a YubiKey to compare with this user’s registrations.", 16));
+        var keys = new ComboBox { ItemsSource = candidates, DisplayMemberPath = "Label", SelectedIndex = candidates.Length == 1 ? 0 : -1 };
+        body.Children.Add(keys);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,16,0,0) };
+        body.Children.Add(actions);
+        actions.Children.Add(new Button { IsCancel = true, Content = "Cancel" });
+        var next = new Button { Content = "Continue", IsEnabled = keys.SelectedIndex >= 0, Style = (Style)FindResource("PrimaryButton") };
+        keys.SelectionChanged += (_, _) => next.IsEnabled = keys.SelectedIndex >= 0;
+        next.Click += (_, _) => dialog.DialogResult = true;
+        actions.Children.Add(next);
+        bool Valid() => generation == _deviceGeneration && !_inventoryDirty && ReferenceEquals(list, _managedList) && Current(session, list.User);
+        if (dialog.ShowDialog() != true || keys.SelectedItem is not KeyStatus choice || !Valid()) return;
+        var pin = RequestLocalPin(choice.Key, null);
+        if (pin == null || !Valid()) return;
+        ManageFeedback.Text = "Checking the connected YubiKey…";
+        await RunWithResultAsync(async () =>
+        {
+            IReadOnlyList<LocalPasskey> rows;
+            try { rows = await RunLocalTool(choice.Key, pin, null); }
+            catch (Exception ex)
+            {
+                ManageFeedback.Text = ex is InvalidOperationException or ArgumentException ? ex.Message : "Could not check the connected YubiKey.";
+                return;
+            }
+            if (!Valid()) { ManageFeedback.Text = "The key changed. Check the connected YubiKey again."; return; }
+            var matches = new Dictionary<string, LocalPasskey>(StringComparer.Ordinal);
+            foreach (var card in list.Rows)
+                if (rows.FirstOrDefault(card.Matches) is { } local) matches[card.Id] = local;
+            _managedMatch = new(list, choice.Key, generation, matches);
+            ManageRows.ItemsSource = list.Rows.Select(card => matches.ContainsKey(card.Id) ? card with { MatchedSerial = choice.Key.Serial } : card).ToArray();
+            ManageFeedback.Text = matches.Count == 0 ? $"No exact match found on YubiKey {choice.Key.Serial}." :
+                $"{matches.Count} matching registration(s) on YubiKey {choice.Key.Serial}.";
+            Record($"Connected YubiKey checked · serial {choice.Key.Serial} · {matches.Count} match(es).");
+        }, "Check connected YubiKey", false);
+    }
+
     private async void ManageRemove_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || sender is not Button { DataContext: RegistrationCard card } || _management is not { } session ||
-            _managedList is not { } list || !list.Rows.Contains(card) || !Current(session, list.User)) return;
-        if (new RemoveRegistrationWindow(this, list.Tenant, list.User, card.Credential, card.DateLine).ShowDialog() != true)
-        { Record($"Entra registration removal cancelled · tenant {list.Tenant.Name} · user {list.User.Id}."); return; }
-        if (_busy || !ReferenceEquals(_managedList, list) || !Current(session, list.User)) return;
-        ClearManagedList(); ManageFeedback.Text = "Removing the selected registration…";
-        ManageRefreshProgress.Visibility = Visibility.Visible;
-        await ManagementOperationAsync(session, "Remove passkey registration", ManageFeedback, async ct =>
+            _managedList is not { } list || !list.Rows.Any(r => r.Credential == card.Credential) || !Current(session, list.User)) return;
+        ManageSuccess.Text = "";
+        var match = _managedMatch;
+        bool KeyCurrent() => match != null && ReferenceEquals(list, match.List) && match.Generation == _deviceGeneration &&
+            !_inventoryDirty && _knownKeys.Any(k => k.Key == match.Key) && Current(session, list.User);
+        var local = KeyCurrent() ? match!.Matches.GetValueOrDefault(card.Id) : null;
+        var dialog = new RemoveRegistrationWindow(this, list.Tenant, list.User, card.Credential, card.DateLine, local == null ? null : match!.Key);
+        string? pin = null;
+        try
         {
-            IReadOnlyList<RegistrationCard> updated;
-            try { updated = await session.Graph.RemoveAsync(Guid.Parse(list.User.Id), card.Credential, ct, () => ManageFeedback.Text = "Refreshing registrations from Entra…"); }
-            catch
+            if (dialog.ShowDialog() != true)
+            { Record($"Entra registration removal cancelled · tenant {list.Tenant.Name} · user {list.User.Id}."); return; }
+            if (dialog.RemoveLocal.IsChecked == true)
             {
-                Record($"Entra removal could not be verified · tenant {list.Tenant.Name} · user {list.User.Id}. Refresh to check.", "Warning");
-                throw;
+                if (local == null || !KeyCurrent() || !ReferenceEquals(match, _managedMatch) || !card.Matches(local))
+                { ManageFeedback.Text = "The key changed. Nothing was removed."; return; }
+                pin = dialog.ConfirmPin.Password;
             }
-            finally { ManageRefreshProgress.Visibility = Visibility.Collapsed; }
-            Record($"Passkey registration removed from Entra · tenant {list.Tenant.Name} · user {list.User.Id}.");
-            if (!Current(session, list.User)) return;
-            SetManagedList(session, list.User, updated);
-            ManageFeedback.Text = $"Removed “{card.Name}” from Entra. " + ManageFeedback.Text;
-        });
+        }
+        finally { dialog.ConfirmPin.Clear(); }
+        if (_busy || !ReferenceEquals(_managedList, list) || !Current(session, list.User)) return;
+        ClearManagedList();
+        ManageFeedback.Text = pin == null ? "Removing the selected registration…" : "Verifying the connected YubiKey…";
+        ManageRefreshProgress.Visibility = Visibility.Visible;
+        try
+        {
+            await ManagementOperationAsync(session, "Remove passkey registration", ManageFeedback, async ct =>
+            {
+                if (pin != null)
+                {
+                    if (!KeyCurrent() || !(await RunLocalTool(match!.Key, pin, null)).Contains(local!) || !KeyCurrent())
+                        throw new InvalidOperationException("The key or passkey changed. Nothing was removed.");
+                    ManageFeedback.Text = "Removing the selected registration…";
+                }
+                IReadOnlyList<RegistrationCard> updated;
+                try
+                {
+                    updated = await session.Graph.RemoveAsync(Guid.Parse(list.User.Id), card.Credential, ct,
+                        () => ManageFeedback.Text = "Refreshing registrations from Entra…",
+                        () => Current(session, list.User) && (pin == null || KeyCurrent()));
+                }
+                catch
+                {
+                    Record($"Entra removal could not be verified · tenant {list.Tenant.Name} · user {list.User.Id}. Refresh to check.", "Warning");
+                    throw;
+                }
+                Record($"Passkey registration removed from Entra · tenant {list.Tenant.Name} · user {list.User.Id}.");
+                string result = $"Removed “{card.Name}” from Entra for {list.User.Label}.";
+                string warning = "";
+                if (pin != null)
+                {
+                    try
+                    {
+                        ManageFeedback.Text = "Removing the matched passkey from the YubiKey…";
+                        if (!KeyCurrent() || (await RunLocalTool(match!.Key, pin, local!)).Any(card.Matches) || !KeyCurrent())
+                            throw new InvalidOperationException();
+                        result += $" Also removed the passkey from YubiKey {match.Key.Serial}.";
+                        Record($"Passkey removed from YubiKey · serial {match.Key.Serial}.");
+                    }
+                    catch
+                    {
+                        warning = $" Local removal could not be verified. Check YubiKey {match!.Key.Serial} before retrying.";
+                        Record($"On-key removal unverified after Entra removal · serial {match.Key.Serial}.", "Warning");
+                    }
+                }
+                else result += " The YubiKey is unchanged.";
+                if (!Current(session, list.User)) return;
+                SetManagedList(session, list.User, updated);
+                ManageSuccess.Text = result;
+                ManageFeedback.Text += warning;
+            });
+        }
+        finally { pin = null; ManageRefreshProgress.Visibility = Visibility.Collapsed; }
     }
 }

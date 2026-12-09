@@ -45,13 +45,27 @@ public partial class MainWindow
         panel.Children.Add(buttons);
         var body = new TextBox { Name = "HandoverBody", Text = message, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
+        var sensitive = !string.IsNullOrEmpty(pin) && message.Contains(pin, StringComparison.Ordinal);
+        panel.Children.Add(SensitiveClipboard.Notice());
         panel.Children.Add(body);
         var copy = new Button { Name = "CopyHandoverMessage", Content = "Copy message" };
-        copy.Click += (_, _) =>
+        void Copy(string text)
         {
-            try { Clipboard.SetText(body.Text); copy.Content = "Copied"; }
+            try { SensitiveClipboard.Copy(text, sensitive); copy.Content = "Copied"; }
             catch (System.Runtime.InteropServices.ExternalException) { copy.Content = "Clipboard busy · Retry"; }
-        };
+        }
+        copy.Click += (_, _) => Copy(body.Text);
+        if (sensitive)
+        {
+            body.CommandBindings.Add(new System.Windows.Input.CommandBinding(System.Windows.Input.ApplicationCommands.Copy,
+                (_, args) => { args.Handled = true; if (body.SelectionLength > 0) Copy(body.SelectedText); },
+                (_, args) => { args.CanExecute = body.SelectionLength > 0; args.Handled = true; }));
+            DataObject.AddCopyingHandler(body, (_, args) =>
+            {
+                args.CancelCommand();
+                if (!args.IsDragDrop && body.SelectionLength > 0) Copy(body.SelectedText);
+            });
+        }
         buttons.Children.Add(copy);
         return dialog;
     }
