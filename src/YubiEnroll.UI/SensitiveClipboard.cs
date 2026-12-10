@@ -15,6 +15,7 @@ internal static class SensitiveClipboard
     private static long deadline;
     private static uint sequence;
     private static IntPtr owner;
+    private static object? noticeToken;
 
     static SensitiveClipboard()
     {
@@ -22,18 +23,18 @@ internal static class SensitiveClipboard
         Application.Current.Exit += (_, _) => Clear();
     }
 
-    internal static FrameworkElement Notice()
+    internal static FrameworkElement Notice(object token)
     {
         var label = new TextBlock();
         var bar = new ProgressBar { Height = 4, Maximum = LifetimeMs, Foreground = Brushes.Green, Margin = new Thickness(0,4,0,0) };
-        var panel = new StackPanel { Margin = new Thickness(20,6,20,8), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel { Name = "ClipboardCountdown", Margin = new Thickness(0,0,16,0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Hidden };
         panel.Children.Add(label);
         panel.Children.Add(bar);
-        DockPanel.SetDock(panel, Dock.Bottom);
         void Update(double ms)
         {
-            panel.Visibility = sequence == 0 ? Visibility.Collapsed : Visibility.Visible;
-            label.Text = ms > 0 ? $"Clearing PIN from clipboard in {Math.Ceiling(ms / 1000)} s" : "Clipboard busy. Retrying cleanup…";
+            panel.Visibility = sequence != 0 && ReferenceEquals(token, noticeToken) ? Visibility.Visible : Visibility.Hidden;
+            var seconds = Math.Ceiling(ms / 1000);
+            label.Text = ms > 0 ? $"Clearing clipboard in {seconds} {(seconds == 1 ? "second" : "seconds")}" : "Clipboard busy. Retrying cleanup…";
             bar.Value = Math.Max(0, ms);
         }
         panel.Loaded += (_, _) => { Changed += Update; Update(deadline - Environment.TickCount64); };
@@ -41,7 +42,7 @@ internal static class SensitiveClipboard
         return panel;
     }
 
-    internal static void Copy(string text, bool sensitive)
+    internal static void Copy(string text, bool sensitive, object? token = null)
     {
         if (!sensitive) { Clipboard.SetText(text); Stop(); return; }
         owner = new WindowInteropHelper(Application.Current.MainWindow).EnsureHandle();
@@ -59,6 +60,7 @@ internal static class SensitiveClipboard
         // Snapshot the published sequence, then verify the owner again under lock when clearing.
         sequence = GetClipboardSequenceNumber();
         if (GetClipboardOwner() != owner) { Stop(); return; }
+        noticeToken = token;
         deadline = Environment.TickCount64 + LifetimeMs;
         Timer.Start();
         Check();
@@ -83,7 +85,7 @@ internal static class SensitiveClipboard
         }
     }
 
-    private static void Stop() { Timer.Stop(); sequence = 0; Changed?.Invoke(0); }
+    private static void Stop() { Timer.Stop(); sequence = 0; noticeToken = null; Changed?.Invoke(0); }
     private static void Check()
     {
         if (sequence != GetClipboardSequenceNumber()) { Stop(); return; }

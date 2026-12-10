@@ -61,7 +61,7 @@ internal static class NfcTests
         var mismatch = false;
         try { FidoCapabilities.Parse(capsJson.Replace(reader, "Other reader"), nfc); } catch (InvalidDataException) { mismatch = true; }
         check(mismatch, "Capabilities from another reader are rejected");
-        foreach (var swap in new[] { false, true })
+        foreach (var (swap, nativeExit) in new[] { (false, 0), (true, 0), (false, 1) })
         {
             var current = nfc;
             var launched = 0;
@@ -74,12 +74,14 @@ internal static class NfcTests
             }), a =>
             {
                 check(a.SequenceEqual(new[] { "--reader", reader, "fido", "reset" }), "NFC reset retains native confirmation and reinsertion verification");
-                launched++; return Task.FromResult(0);
+                launched++; return Task.FromResult(nativeExit);
             }, () => Task.FromResult(new KeyInventory([current], 0, 0, 1)));
             var blocked = false;
-            try { await service.ResetAsync(nfc, _ => { if (swap) current = admin with { Reader = reader }; return true; }); }
+            int? result = null;
+            try { result = await service.ResetAsync(nfc, _ => { if (swap) current = admin with { Reader = reader }; return true; }); }
             catch (InvalidOperationException) { blocked = true; }
-            check(blocked == swap && launched == (swap ? 0 : 1), "NFC reset rechecks serial after confirmation and never retries");
+            check(blocked == swap && launched == (swap ? 0 : 1) && result == (swap ? (int?)null : nativeExit),
+                $"NFC reset rechecks serial and never retries (swap={swap}, exit={nativeExit})");
         }
     }
 }

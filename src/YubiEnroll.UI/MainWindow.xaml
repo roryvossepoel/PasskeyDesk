@@ -206,7 +206,9 @@
      <TextBlock x:Name="BatchProblems" Foreground="#854018" TextWrapping="Wrap" Margin="0,12,0,0"/>
     </StackPanel>
     <StackPanel x:Name="BatchReview" Visibility="Collapsed">
-     <TextBlock x:Name="BatchResetNotice" Text="Reset before setup will erase all FIDO passkeys and the PIN on each selected YubiKey." TextWrapping="Wrap" Foreground="#A21C2B" Margin="0,0,0,8"/>
+     <Border x:Name="BatchResetNotice" Style="{StaticResource InfoNotice}" Tag="Warning" Margin="0,0,0,8">
+      <TextBlock Text="Reset before setup will erase all FIDO passkeys and the PIN on each selected YubiKey." TextWrapping="Wrap" Foreground="#854018" FontWeight="SemiBold"/>
+     </Border>
      <Expander x:Name="BatchProfileSummary" Header="Profile settings" Margin="0,0,0,16"><TextBlock x:Name="BatchPolicyText" TextWrapping="Wrap" Margin="20,6,0,0"/></Expander>
      <TextBlock Text="Review the recipients" Style="{StaticResource SectionTitle}"/>
      <TextBlock x:Name="BatchReviewCount" Margin="0,8,0,12" TextWrapping="Wrap"/>
@@ -228,7 +230,9 @@
       <ListBox x:Name="BatchKeys" SelectedValuePath="Device" BorderThickness="0" Background="Transparent"
        ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
        SelectionChanged="BatchKey_Changed" AutomationProperties.Name="Batch target key">
-       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource KeyChoice}"><Setter Property="IsEnabled" Value="{Binding Eligible}"/></Style></ListBox.ItemContainerStyle>
+       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource KeyChoice}"><Setter Property="IsEnabled" Value="{Binding Eligible}"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Eligible}" Value="False"><Setter Property="Tag" Value="BlockedBatchKey"/></DataTrigger></Style.Triggers>
+       </Style></ListBox.ItemContainerStyle>
        <ListBox.ItemTemplate><DataTemplate><StackPanel>
         <Border x:Name="UsedKey" Visibility="Collapsed" Background="#FFF1CE" Padding="16" CornerRadius="8">
          <StackPanel><TextBlock Text="{Binding Warning}" TextWrapping="Wrap" Foreground="#75431C" FontWeight="SemiBold"/>
@@ -305,9 +309,12 @@
        </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        <DataGridTemplateColumn x:Name="BatchHandoverColumn" Header="Handover" Width="92" MinWidth="90" Visibility="Collapsed">
         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-         <Button x:Name="ResultHandover" Content="Message…" Margin="4" Padding="6,4" Style="{StaticResource QuietButton}"
+         <Button x:Name="ResultHandover" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource LogCopyButton}"
                  Click="CopyHandover_Click" Visibility="Collapsed" ToolTip="View handover message"
-                 AutomationProperties.Name="{Binding User.UserPrincipalName, StringFormat=View handover message for {0}}"/>
+                 AutomationProperties.Name="{Binding User.UserPrincipalName, StringFormat=View handover message for {0}}">
+          <Path Stroke="{StaticResource Heading}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                Width="20" Height="20" Data="M5,1.5 H11 L16.5,7 V17 Q16.5,18.5 15,18.5 H5 Q3.5,18.5 3.5,17 V3 Q3.5,1.5 5,1.5 Z M11,1.5 V7 H16.5 M6.5,10.5 H13.5 M6.5,14 H12"/>
+         </Button>
          <DataTemplate.Triggers>
           <DataTrigger Binding="{Binding StatusLabel}" Value="Registered"><Setter TargetName="ResultHandover" Property="Visibility" Value="Visible"/></DataTrigger>
          </DataTemplate.Triggers>
@@ -367,9 +374,7 @@
      <StackPanel x:Name="LocalList" Visibility="Collapsed">
       <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Content="Remove passkey…" Click="LocalRemove_Click"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource DangerButton}"><Style.Triggers><DataTrigger Binding="{Binding SelectedItem, ElementName=LocalRows}" Value="{x:Null}"><Setter Property="IsEnabled" Value="False"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
        <TextBlock x:Name="StoredPasskeysHeading" Text="{Binding Items.Count, ElementName=LocalRows, StringFormat='Stored passkeys ({0})'}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
-      <TextBlock x:Name="LocalSuccess" Background="#EAF4D6" Foreground="#305A14" Padding="12,8" Margin="0,0,0,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-       <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
-      </TextBlock>
+      <local:RemovalNotice x:Name="LocalSuccess" Margin="0,0,0,8"/>
       <ListBox x:Name="LocalRows" SelectionChanged="LocalRows_Changed" AutomationProperties.Name="Stored passkeys" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" BorderThickness="0" Padding="0" Margin="0,8,0,0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource KeyChoice}"><ListBox.ItemTemplate><DataTemplate>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/></Grid.ColumnDefinitions><Image Source="{StaticResource ManageGlyph}" Width="27" Height="27" HorizontalAlignment="Left" VerticalAlignment="Center"/><StackPanel Grid.Column="1"><TextBlock Foreground="{StaticResource Heading}" Text="{Binding Account}" TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold"/>
          <TextBlock Text="{Binding Service}" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
@@ -400,21 +405,23 @@
      <StackPanel x:Name="ManageListStep" Visibility="Collapsed">
       <DockPanel><Button DockPanel.Dock="Right" Content="Refresh" Click="ManageView_Click" Style="{StaticResource QuietButton}" ContentTemplate="{StaticResource RefreshContent}"/><Button DockPanel.Dock="Right" x:Name="CheckManagedKey" Content="Check connected YubiKey…" Click="CheckManagedKey_Click" Margin="4,0,8,0"/><TextBlock Text="YubiKey registrations" TextWrapping="Wrap" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel>
       <ProgressBar x:Name="ManageRefreshProgress" Height="3" Margin="0,6" IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="Refreshing registrations"/><TextBlock x:Name="ManageFeedback" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,12"/>
-      <TextBlock x:Name="ManageSuccess" Background="#EAF4D6" Foreground="#305A14" Padding="12,8" Margin="0,0,0,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-       <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
-      </TextBlock>
+      <local:RemovalNotice x:Name="ManageSuccess" Margin="0,0,0,8"/>
       <ItemsControl x:Name="ManageRows"><ItemsControl.ItemTemplate><DataTemplate>
        <Border Style="{StaticResource Card}" Margin="0,0,0,10"><DockPanel>
         <Button Click="ManageRemove_Click" Foreground="#A21C2B" BorderBrush="#A21C2B" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0"
                 AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} from Entra'}" ToolTip="Remove this registration from Microsoft Entra">
          <TextBlock Text="Remove" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
         </Button>
-        <StackPanel><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Model}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+        <StackPanel>
+         <WrapPanel>
+          <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <Border Background="#EAF4D6" CornerRadius="12" Padding="9,3" VerticalAlignment="Center" ToolTip="{Binding MatchedSerial, StringFormat='Serial {0}'}">
+           <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding MatchedSerial}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
+           <TextBlock Text="{Binding MatchLabel}" Foreground="#305A14" FontSize="12"/>
+          </Border>
+         </WrapPanel>
+         <TextBlock Text="{Binding Model}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
          <TextBlock Text="{Binding DateLine}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-         <Border HorizontalAlignment="Left" Background="#EAF4D6" CornerRadius="8" Padding="8,4" Margin="0,6,0,0">
-          <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding MatchedSerial}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
-          <TextBlock Text="{Binding MatchedSerial, StringFormat='On connected YubiKey · {0}'}" Foreground="#305A14"/>
-         </Border>
          <Expander Header="Registration ID" Margin="0,8,0,0"><DockPanel>
           <Button DockPanel.Dock="Right" Content="Copy ID" Tag="{Binding Id}" Click="CopyRegistrationId_Click" Margin="6,0,0,0"/>
           <TextBox Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"/>

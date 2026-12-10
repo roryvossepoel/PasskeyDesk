@@ -7,6 +7,16 @@ public static class InteractiveFailure
     public const string PinAuthInvalid = "CTAP 0x33 · PIN_AUTH_INVALID";
     public const string OperatorInterrupted = "Interrupted by operator. Outcome unverified.";
 
+    public const string NfcResetError = "NFC communication failed (APDU 0x6D00).";
+
+    public static string DescribeNfcReset(string output)
+    {
+        // A terminal can wrap in the middle of a status word. Retain only the fixed diagnosis.
+        var line = output.Replace("\r", "").Replace("\n", "");
+        return Regex.IsMatch(line, @"\bAPDU\s+error:\s*SW\s*=\s*0x6D00\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? NfcResetError : Describe(output);
+    }
+
     public static string Describe(string output)
     {
         var parts = new List<string>();

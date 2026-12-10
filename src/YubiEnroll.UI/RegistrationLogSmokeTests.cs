@@ -9,6 +9,17 @@ namespace YubiEnroll.UI;
 
 public partial class MainWindow
 {
+    private static void AssertLogTimestamp(DataGrid table, object entry)
+    {
+        var column = table.Columns.Single(c => Equals(c.Header, "Date/time"));
+        table.ScrollIntoView(entry, column);
+        table.UpdateLayout();
+        Assert(column.CanUserResize && column.Width.Value >= 170 &&
+            column.GetCellContent(entry) is TextBlock { TextWrapping: TextWrapping.Wrap, TextTrimming: TextTrimming.None } stamp &&
+            stamp.Text.Length == 19 && stamp.Text[^3] == ':' && stamp.ActualHeight >= stamp.DesiredSize.Height - 1,
+            "Log timestamps include seconds and can wrap at narrow widths");
+    }
+
     private static void AssertLogScrollsToCopy(DataGrid table)
     {
         table.UpdateLayout();
@@ -111,6 +122,13 @@ public partial class MainWindow
         var sample = view.Records.Items.Cast<RegistrationRecord>().ToArray();
         // Exercise real grid cells without modifying the journal or persisting any PIN.
         var first = sample[0] with { GeneratedPin = "001234", GeneratePinConfigured = true, ForcePinChangeOnFirstUse = true };
+        var succeeded = sample.Single(r => r.Outcome == RegistrationOutcome.Succeeded);
+        Assert(succeeded.OutcomeBadge == "Succeeded" && succeeded.OutcomeLabel.Contains("YubiEnroll") &&
+            view.Records.Columns[0].Width.Value >= 170 && view.Records.CanUserResizeColumns,
+            "Short success badge retains the full export label and resizable time column");
+        Assert(!(first with { PinRemoval = "retention", GeneratedPin = null }).ShowChangeHint &&
+            !(first with { PinRemoval = "manual", GeneratedPin = null }).ShowChangeHint &&
+            (first with { GeneratedPin = null }).ShowChangeHint, "Only removed PINs lose their first-use instruction");
         var other = sample[1] with { GeneratedPin = new string('7', 63), GeneratePinConfigured = true };
         var existing = sample[2] with { GeneratedPin = null, GeneratePinConfigured = false, ForcePinChangeOnFirstUse = false,
             ResetBeforeEnrollment = false, ProfileName = PasskeyAddition.OperationName };
@@ -151,6 +169,7 @@ public partial class MainWindow
         var width = settings.Width; var height = settings.Height;
         settings.Width = 740; settings.Height = 600;
         CaptureWindow(settings, "registration-log-compact.png");
+        AssertLogTimestamp(view.Records, view.Records.Items[0]);
         view.Records.ItemsSource = new[] { sample[0] with { DisplayName = new string('W', 220) } };
         AssertLogScrollsToCopy(view.Records);
         settings.Width = width; settings.Height = height;

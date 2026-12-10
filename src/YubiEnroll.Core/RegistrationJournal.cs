@@ -51,6 +51,8 @@ public sealed record RegistrationRecord(
             return hasMail ? address : $"Sign-in name (UPN): {address}";
         }
     }
+    [JsonIgnore] public bool ShowChangeHint => ForcePinChangeOnFirstUse && string.IsNullOrEmpty(PinRemoval);
+    [JsonIgnore] public string OutcomeBadge => Outcome == RegistrationOutcome.Succeeded ? "Succeeded" : OutcomeLabel;
     [JsonIgnore] public string OutcomeLabel => Outcome switch
     {
         RegistrationOutcome.Succeeded => "Succeeded (YubiEnroll)",

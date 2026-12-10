@@ -12,6 +12,7 @@ public partial class MainWindow
 {
     private string[] BatchStepLabels => ["Tenant", "Profile", "Users", "Review", "Set up keys", "Results"];
 
+    private static string RecipientNoun(int count) => count == 1 ? "recipient" : "recipients";
     private enum BatchStage { Setup, Profile, Users, Review, Issue, Results }
     private BatchStage _batchStage;
     private EnrollmentBatch? _batch;
@@ -314,7 +315,7 @@ public partial class MainWindow
             UpdateBatchIssues();
             if (_invalidBatchLines.Count > 0 || users.Count != upns.Length) return;
             _verified = users.ToArray(); BatchReviewUsers.ItemsSource = users.Select((user, index) => new BatchReviewRow(index + 1, user)).ToArray();
-            BatchReviewCount.Text = $"{users.Count} verified recipient(s). Starting the batch opens the first recipient.";
+            BatchReviewCount.Text = $"{users.Count} verified {RecipientNoun(users.Count)}. Starting the batch opens the first recipient.";
             if (_batchPolicy is { } policy)
             {
                 BatchProfileSummary.IsExpanded = false;
@@ -340,7 +341,7 @@ public partial class MainWindow
         {
             ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), SelectedProvider, profile);
             _batch = new(SelectedProvider, profile, _verified);
-            Record($"Batch started · tenant {SelectedProvider.Name} · {_verified.Count} recipient(s).");
+            Record($"Batch started · tenant {SelectedProvider.Name} · {_verified.Count} {RecipientNoun(_verified.Count)}.");
             _registrationResultMessage = ""; BatchKeys.SelectedItem = null;
             UpdateBatchKeyCards();
             Stage(BatchStage.Issue);
@@ -373,7 +374,8 @@ public partial class MainWindow
         if (_inventoryDirty) return "Checking connected keys…";
         if (batch.StillConnected(_knownKeys.Select(k => k.Key)) is { } previous)
             return $"Remove YubiKey {previous} before selecting a different key for {batch.Current?.User.UserPrincipalName}.";
-        if (candidate == null || !_knownKeys.Contains(candidate)) return "Connect a new YubiKey by USB or place it on your NFC reader, then select it.";
+        if (candidate == null || !_knownKeys.Contains(candidate)) return _knownKeys.Count == 0
+            ? "Connect a YubiKey by USB or place it on the NFC reader." : "Select a YubiKey to continue.";
         if (!EnrollmentTargetGuard.CanStart(candidate.Key, _knownKeys.Select(k => k.Key).ToArray(), _unavailableKeys))
             return EnrollmentTargetGuard.Explain(candidate.Key, _knownKeys.Select(k => k.Key).ToArray(), _unavailableKeys);
         if (_batchPolicy == null) return "Check the reviewed profile before proceeding.";
@@ -553,7 +555,7 @@ public partial class MainWindow
             return;
         }
         if (batch.Current is not { } row || stage != BatchStage.Issue) return;
-        if (lastHandoff) BatchTitle.Text = $"Batch complete · {batch.Rows.Count} of {batch.Rows.Count} recipients processed";
+        if (lastHandoff) BatchTitle.Text = $"Batch complete · {batch.Rows.Count} of {batch.Rows.Count} {RecipientNoun(batch.Rows.Count)} processed";
         BatchNumber.Text = $"Recipient {batch.Position + 1} of {batch.Rows.Count}";
         BatchRecipient.Text = string.IsNullOrWhiteSpace(row.User.DisplayName) ? row.User.UserPrincipalName : row.User.DisplayName;
         BatchUpn.Text = row.User.UserPrincipalName;
@@ -583,8 +585,9 @@ public partial class MainWindow
         {
             var key = BatchKeys.SelectedValue as KeyStatus;
             var problem = BatchKeyProblem(batch, key);
-            BatchKeyHint.Text = problem ?? $"Register serial {key!.Key.Serial} for {row.User.UserPrincipalName}. Keep this key in place until the command finishes.";
-            BatchKeyHint.Visibility = Visible(_knownKeys.Count > 0);
+            BatchKeyHint.Text = problem ?? $"Register YubiKey {key!.Key.Serial} for {row.User.UserPrincipalName}.";
+            // The placeholder and the blocked card already explain how to proceed.
+            BatchKeyHint.Visibility = Visible(_knownKeys.Count > 0 && batch.StillConnected(_knownKeys.Select(k => k.Key)) == null);
             BatchRegister.IsEnabled = !_busy && problem == null;
         }
         else

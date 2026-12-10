@@ -21,7 +21,7 @@ public partial class MainWindow
     private void ResetLocalPage()
     {
         if (LocalBack == null) return;
-        LocalSuccess.Text = "";
+        LocalSuccess.Clear();
         _localStep = 0; _localList = null; LocalPin.Clear(); LocalRows.ItemsSource = null;
         LocalKeys.SelectedItem = null;
         LocalFeedback.Text = ""; RenderLocalPage();
@@ -62,7 +62,7 @@ public partial class MainWindow
     }
     private void LocalRows_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (LocalRows.SelectedItem != null) LocalSuccess.Text = "";
+        if (LocalRows.SelectedItem != null) LocalSuccess.Clear();
     }
     private void LocalSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -139,8 +139,8 @@ public partial class MainWindow
             const string empty = "No discoverable passkeys are stored on this YubiKey.";
             LocalRows.SelectedIndex = -1;
             LocalFeedback.Text = updated.Count == 0 ? empty : "";
-            LocalSuccess.Text = row == null ? "" :
-                $"Removed the passkey for {row.Account} ({row.Service}) from YubiKey {choice.Key.Serial}. The registration at the service is unchanged.";
+            if (row == null) LocalSuccess.Clear();
+            else LocalSuccess.ShowResult($"{row.Account} · {row.Service}\nRemoved from {choice.Key.Label}. The registration at the service is unchanged.");
         }, "Manage local YubiKey passkeys", false);
         if (failure != null || !Current() && _localList == null)
             Record((row == null ? "On-key passkey read did not complete" : "On-key removal outcome unverified") + " · serial " + choice.Key.Serial + ".", "Warning");

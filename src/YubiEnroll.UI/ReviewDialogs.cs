@@ -45,16 +45,52 @@ public partial class MainWindow
         return dialog.ShowDialog() == true ? pins.IsChecked == true : null;
     }
 
-    private bool ConfirmResetRegistration(Provider tenant, ResetKey target, UserCandidate user)
+    internal static Grid AccountDetails(Provider tenant, UserCandidate user)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var muted = (Brush)Application.Current.FindResource("Muted");
+        void Add(string label, string value)
+        {
+            var row = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var caption = new TextBlock { Text = label, Foreground = muted, Margin = new Thickness(0, 3, 20, 3) };
+            var field = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(value) ? "—" : value, FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3)
+            };
+            Grid.SetRow(caption, row);
+            Grid.SetRow(field, row);
+            Grid.SetColumn(field, 1);
+            grid.Children.Add(caption);
+            grid.Children.Add(field);
+        }
+        Add("Tenant", tenant.Name);
+        Add("Tenant ID", tenant.TenantId);
+        Add("User", string.IsNullOrWhiteSpace(user.DisplayName) && string.IsNullOrWhiteSpace(user.UserPrincipalName)
+            ? user.Id : user.DisplayName);
+        Add("UPN", user.UserPrincipalName);
+        return grid;
+    }
+
+    private bool ConfirmResetRegistration(Provider tenant, ResetKey target, UserCandidate user) =>
+        ResetRegistrationDialog(tenant, target, user).ShowDialog() == true;
+
+    private Window ResetRegistrationDialog(Provider tenant, ResetKey target, UserCandidate user)
     {
         var dialog = ReviewWindow("Reset and register YubiKey", 515);
         dialog.MinHeight = 0;
         dialog.SizeToContent = SizeToContent.Height;
         var body = new StackPanel { Margin = new Thickness(24) };
-        dialog.Content = body;
+        dialog.MaxHeight = SystemParameters.WorkArea.Height;
+        dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         body.Children.Add(ReviewText($"Reset {target.Model} · serial {target.Serial}?", 18));
         dialog.ResizeMode = ResizeMode.NoResize;
-        body.Children.Add(ReviewText($"{tenant.Name} · {user.DisplayName}\n{(string.IsNullOrWhiteSpace(user.UserPrincipalName) ? user.Id : user.UserPrincipalName)}"));
+        var account = AccountDetails(tenant, user);
+        account.Margin = new Thickness(0, 0, 0, 16);
+        body.Children.Add(account);
         var warning = ReviewText("This permanently erases all FIDO passkeys and the PIN on this key before registering it for this account.");
         warning.Foreground = Brushes.Firebrick;
         body.Children.Add(warning);
@@ -64,6 +100,6 @@ public partial class MainWindow
         confirm.Click += (_, _) => dialog.DialogResult = true;
         buttons.Children.Add(cancel); buttons.Children.Add(confirm); body.Children.Add(buttons);
         dialog.ContentRendered += (_, _) => cancel.Focus();
-        return dialog.ShowDialog() == true;
+        return dialog;
     }
 }

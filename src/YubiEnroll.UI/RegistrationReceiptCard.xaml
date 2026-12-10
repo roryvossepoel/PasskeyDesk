@@ -5,7 +5,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="126"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <TextBlock x:Name="ReceiptPinLabel" Text="PIN" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <WrapPanel Grid.Column="1"><TextBlock x:Name="ReceiptPin" VerticalAlignment="Center" FontFamily="Consolas" FontSize="20" FontWeight="SemiBold" AutomationProperties.Name="{Binding Text, ElementName=ReceiptPinLabel}"/>
-         <local:HoldPinButton x:Name="RevealPin" Content="Hold to show PIN" ToolTip="Press and hold to show PIN" AutomationProperties.Name="Press and hold to show PIN" ContentTemplate="{StaticResource PinToggleContent}" Background="Transparent" BorderThickness="0" Cursor="Hand" Checked="RevealPin_Changed" Unchecked="RevealPin_Changed" Margin="12,0,0,0" Padding="8,2" MinHeight="30"/>
+         <local:HoldPinButton x:Name="RevealPin" Width="32" ToolTip="Hold to show PIN" AutomationProperties.Name="Press and hold to show PIN" Template="{StaticResource HoldPinTemplate}" Background="Transparent" BorderThickness="0" Cursor="Hand" Checked="RevealPin_Changed" Unchecked="RevealPin_Changed" Margin="12,0,0,0" Padding="8,2" MinHeight="30"/>
         </WrapPanel></Grid></Border>
        <TextBlock x:Name="ReceiptNextStep" TextWrapping="Wrap" Margin="0,6,0,0"/>
       </StackPanel></Border>

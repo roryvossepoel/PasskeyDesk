@@ -8,6 +8,8 @@ public sealed record RegistrationDates(DateTimeOffset? Registered, DateTimeOffse
 public sealed record RegistrationCard(RegisteredCredential Credential, RegistrationDates? Dates)
 {
     public string? MatchedSerial { get; init; }
+    public string MatchLabel => MatchedSerial is { Length: > 0 } serial && !Name.Contains(serial, StringComparison.Ordinal)
+        ? $"On connected YubiKey · {serial}" : "On connected YubiKey";
     public bool Matches(LocalPasskey local)
     {
         if (!Credential.IsYubicoHardware || !string.Equals(local.Service, "login.microsoft.com", StringComparison.OrdinalIgnoreCase)

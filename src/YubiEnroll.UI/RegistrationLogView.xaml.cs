@@ -20,7 +20,7 @@ public partial class RegistrationLogView : UserControl
     {
         _journal = journal;
         InitializeComponent();
-        LogColumns.Attach(Records, ResetWidths, "registrations");
+        LogColumns.Attach(Records, Feedback, "registrations");
     }
     private void Search_Changed(object sender, TextChangedEventArgs e) { if (!_loading && Records != null) ApplyFilter(); }
     private CancellationTokenSource? _read;

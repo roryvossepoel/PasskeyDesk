@@ -51,6 +51,11 @@ public partial class MainWindow
         });
         await LocalOperationAsync(rows[0], RequestLocalPin, Read); await removal.Task;
         Assert(calls == 1 && _localList != null, "Cancelling local removal invokes no key operation");
+        await LocalOperationAsync(rows[1], (_,_) => "ci-only", (_, _, _) => Task.FromResult<IReadOnlyList<LocalPasskey>>([rows[0]]));
+        UpdateLayout();
+        Assert(LocalSuccess.IsVisible && LocalSuccess.DetailText.Text.Contains(nfc.Key.Serial) &&
+            LocalSuccess.DetailText.Text.Contains("unchanged") && LocalRows.Items.Count == 1,
+            "Local removal identifies the key and the unchanged online registration");
         await LocalOperationAsync(rows[0], (_,_)=> { InvalidateDeviceInventory(); return "ci-only"; }, Read);
         Assert(calls == 1 && _localList == null && LocalRows.Items.Count == 0 && !LocalView.IsEnabled,
             "Device change during confirmation clears the list and blocks deletion");

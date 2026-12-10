@@ -66,8 +66,6 @@ internal sealed class ActivityLogView : DockPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         export.Margin = new Thickness(8,0,0,0);
         export.ToolTip = "Export filtered activity as a text file";
-        var reset = new Button { Content = "Reset widths" };
-        buttons.Children.Add(reset);
         buttons.Children.Add(export);
         SetDock(buttons,Dock.Right); head.Children.Add(buttons); head.Children.Add(title);
         void Filter()
@@ -91,7 +89,7 @@ internal sealed class ActivityLogView : DockPanel
             catch (System.Runtime.InteropServices.ExternalException) { _notice.Text = "Clipboard unavailable. Try copying again."; }
             e.Handled = true;
         }));
-        LogColumns.Attach(table, reset, "activity");
+        LogColumns.Attach(table, _notice, "activity");
         table.ItemsSource = _view;
         var body = new Grid();
         body.Children.Add(table);

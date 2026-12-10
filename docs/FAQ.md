@@ -54,7 +54,7 @@ If **Check users** reports “no unique exact match”, check the highlighted si
 
 ### What happens between recipients in a batch?
 
-After each successful registration, check the recipient and serial number and label the key. Choose **Next user** to continue. After the last recipient, choose **View results**. If handover messages are enabled and the profile has a message, choose **Message…** on any registered row to reopen it before leaving the batch.
+After each successful registration, check the recipient and serial number and label the key. Choose **Next user** to continue. After the last recipient, choose **View results**. If handover messages are enabled and the profile has a message, choose the document icon in the **Handover** column of a registered row to reopen it before leaving the batch.
 
 The three counters cover the whole batch. Search by name, UPN or serial number and filter by **Registered**, **Check required** or **Skipped**. Review any uncertain registrations in Entra before retrying. Drag a column divider to resize it.
 
@@ -94,6 +94,10 @@ Passkey Desk supports the **[HID OMNIKEY 5022](https://www.hidglobal.com/product
 | Batch enrollment | The operator registered keys for two recipients. The batch summary showed both registrations as **Registered**. |
 | FIDO reset | The operator removed and replaced the key when prompted. After the reset, Passkey Desk verified that the key had no FIDO PIN set. |
 
+### What if an NFC reset ends with 0x6D00?
+
+The embedded terminal recognizes this NFC communication error. Keep the same key on the reader and choose **View reset result**. Passkey Desk checks the FIDO PIN status against the selected key and reader after the command exits, including after a failure. If the status is unavailable, reconnect the same key and choose **Refresh key status**. An unset PIN alone cannot confirm a failed reset. The app never repeats the erase command automatically. If a reset is still needed, consider using USB.
+
 ### Does resetting FIDO also remove the registration in Entra?
 
 A FIDO reset clears the passkeys and FIDO PIN on the physical key. The Entra registration remains on the user’s account. If you also need to remove that registration, open **Manage user passkeys**, select the user and review the registration before removing it.
@@ -110,7 +114,7 @@ Open **Settings → Activity log** and search for the serial to find actions suc
 - **Sign-in and enrollment.** Passkey Desk uses Microsoft Entra ID and Microsoft Graph to find recipients and manage their registrations in the selected tenant. YubiEnroll CLI performs enrollment. These operations use the account and key details needed for the task.
 - **Logs and exports.** Activity and registration logging start enabled with 30 days of retention. Saving generated PINs starts disabled. **Settings → App settings** and the optional log policy allow a shorter PIN retention period (default 7 days). Cleanup runs on opening or using the enabled log and removes old PINs independently of the records. The registration log distinguishes manual removal from retention cleanup. Existing preferences and policies still apply. [Storage locations](#where-does-passkey-desk-store-files-and-which-locations-can-i-change)
 - **Update checks.** When enabled, the app requests release information from GitHub and includes the installed app version in the request. This request contains no tenant, recipient, key or PIN details. [Update check settings](#when-does-the-app-check-for-updates)
-- **Handover.** Choosing **Copy message** places the displayed text on the Windows clipboard, including the generated PIN if the profile uses that field. For PIN-bearing messages and registration rows, the app requests exclusion from clipboard history and sync. It clears its own clipboard entry after 10 seconds or on normal exit. Copying something else cancels the previous countdown.
+- **Handover.** Choosing **Copy message** places the displayed text on the Windows clipboard, including the generated PIN if the profile uses that field. For PIN-bearing messages and registration rows, the app requests exclusion from clipboard history and sync. The countdown appears next to **Copy message** in the handover dialog. Closing the dialog leaves the timer running. The app clears its own clipboard entry after 10 seconds or on normal exit. Copying something else cancels the previous countdown.
 
 ## Deployment and policy
 

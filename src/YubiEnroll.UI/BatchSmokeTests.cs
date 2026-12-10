@@ -49,14 +49,37 @@ public partial class MainWindow
         BatchText.Text = a.UserPrincipalName + "\nunknown@example.test\ninvalid";
         Assert(_invalidBatchLines.SetEquals([2,3]), "Deleting the line renumbers the remaining issues");
         BatchText.Text = a.UserPrincipalName + "\n" + b.UserPrincipalName;
+        var configuredPolicy = _batchPolicy!;
+        _batchPolicy = configuredPolicy with { Reset = true };
         await ValidateBatchAsync((_, _) => Task.CompletedTask, Lookup);
+        CaptureWindow(this, "batch-review-reset.png");
+        Assert(BatchResetNotice.IsVisible && Equals(BatchResetNotice.Tag, "Warning") &&
+            ReferenceEquals(BatchResetNotice.Style, ReviewNotice.Style), "Resetting batch uses the single-registration warning style");
+        BatchBack_Click(this, e);
+        _batchPolicy = configuredPolicy;
+        await ValidateBatchAsync((_, _) => Task.CompletedTask, Lookup);
+        Assert(BatchResetNotice.IsVisible == (configuredPolicy.Reset == true), "Review follows the current profile reset setting");
         Assert(_batchStage == BatchStage.Review && BatchReviewUsers.Items.Count == 2, "Batch review lists exactly the two verified people");
+        Assert(BatchReviewCount.Text.StartsWith("2 verified recipients.") && RecipientNoun(1) == "recipient",
+            "Batch wording follows the actual recipient count");
         CaptureWindow(this, "batch-review.png");
+        var review = ResetRegistrationDialog(SelectedProvider, new ResetKey("12345678", "YubiKey 5 NFC"), a);
+        try
+        {
+            review.Show();
+            CaptureWindow(review, "reset-registration.png");
+            var values = VisualDescendants<TextBlock>(review).Select(t => t.Text).ToArray();
+            Assert(new[] { "Tenant", SelectedProvider.Name, "Tenant ID", SelectedProvider.TenantId, "User", a.DisplayName,
+                "UPN", a.UserPrincipalName }.All(values.Contains), "Reset confirmation separates all four account fields");
+        }
+        finally { review.Close(); }
         BatchStart_Click(this, e);
         var batch = _batch ?? throw new Exception("Batch did not start");
         var key = new ResetKey("12345678", "YubiKey 5C NFC (5.7.1)");
         var status = new KeyStatus(key, FidoPinState.NotSet, new FidoCapabilities(key.Serial, "5.7.1", true, true, true, true, false, false, 4, 63, false, true, false));
         ApplyInventory([status], 0);
+        Assert(BatchKeyHint.Text == "Select a YubiKey to continue." && !BatchRegister.IsEnabled,
+            "Detected keys need selection instead of another connection");
         BatchKeys.SelectedValue = status; UpdateLayout();
         Assert(BatchRegister.IsEnabled && BatchKeyHint.Text.Contains(a.UserPrincipalName) && BatchKeyHint.Text.Contains(key.Serial),
             "Issuance binds the visible serial and UPN before the operator can register");
@@ -80,9 +103,25 @@ public partial class MainWindow
         Assert(BatchHandoff.IsVisible && !BatchRegister.IsVisible && VisualDescendants<TextBlock>(BatchReceipt.ReceiptDetails).Any(text => text.Text.Contains(key.Serial)), "Handoff stays on the completed recipient");
         UpdateLayout();
         CheckHandoverDialog(BatchReceipt, "Hello Alex Example / 004815");
-        SensitiveClipboard.Copy("Synthetic handover", true);
+        var handover = CreateHandoverDialog(BatchReceipt)!;
+        try
+        {
+            handover.Show(); handover.UpdateLayout();
+            var copy = (Button)LogicalTreeHelper.FindLogicalNode(handover, "CopyHandoverMessage");
+            var countdown = (StackPanel)LogicalTreeHelper.FindLogicalNode(handover, "ClipboardCountdown");
+            var start = copy.TranslatePoint(new Point(), handover);
+            var width = copy.ActualWidth;
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            CaptureWindow(handover, "handover-countdown.png");
+            Assert(countdown.IsVisible && countdown.TranslatePoint(new Point(countdown.ActualWidth, 0), handover).X <= start.X &&
+                !VisualDescendants<StackPanel>(WorkPanel).Any(p => p.Name == "ClipboardCountdown"),
+                "A single countdown is shown left of the copy button in the handover dialog");
+            Assert(Equals(copy.Content, "Copied") && width == copy.ActualWidth && start == copy.TranslatePoint(new Point(), handover),
+                "Copy feedback does not move or resize the button");
+        }
+        finally { handover.Close(); }
         await Task.Delay(500);
-        Assert(Clipboard.GetText() == "Synthetic handover", "The protected clipboard remains available during the countdown");
+        Assert(Clipboard.GetText() == "Hello Alex Example / 004815", "Closing the dialog keeps the clipboard available during the countdown");
         await Task.Delay(10300);
         Assert(!Clipboard.ContainsText(), "The protected clipboard clears automatically after ten seconds");
         var handoffValue = BatchReceipt.ReceiptPin;
@@ -94,6 +133,8 @@ public partial class MainWindow
         Assert(!BatchRegister.IsEnabled && BatchRecipient.Text == b.DisplayName && BatchKeys.SelectedItem == null && BatchKeys.Items.OfType<BatchKeyChoice>().Single() is { Eligible: false, Previous.Status: IssueStatus.Registered },
             "Leaving the first key on the reader cannot register it for the next person");
         CaptureWindow(this, "batch-used-key.png");
+        Assert(!BatchKeyHint.IsVisible && VisualDescendants<Grid>(BatchKeys).Any(g => g.Name == "ChoiceIndicator" && !g.IsVisible),
+            "An already issued key has one warning and no selection indicator");
         var second = status with { Key = key with { Serial = "98765432", Reader = "Test NFC 0" }, Capabilities = status.Capabilities! with { Serial = "98765432", IsNfc = true } };
         ApplyInventory([status, second], 0); BatchKeys.SelectedValue = second;
         Assert(!BatchRegister.IsEnabled, "An issued USB key still connected blocks the next NFC target");
@@ -108,6 +149,9 @@ public partial class MainWindow
         Button[] HandoverActions() => VisualDescendants<Button>(BatchRows)
             .Where(button => button.Name == "ResultHandover" && button.IsVisible).ToArray();
         var handoverAction = HandoverActions().Single();
+        Assert(handoverAction.Content is System.Windows.Shapes.Path && Equals(handoverAction.ToolTip, "View handover message") &&
+            System.Windows.Automation.AutomationProperties.GetName(handoverAction).Contains(a.UserPrincipalName),
+            "The handover icon has a tooltip and a recipient-specific accessible name");
         Assert(ReferenceEquals(handoverAction.DataContext, batch.Rows[0]) &&
             CreateHandoverDialog(new Button { DataContext = batch.Rows[1] }) == null,
             "Only the registered recipient has a handover action");

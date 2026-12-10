@@ -40,19 +40,21 @@ public partial class MainWindow
         var dialog = ReviewWindow("Handover message");
         var panel = new DockPanel { Margin = new Thickness(20) };
         dialog.Content = panel;
-        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        dialog.MinWidth = Math.Min(470, SystemParameters.WorkArea.Width);
+        var noticeToken = new object();
+        var buttons = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
         DockPanel.SetDock(buttons, Dock.Bottom);
         panel.Children.Add(buttons);
         var body = new TextBox { Name = "HandoverBody", Text = message, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
         var sensitive = !string.IsNullOrEmpty(pin) && message.Contains(pin, StringComparison.Ordinal);
-        panel.Children.Add(SensitiveClipboard.Notice());
         panel.Children.Add(body);
-        var copy = new Button { Name = "CopyHandoverMessage", Content = "Copy message" };
+        var copy = new Button { Name = "CopyHandoverMessage", Content = "Copy message", Width = 148, Height = 42, Margin = new Thickness(0) };
+        DockPanel.SetDock(copy, Dock.Right);
         void Copy(string text)
         {
-            try { SensitiveClipboard.Copy(text, sensitive); copy.Content = "Copied"; }
-            catch (System.Runtime.InteropServices.ExternalException) { copy.Content = "Clipboard busy · Retry"; }
+            try { SensitiveClipboard.Copy(text, sensitive, noticeToken); copy.Content = "Copied"; }
+            catch (System.Runtime.InteropServices.ExternalException) { copy.Content = "Retry copy"; }
         }
         copy.Click += (_, _) => Copy(body.Text);
         if (sensitive)
@@ -67,6 +69,7 @@ public partial class MainWindow
             });
         }
         buttons.Children.Add(copy);
+        buttons.Children.Add(SensitiveClipboard.Notice(noticeToken));
         return dialog;
     }
 }

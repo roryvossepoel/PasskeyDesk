@@ -332,7 +332,7 @@ public partial class MainWindow
             Assert(!SearchPanel.IsEnabled && !PreparePanel.IsEnabled && ConnectButton.IsEnabled, "Connect gates user search and preparation");
             await TestBatchPageAsync();
             await TestLocalPasskeyPageAsync();
-            TestGuidedWorkflow();
+            await TestGuidedWorkflowAsync();
             var connectedBeforeProbe = _connectedProvider;
             var targetBeforeProbe = _selectedKey;
             var inventoryBeforeProbe = _knownKeys;
@@ -371,13 +371,32 @@ public partial class MainWindow
                 ManageRows.Items[1] is RegistrationCard { Dates.LastUsed: null }, "Cards show dates from the same Graph list; missing dates stay unknown");
             CaptureWindow(this, "manage-user-passkeys.png");
             var office = (RegistrationCard)ManageRows.Items[0];
+            var originalCards = ManageRows.ItemsSource;
+            ManageRows.ItemsSource = new[] { office with { MatchedSerial = "12345678" } };
+            UpdateLayout();
+            Assert(VisualDescendants<TextBlock>(ManageRows).Any(t => t.IsVisible && t.Text == "On connected YubiKey · 12345678"),
+                "Connected badge retains the serial when the name does not include it");
+            ManageSuccess.ShowResult("Demo office key · YubiKey 5\nRemoved from Entra. The YubiKey is unchanged.");
+            CaptureWindow(this, "removal-success.png");
+            Assert(ManageSuccess.CheckIcon.IsVisible && !ManageSuccess.WarningIcon.IsVisible, "Verified removal shows the success card");
+            ManageSuccess.ShowResult("Demo office key · Check the connected YubiKey before retrying.", partial: true);
+            CaptureWindow(this, "removal-partial.png");
+            Assert(!ManageSuccess.CheckIcon.IsVisible && ManageSuccess.WarningIcon.IsVisible &&
+                !ManageSuccess.HeadingText.Text.Contains("success"), "Unverified local removal has a distinct warning");
+            ManageSuccess.Dismiss.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!ManageSuccess.IsVisible && ManageSuccess.DetailText.Text == "", "Dismiss clears the removal details");
+            ManageRows.ItemsSource = originalCards;
             var removalReview = new RemoveRegistrationWindow(this, SelectedProvider, managedUser, office.Credential, office.DateLine);
             var inspectReview = removalReview.Dispatcher.InvokeAsync(() =>
             {
                 try
                 {
                     Assert(removalReview.RegistrationId.Text == "office-id" && removalReview.KeyName.Text == "Demo office key" &&
-                        removalReview.UserId.Text == managedUser.Id && removalReview.TenantLabel.Text == SelectedProvider.Name,
+                        removalReview.UserId.Text == managedUser.Id && removalReview.Account.Content is Grid account &&
+                        account.Children.OfType<TextBlock>().Select(t => t.Text).Take(4).SequenceEqual(
+                            new[] { "Tenant", SelectedProvider.Name, "Tenant ID", SelectedProvider.TenantId }) &&
+                        removalReview.RegistrationId.IsReadOnly && removalReview.UserId.IsReadOnly &&
+                        !VisualDescendants<Button>(removalReview).Any(b => Equals(b.Content, "Copy ID")),
                         "Removal review identifies exactly the selected registration, tenant and user");
                     Assert(removalReview.CancelAction.IsDefault && removalReview.CancelAction.IsCancel &&
                         !removalReview.RemoveAction.IsDefault && !removalReview.Details.IsExpanded,
@@ -476,6 +495,7 @@ public partial class MainWindow
             Assert(diagnosticRow != null && !VisualDescendants<Expander>(diagnosticRow).Any()
                 && VisualDescendants<TextBlock>(diagnosticRow).Any(x => x.IsVisible && x.Text == "HTTP status: 405"),
                 "Activity diagnostics are visible directly in the row without expanding");
+            AssertLogTimestamp(activityGrid, diagnostic);
             CaptureWindow(this, "activity-log.png");
             _activityView.Add("Synthetic wide entry", "Info", new string('W', 240));
             activityGrid.ScrollIntoView(activityGrid.Items[0]);
@@ -596,7 +616,7 @@ public partial class MainWindow
         ShowPage(OverviewPage);
     }
 
-    private void TestGuidedWorkflow()
+    private async Task TestGuidedWorkflowAsync()
     {
         var e = new System.Windows.RoutedEventArgs();
         var target = new KeyStatus(new ResetKey("12345678", "YubiKey 5C NFC (5.7.1)"), FidoPinState.Blocked,
@@ -707,7 +727,32 @@ public partial class MainWindow
         Assert(_selectedKey == admin && Users.SelectedItem == null && KeyName.Text == admin.Key.RegistrationName,
             "Confirming a different target clears the previous recipient and name");
         Assert(_connectedProvider == tenant && ReferenceEquals(Profiles.SelectedItem, profile), "Changing target retains tenant login and profile");
-        ShowResetResult(admin.Key, 0, true); InvalidateDeviceInventory(); ApplyInventory(new[] { target }, 0); UpdateLayout();
+        Assert(!StatusText.Text.StartsWith("Target ·"), "The reset review shows the serial only in the review");
+        var failedKey = admin.Key with { Reader = "Test NFC 0" };
+        var probes = 0;
+        Task<bool?> ReadSameKey(ResetKey key, CancellationToken cancellation)
+        {
+            probes++;
+            return Task.FromResult<bool?>(key == failedKey && !cancellation.IsCancellationRequested);
+        }
+        await FinishResetAsync(failedKey, null, true, "", ReadSameKey);
+        Assert(probes == 0 && ResetResultText.Text.Contains("cancelled"), "Cancellation before launch skips the PIN probe");
+        await FinishResetAsync(failedKey, 1, true, InteractiveFailure.NfcResetError, ReadSameKey);
+        Assert(probes == 1 && ResetResultText.Text.Contains("0x6D00") && ResetResultText.Text.Contains("USB") &&
+            ResetPinCheck.Text.Contains("still set") && ResetReadButton.IsEnabled, "NFC failure automatically checks the same key and reader once");
+        CaptureWindow(this, "reset-nfc-error.png");
+        await FinishResetAsync(failedKey, 1, true, "", (_, _) => Task.FromResult<bool?>(false));
+        Assert(ResetResultText.Text.Contains("not confirmed") && !ResetResultText.Text.Contains("0x6D00") &&
+            ResetPinCheck.Text.Contains("not set"), "An unset PIN alone cannot confirm a failed reset");
+        await FinishResetAsync(admin.Key, 1, true, "", (_, _) => throw new InvalidOperationException());
+        Assert(ResetPinCheck.Text.Contains("unavailable") && ResetReadButton.IsEnabled, "Unavailable status allows manual refresh");
+        var pendingStatus = new TaskCompletionSource<bool?>();
+        var staleRead = FinishResetAsync(failedKey, 1, true, "", (_, _) => pendingStatus.Task);
+        await FinishResetAsync(admin.Key, 0, true, "", (_, _) => Task.FromResult<bool?>(false));
+        pendingStatus.SetResult(true);
+        await staleRead;
+        Assert(ResetPinCheck.Text.Contains("not set"), "A late status cannot replace the result for another key");
+        ApplyInventory(new[] { target }, 0); UpdateLayout();
         Assert(_resetStep == 2 && ResetResult.IsVisible && !ResetReview.IsVisible && !ResetTargetButton.IsVisible && Equals(ResetBack.Content, "Back to Home")
             && ResetResultTarget.Text.Contains(admin.Key.Serial) && ResetResultText.Text.Contains("successful"),
             "The reset receipt is final and retains the original target when the NFC key goes away");
@@ -735,6 +780,9 @@ public partial class MainWindow
         _receipt = originalReceipt;
         ShowEnrollmentResult(0);
         CheckHandoverDialog(SingleReceipt, "Beste Alex Example / 009876");
+        UpdateLayout();
+        Assert(Equals(SingleReceipt.RevealPin.ToolTip, "Hold to show PIN") && !VisualDescendants<TextBlock>(SingleReceipt.RevealPin).Any(),
+            "The single receipt uses an icon-only hold button with a tooltip");
         Assert(SingleReceipt.ReceiptNextStep.Text == "You must change this PIN on first use." && SingleReceipt.ReceiptPin.Text == "••••••" && _receiptPin != null, "Receipt masks the PIN by default");
         SingleReceipt.RevealPin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         Assert(SingleReceipt.ReceiptPin.Text == "••••••", "Click does not latch PIN visibility");
@@ -803,7 +851,7 @@ public partial class MainWindow
         Assert(EnrollButton.IsEnabled && _selectedKey == nfc, "NFC passkey addition can retain a USB admin key");
         CaptureWindow(this, "nfc-passkey-review.png");
         ShowPage(ResetPage); _resetStep = 0; ResetNext_Click(this, e); ResetAcknowledged.IsChecked = true;
-        Assert(ResetTargetButton.IsEnabled && ResetConnectionHelp.Text.Contains("NFC reader"), "NFC reset review shows reader instructions");
+        Assert(ResetTargetButton.IsEnabled && ResetConnectionHelp.Text == "Keep this YubiKey on the NFC reader. Remove and replace it only when prompted.", "NFC reset review shows reader instructions");
         CaptureWindow(this, "nfc-reset-review.png");
         ApplyInventory([existing, admin], 0);
         Assert(_selectedKey == null && !ResetTargetButton.IsEnabled && ResetAcknowledged.IsChecked != true,
@@ -902,10 +950,21 @@ public partial class MainWindow
         while (!live.IsCompleted) { panel.DismissCompleted(); await Task.Delay(50); }
         Assert(await live == 7 && !panel.Screen.Text.Contains("synthetic-pin"), "Live renderer retains outcome and clears hidden-input session");
         TerminalOverlay.Content = null; TerminalOverlay.Visibility = System.Windows.Visibility.Collapsed;
+        var failedNfc = new TerminalPanel("Reset test", false, nfc: true);
+        TerminalOverlay.Content = failedNfc; TerminalOverlay.Visibility = Visibility.Visible;
+        var nfcRun = failedNfc.RunAsync(mockExecutable, ["--nfc-error-probe"]);
+        var timeout = DateTime.UtcNow.AddSeconds(15);
+        while (!nfcRun.IsCompleted && DateTime.UtcNow < timeout) { failedNfc.DismissCompleted(); await Task.Delay(50); }
+        Assert(await nfcRun.WaitAsync(TimeSpan.FromSeconds(2)) == 1 && failedNfc.FailureDetail == InteractiveFailure.NfcResetError,
+            "The embedded terminal recognizes the NFC reset failure and keeps only the safe diagnostic");
+        TerminalOverlay.Content = null; TerminalOverlay.Visibility = Visibility.Collapsed;
         foreach (var single in new[] { true, false })
         {
             var pinPanel = new TerminalPanel("Successful setup", true, captureSerial: "00123456", single: single);
             TerminalOverlay.Content = pinPanel; TerminalOverlay.Visibility = System.Windows.Visibility.Visible;
+            UpdateLayout();
+            Assert(VisualDescendants<Button>(pinPanel).Any(b => Equals(b.Content, "View registration summary")),
+                "Single and batch use the same registration summary action");
             var finalized = false;
             pinPanel.NativeFinished = (exit, pin, _) =>
             {

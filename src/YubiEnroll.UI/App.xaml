@@ -22,6 +22,11 @@
    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
   </Style>
+  <!-- WPF can shrink pixel columns when a narrow grid also contains star columns. -->
+  <Style x:Key="LogTimestamp" TargetType="TextBlock" BasedOn="{StaticResource LogText}">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="TextTrimming" Value="None"/>
+  </Style>
   <Style x:Key="LogTable" TargetType="DataGrid">
    <Setter Property="ColumnHeaderHeight" Value="40"/>
    <Setter Property="ColumnHeaderStyle" Value="{StaticResource LogColumnHeader}"/>
@@ -78,7 +83,7 @@
     <Style TargetType="DataGridCell"><Setter Property="Padding" Value="10,4"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter></Style>
    </DataGrid.Resources>
    <DataGrid.Columns>
-    <DataGridTextColumn Header="Date/time" Binding="{Binding Time,StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="151" MinWidth="95"/>
+    <DataGridTextColumn Header="Date/time" Binding="{Binding Time,StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="178" MinWidth="95" ElementStyle="{StaticResource LogTimestamp}"/>
     <DataGridTemplateColumn Header="Level" Width="95" MinWidth="76" SortMemberPath="Level"><DataGridTemplateColumn.CellTemplate><DataTemplate>
      <Border x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#E5F1F7" CornerRadius="12" Padding="10,4"><TextBlock x:Name="Label" Text="{Binding Level}" Foreground="#214E66" FontSize="12"/></Border>
      <DataTemplate.Triggers><DataTrigger Binding="{Binding Level}" Value="Warning"><Setter TargetName="Badge" Property="Background" Value="#FFF2DC"/><Setter TargetName="Label" Property="Foreground" Value="#704408"/></DataTrigger><DataTrigger Binding="{Binding Level}" Value="Error"><Setter TargetName="Badge" Property="Background" Value="#FBECEE"/><Setter TargetName="Label" Property="Foreground" Value="#83263A"/></DataTrigger></DataTemplate.Triggers>
@@ -93,10 +98,17 @@
    <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="12,9"/>
    <Style.Triggers><Trigger Property="Tag" Value="Warning"><Setter Property="Background" Value="#FFF4E8"/><Setter Property="BorderBrush" Value="#DCAF77"/></Trigger></Style.Triggers>
   </Style>
-  <DataTemplate x:Key="PinToggleContent"><StackPanel Orientation="Horizontal">
-   <Path Data="M1,6 Q7,-2 13,6 Q7,14 1,6 Z M8.7,6 A1.7,1.7 0 1 1 5.3,6 A1.7,1.7 0 1 1 8.7,6" Stroke="{StaticResource Heading}" StrokeThickness="1.2" Width="16" Height="12" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"/>
-   <TextBlock Text="{Binding}" Foreground="{StaticResource Heading}"/>
-  </StackPanel></DataTemplate>
+  <ControlTemplate x:Key="HoldPinTemplate" TargetType="ToggleButton">
+         <Border x:Name="Chrome" Padding="4,2" BorderThickness="1" CornerRadius="5" Background="Transparent" BorderBrush="Transparent">
+          <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+           <Path Stroke="{StaticResource Heading}" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M1,10 Q10,-2 19,10 Q10,22 1,10 Z M12.5,10 A2.5,2.5 0 1 1 7.5,10 A2.5,2.5 0 1 1 12.5,10"/>
+           <Path x:Name="Slash" Visibility="Collapsed" Stroke="{StaticResource Heading}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,2 L17,18"/>
+          </Grid>
+         </Border><ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#E6EDF0"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Slash" Property="Visibility" Value="Visible"/><Setter TargetName="Chrome" Property="Background" Value="#E3F0F5"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Heading}"/></Trigger>
+         </ControlTemplate.Triggers></ControlTemplate>
   <Style x:Key="WizardFrame" TargetType="DockPanel"><Setter Property="Margin" Value="40,32,40,0"/><Setter Property="MaxWidth" Value="900"/></Style>
   <Style x:Key="WizardSteps" TargetType="Grid"><Setter Property="Margin" Value="0,0,0,30"/></Style>
   <Style x:Key="WizardEyebrow" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Heading}"/><Setter Property="Margin" Value="0,0,0,10"/></Style>
@@ -146,10 +158,11 @@
      <Border x:Name="Surface" Background="White" BorderBrush="#CCD2D5" BorderThickness="1" CornerRadius="8"/>
      <Border Margin="2" Padding="{TemplateBinding Padding}"><Grid>
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="28"/></Grid.ColumnDefinitions>
-      <ContentPresenter/><Grid Grid.Column="1" VerticalAlignment="Center"><Ellipse Width="22" Height="22" Stroke="#68747A" StrokeThickness="1.5"/><Ellipse x:Name="Dot" Width="12" Height="12" Fill="{StaticResource Accent}" Visibility="Collapsed"/></Grid>
+      <ContentPresenter/><Grid x:Name="ChoiceIndicator" Grid.Column="1" VerticalAlignment="Center"><Ellipse Width="22" Height="22" Stroke="#68747A" StrokeThickness="1.5"/><Ellipse x:Name="Dot" Width="12" Height="12" Fill="{StaticResource Accent}" Visibility="Collapsed"/></Grid>
      </Grid></Border>
     </Grid>
     <ControlTemplate.Triggers>
+     <Trigger Property="Tag" Value="BlockedBatchKey"><Setter TargetName="ChoiceIndicator" Property="Visibility" Value="Collapsed"/></Trigger>
      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="#F5F9E9"/><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/><Setter TargetName="Surface" Property="BorderThickness" Value="2"/><Setter TargetName="Dot" Property="Visibility" Value="Visible"/></Trigger>
      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Heading}"/></Trigger>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#F5F7F1"/></Trigger>

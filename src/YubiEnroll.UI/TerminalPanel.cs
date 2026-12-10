@@ -28,10 +28,11 @@ internal sealed class TerminalPanel : Border
     private readonly string? _captureSerial;
     private readonly bool _enrollment, _addPasskey;
     internal int? CompletedExitCode { get; private set; }
-    private readonly bool _autoCloseOnSuccess, _single;
+    private readonly bool _autoCloseOnSuccess, _single, _nfcReset;
     internal TerminalPanel(string title, bool enrollment, bool autoCloseOnSuccess = false, bool addPasskey = false, string? captureSerial = null, bool nfc = false, bool single = false, bool savePin = false, string? profile = null, string? recipient = null)
     {
-        _done.Content = single ? "View registration summary" : enrollment ? "Continue" : autoCloseOnSuccess ? "Continue" : "View reset result";
+        _done.Content = enrollment ? "View registration summary" : autoCloseOnSuccess ? "Continue" : "View reset result";
+        _nfcReset = nfc && !enrollment && !autoCloseOnSuccess;
         _single = single;
         _autoCloseOnSuccess = autoCloseOnSuccess; _captureSerial = captureSerial; _enrollment = enrollment; _addPasskey = addPasskey;
         System.Windows.Documents.TextElement.SetFontSize(this, 14);
@@ -118,8 +119,10 @@ internal sealed class TerminalPanel : Border
             // Process queued final output before enabling dismissal.
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             if (exit == 0 && !_cancelRequested && _captureSerial != null) GeneratedPin = GeneratedPinSummary.Read(_screen.Text, _captureSerial);
-            if (exit != 0) FailureDetail = InteractiveFailure.Describe(_screen.Text);
+            if (exit != 0) FailureDetail = _nfcReset ? InteractiveFailure.DescribeNfcReset(_screen.Text) : InteractiveFailure.Describe(_screen.Text);
             _status.Text = exit == 0 ? (_enrollment ? (_addPasskey ? "Passkey successfully registered (reported by YubiEnroll CLI)." : "Key successfully enrolled (reported by YubiEnroll CLI).") : "FIDO reset completed (reported by YubiKey Manager CLI).") : $"The tool finished with exit code {exit}. The operation may be incomplete. Inspect the result before retrying.";
+            if (FailureDetail == InteractiveFailure.NfcResetError)
+                _status.Text = $"{FailureDetail} Keep the same key on the reader and select View reset result to check its PIN status.";
         }
         catch
         {

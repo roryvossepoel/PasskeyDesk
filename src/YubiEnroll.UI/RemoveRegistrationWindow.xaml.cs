@@ -14,8 +14,7 @@ public partial class RemoveRegistrationWindow : Window
         KeyName.Text = registration.Name;
         KeyModel.Text = registration.Model;
         DatesLabel.Text = dateLine;
-        TenantLabel.Text = tenant.Name;
-        UserLabel.Text = string.IsNullOrWhiteSpace(user.Label) ? user.Id : user.Label;
+        Account.Content = MainWindow.AccountDetails(tenant, user);
         UserId.Text = user.Id;
         RegistrationId.Text = registration.Id;
         if (match != null)
@@ -25,7 +24,6 @@ public partial class RemoveRegistrationWindow : Window
         }
     }
 
-    private void CopyId_Click(object sender, RoutedEventArgs e) => MainWindow.CopyRegistrationId(this, RegistrationId.Text);
     private void OptionChanged(object sender, RoutedEventArgs e)
     {
         if (ConfirmPin == null) return;

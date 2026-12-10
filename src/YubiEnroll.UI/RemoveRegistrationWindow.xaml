@@ -14,14 +14,7 @@
     <TextBlock x:Name="KeyName" TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,2"/>
     <TextBlock x:Name="KeyModel" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
     <TextBlock x:Name="DatesLabel" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,4,0,12"/>
-    <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock Text="Tenant" Foreground="{StaticResource Muted}" Margin="0,0,16,6"/>
-     <TextBlock Grid.Column="1" x:Name="TenantLabel" TextWrapping="Wrap"/>
-     <TextBlock Grid.Row="1" Text="User" Foreground="{StaticResource Muted}"/>
-     <TextBlock Grid.Row="1" Grid.Column="1" x:Name="UserLabel" TextWrapping="Wrap"/>
-    </Grid>
+    <ContentControl x:Name="Account" Focusable="False"/>
     <TextBlock x:Name="RemovalNotice" Text="This passkey will no longer work for this account. The YubiKey, its PIN and its other passkeys stay unchanged." TextWrapping="Wrap" Margin="0,16,0,12"/>
     <CheckBox x:Name="RemoveLocal" Visibility="Collapsed" IsChecked="False" Checked="OptionChanged" Unchecked="OptionChanged">
      <TextBlock Text="Also remove this passkey from the connected YubiKey" TextWrapping="Wrap"/>
@@ -30,10 +23,10 @@
      <TextBlock x:Name="LocalKey" TextWrapping="Wrap"/>
      <PasswordBox x:Name="ConfirmPin" MaxLength="63" PasswordChanged="OptionChanged" AutomationProperties.Name="FIDO PIN for this YubiKey"/>
     </StackPanel>
-    <Expander Header="Details" x:Name="Details">
+    <Expander Header="Details" x:Name="Details" Margin="0,12,0,0">
      <StackPanel Margin="0,8,0,0">
       <TextBlock Text="User ID"/><TextBox x:Name="UserId" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="User ID" Margin="0,4,0,8"/>
-      <DockPanel><Button DockPanel.Dock="Right" Content="Copy ID" Click="CopyId_Click" Padding="8,2"/><TextBlock Text="Registration ID" VerticalAlignment="Center"/></DockPanel><TextBox x:Name="RegistrationId" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="Registration ID" Margin="0,4,0,0"/>
+      <TextBlock Text="Registration ID"/><TextBox x:Name="RegistrationId" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="Registration ID" Margin="0,4,0,0"/>
      </StackPanel>
     </Expander>
    </StackPanel>

@@ -161,7 +161,7 @@ public partial class MainWindow
         ResetTargetText.Text = _resetReviewTarget?.Label ?? "No target selected";
         KeyPinStatus.Text = _selectedKey is { } currentKey && currentKey.Key == _resetReviewTarget ? currentKey.PinLabel : "Target unavailable";
         ResetConnectionHelp.Text = _resetReviewTarget?.IsNfc == true
-            ? "Keep this key on the NFC reader. Remove and place the same key back only when the native tool asks."
+            ? "Keep this YubiKey on the NFC reader. Remove and replace it only when prompted."
             : "Follow the native prompts to unplug, reinsert and touch this same key.";
         ResetAvailability.Text = !IsAdministrator() ? "Restart as administrator from the startup requirements screen to reset this key." :
             !TargetReady || _selectedKey?.Key != _resetReviewTarget ? "The reviewed target is unavailable. Go back, reconnect it and Refresh." :
@@ -297,6 +297,7 @@ public partial class MainWindow
         else if (_resetStep == 0 && CommitTarget())
         {
             _resetReviewTarget = _selectedKey!.Key; ResetAcknowledged.IsChecked = false; _resetStep = 1;
+            StatusText.Text = "";
         }
         UpdateSummary();
     }

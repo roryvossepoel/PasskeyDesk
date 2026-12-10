@@ -10,7 +10,7 @@ namespace YubiEnroll.UI;
 internal static class LogColumns
 {
     // Keep view preferences local even when the journal is shared by several engineers.
-    internal static void Attach(DataGrid table, Button reset, string log)
+    internal static void Attach(DataGrid table, TextBlock feedback, string log)
     {
         var path = Path.Combine(Path.GetDirectoryName(AppPreferences.SettingsFile)!, log + "-columns.json");
         var defaults = table.Columns.Select(c => c.Width).ToArray();
@@ -31,12 +31,6 @@ internal static class LogColumns
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
             ArgumentException or FormatException or InvalidOperationException or NotSupportedException or OverflowException) { Apply(defaults); }
-        reset.Click += (_, _) =>
-        {
-            Apply(defaults);
-            try { File.Delete(path); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { reset.ToolTip = "Could not reset saved widths."; }
-        };
         table.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, args) =>
         {
             if (args.Canceled || args.OriginalSource is not Thumb { TemplatedParent: DataGridColumnHeader }) return;
@@ -46,7 +40,7 @@ internal static class LogColumns
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, JsonSerializer.Serialize(values));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { reset.ToolTip = "Could not save column widths."; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { feedback.Text = "Could not save column widths."; }
         }), true);
     }
 }

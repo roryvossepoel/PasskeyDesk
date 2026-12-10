@@ -7,6 +7,12 @@ if (args.FirstOrDefault() == "--version")
     return 0;
 }
 if (args.FirstOrDefault() == "--exit-probe") return 7;
+if (args.FirstOrDefault() == "--nfc-error-probe")
+{
+    Console.WriteLine("Synthetic test diagnostic");
+    Console.WriteLine("yubikit.core.smartcard.ApduError: APDU error: SW=0x6d00 (INVALID_INSTRUCTION)");
+    return 1;
+}
 if (args.FirstOrDefault() == "--probe")
 {
     // More than a pipe buffer on each stream exposes sequential ReadToEnd deadlocks.
@@ -482,6 +488,12 @@ foreach (var model in new[] { "Microsoft Authenticator - Android", "Windows Hell
     var unrelated = wanted with { Name = "YubiKey 5C NFC", Model = model };
     Check(!unrelated.IsYubicoHardware, "A display name cannot substitute for a recognized Yubico model: " + model);
 }
+Check(InteractiveFailure.DescribeNfcReset("secret-marker\nApduError: APDU error: SW=0x6d\r\n00 (INVALID_INSTRUCTION)") ==
+    InteractiveFailure.NfcResetError, "NFC status survives terminal wrapping without retaining raw text");
+Check(InteractiveFailure.DescribeNfcReset("APDU error: SW=0x6D00") == InteractiveFailure.NfcResetError &&
+    InteractiveFailure.DescribeNfcReset("APDU error: SW=0x6D001") == "" &&
+    InteractiveFailure.DescribeNfcReset("APDU error: SW=0x6A82") == "" &&
+    InteractiveFailure.Describe("APDU error: SW=0x6D00") == "", "NFC reset diagnostics are scoped to the exact APDU code");
 var failure = InteractiveFailure.Describe("ERROR: 405 Method Not Allowed\nrequest-id: 11111111-2222-3333-4444-555555555555\nPIN: secret-marker\naccess_token: secret-token");
 Check(failure.Contains("405") && failure.Contains("11111111-2222-3333-4444-555555555555") && !failure.Contains("secret") && !failure.Contains("PIN"), "Interactive diagnostic extraction keeps codes and excludes PINs and tokens");
 Check(new ResetKey("12345678", "YubiKey 5C (5.7.1)").RegistrationName == "YubiKey 5C (12345678)", "Suggested registration name omits firmware and includes serial");

@@ -59,7 +59,6 @@ public partial class MainWindow : Window
             EmbeddedTerminal = effective.EmbeddedTerminal;
         }
         InitializeComponent();
-        WorkPanel.Children.Insert(0, SensitiveClipboard.Notice());
         Closing += (_, args) => { if (!args.Cancel) SensitiveClipboard.Clear(); };
         Title = $"Passkey Desk for YubiKeys — {App.CurrentVersion}";
         Closed += (_, _) => EndManagementSession();
@@ -281,30 +280,43 @@ public partial class MainWindow : Window
             var exit = resetExit = await service.ResetAsync(target, key =>
                 _resetStep == 1 && _resetReviewTarget == key && _selectedKey?.Key == key && ResetAcknowledged.IsChecked == true);
             StatusText.Text = exit switch { null => "Reset cancelled.", 0 => "YubiKey Manager reported a successful FIDO reset. Reading target status…", _ => "Reset failed or was interrupted. Check the target key before retrying." };
-            Record((exit == 0 ? "FIDO reset completed" : StatusText.Text) + " · Serial " + target.Serial, exit is null or 0 ? "Info" : "Error");
+            Record((exit == 0 ? "FIDO reset completed" : StatusText.Text) + " · Serial " + target.Serial, exit is null or 0 ? "Info" : "Error",
+                target.IsNfc && exit is not (null or 0) && _lastInteractiveFailure == InteractiveFailure.NfcResetError
+                    ? InteractiveFailure.NfcResetError : "");
         }, "Reset target key");
-        ShowResetResult(target, resetCompleted ? resetExit : null, resetCompleted);
-        InvalidateDeviceInventory();
-        if (resetCompleted && resetExit == 0) await ReadResetPinAsync();
+        await FinishResetAsync(target, resetCompleted ? resetExit : null, resetCompleted, _lastInteractiveFailure, ProbeResetPinAsync);
     }
 
     private ResetKey? _resultKey;
     private CancellationTokenSource? _pinRead;
     private void StopPinRead() { var pending = _pinRead; _pinRead = null; pending?.Cancel(); }
-    private void ShowResetResult(ResetKey target, int? exit, bool completed)
+    private async Task FinishResetAsync(ResetKey target, int? exit, bool completed, string failure,
+        Func<ResetKey, CancellationToken, Task<bool?>> probe)
     {
         StopPinRead(); _resultKey = target;
         _resetStep = 2; _resetReviewTarget = null; ResetAcknowledged.IsChecked = false;
         ResetResultTarget.Text = target.Label + (target.IsNfc ? "" : " · USB");
         ResetResultText.Text = exit == 0 ? "YubiKey Manager reported a successful FIDO reset." :
             completed && exit == null ? "Reset cancelled before the erase command." :
-            "Reset not confirmed. Inspect this key before starting another reset.";
-        ResetPinCheck.Text = exit == 0 ? "Checking the FIDO PIN on this key…" : "FIDO PIN status has not been checked.";
+            exit != null && target.IsNfc && failure == InteractiveFailure.NfcResetError
+                ? $"Reset not confirmed. {failure} Check the PIN status below. If another reset is needed, try USB."
+                : "Reset not confirmed. Inspect this key before starting another reset.";
+        ResetPinCheck.Text = "FIDO PIN status has not been checked.";
         ResetReadButton.IsEnabled = true; StatusText.Text = ""; RenderWizard();
+        InvalidateDeviceInventory();
+        // Read after every native exit. A PIN check can never promote a failed reset to success.
+        if (completed && exit.HasValue) await ReadResetPinAsync(probe);
     }
 
-    private async void ResetRead_Click(object sender, RoutedEventArgs e) => await ReadResetPinAsync();
-    private async Task ReadResetPinAsync()
+    private static async Task<bool?> ProbeResetPinAsync(ResetKey target, CancellationToken cancellation)
+    {
+        // The probe checks serial and reader on the same connection used for the PIN read.
+        var runner = new CliRunner(KeyResetService.FindExecutable());
+        return (await FidoCapabilityProbe.ReadAsync(runner, target, cancellation)).PinConfigured;
+    }
+
+    private async void ResetRead_Click(object sender, RoutedEventArgs e) => await ReadResetPinAsync(ProbeResetPinAsync);
+    private async Task ReadResetPinAsync(Func<ResetKey, CancellationToken, Task<bool?>> probe)
     {
         if (_resetStep != 2 || _resultKey is not { } target || _pinRead != null) return;
         using var request = new CancellationTokenSource();
@@ -312,10 +324,8 @@ public partial class MainWindow : Window
         ResetPinCheck.Text = "Checking the FIDO PIN on this key…";
         try
         {
-            // The probe checks serial and reader on the same connection used for the PIN read.
-            var runner = new CliRunner(KeyResetService.FindExecutable());
-            var caps = await FidoCapabilityProbe.ReadAsync(runner, target, request.Token);
-            if (ReferenceEquals(_pinRead, request)) ResetPinCheck.Text = caps.PinConfigured switch
+            var configured = await probe(target, request.Token);
+            if (ReferenceEquals(_pinRead, request)) ResetPinCheck.Text = configured switch
             {
                 false => "FIDO PIN: not set (verified on this key).",
                 true => "FIDO PIN: still set. Inspect this key before continuing.",
