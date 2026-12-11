@@ -1,0 +1,37 @@
+name: Publish Passkey Desk 0.12.1
+on:
+  push:
+    branches: [release/0.12.1]
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-v0.12.1
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the validated archive by artifact ID
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16449409352/zip" > PasskeyDesk-0.12.1-win-x64.zip
+          sha256sum --check <<'HASHES'
+          d8eb62437d96383b6fba2c4ad9f96c3e6b932671b772d600827c7a27b482c16c  PasskeyDesk-0.12.1-win-x64.zip
+          HASHES
+          unzip -t PasskeyDesk-0.12.1-win-x64.zip
+          unzip -p PasskeyDesk-0.12.1-win-x64.zip PasskeyDesk-0.12.1-win-x64.msi > PasskeyDesk-0.12.1-win-x64.msi
+          sha256sum --check <<'HASHES'
+          3fad689a9b19a144f6c279668de0ee8c6b1a880980a6841fd97de79116f4e92a  PasskeyDesk-0.12.1-win-x64.msi
+          HASHES
+      - name: Stage and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.12.1 PasskeyDesk-0.12.1-win-x64.msi PasskeyDesk-0.12.1-win-x64.zip \
+            --repo "$GITHUB_REPOSITORY" --target 20b9898f4e6a698fb68a663ac3b0dc816ef8e23c --draft --title "Passkey Desk 0.12.1" \
+            --notes-file docs/releases/0.12.1.md
+          gh release edit v0.12.1 --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view v0.12.1 --repo "$GITHUB_REPOSITORY" --json url,tagName,isDraft,assets
