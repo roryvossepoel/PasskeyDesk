@@ -4,9 +4,9 @@
 
 Passkey Desk brings YubiEnroll CLI and YubiKey Manager CLI together in a Windows GUI. You can prepare and register a YubiKey on behalf of a Microsoft Entra ID user, or issue keys to a list of recipients imported from a CSV. Each enrollment profile can supply an optional handover message for the recipient. Already using a YubiKey? Choose **Add a passkey** to register an additional passkey without resetting the key. Its existing passkeys and PIN stay in place.
 
-**[Download the Windows x64 MSI for 0.11.21](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.11.21/PasskeyDesk-0.11.21-win-x64.msi)** · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
+**[Download the Windows x64 MSI for 0.12.1](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.msi)** · [Complete ZIP](https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.zip) · [Release notes](https://github.com/roryvossepoel/PasskeyDesk/releases/tag/v0.12.1) · [All releases](https://github.com/roryvossepoel/PasskeyDesk/releases)
 
-[System requirements](#system-requirements) · [Quick start](#quick-start) · [Your first registration](#your-first-registration) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [Help & feedback](#help--feedback)
+[System requirements](#system-requirements) · [Quick start](#quick-start) · [Your first registration](#your-first-registration) · [Batch enrollment](#batch-enrollment) · [Configure settings by policy](#configure-settings-with-group-policy-or-intune) · [Help & feedback](#help--feedback)
 
 ![Passkey Desk Home screen showing single-key setup, batch setup and passkey management](assets/home.png)
 
@@ -48,13 +48,19 @@ To make the same tenants and profiles available on multiple workstations, you ca
 3. Follow the prompts. On success, check the recipient and serial number together on the summary, then label the key. If the profile generated a temporary PIN, press and hold the eye to reveal it here.
 4. If handover messages are enabled and the profile has a message, choose **Handover message** and select **Copy message** to copy the instructions for this recipient.
 
-![Illustrated registration summary showing the recipient, key serial, masked temporary PIN and handover action](assets/registration-summary.svg)
+![Registration summary with a masked temporary PIN and the Handover message action for a fictional user](assets/screenshots/enroll-result.png)
 
 [See an example handover message](docs/FAQ.md#how-do-i-configure-and-copy-a-handover-message)
 
-### Issuing several keys?
+## Batch enrollment
 
-Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste sign-in names or import a CSV, then review the verified recipients. Label each registered key before choosing **Next user**. When using NFC, leave the reader connected and swap keys between recipients. In **Batch results**, search for a recipient, reopen a configured handover message or export the filtered rows. **Start another batch** keeps the tenant and profile and clears the previous list. [CSV example](docs/FAQ.md#how-do-i-import-a-batch-and-what-if-a-row-is-highlighted) · [Batch results example](docs/FAQ.md#what-happens-between-recipients-in-a-batch)
+1. Choose **Set up multiple YubiKeys**. Select a tenant and profile, paste sign-in names or import a CSV, then check and review the recipients.
+2. Select a key for each recipient. Label the registered key before choosing **Next user**. Swap it for a different key. Passkey Desk blocks keys already used in the batch.
+3. In **Batch results**, search by name, UPN or serial and filter by status. Use the document icon to reopen a registered recipient’s handover message. **Export CSV…** exports the matching rows. PINs are opt-in for each export.
+
+![Batch results with two registrations, masked PINs and handover icons](assets/screenshots/batch-results.png)
+
+[CSV example and batch workflow](docs/FAQ.md#how-do-i-import-a-batch-and-what-if-a-row-is-highlighted)
 
 ## Manage keys and registrations
 
@@ -65,7 +71,7 @@ Choose **Set up multiple YubiKeys**. Select the tenant and profile once, paste s
 | Inspect or remove a user’s registration in Microsoft Entra | **Manage user passkeys** |
 | Clear all FIDO passkeys and the PIN on the physical key | **Clear passkeys & PIN**. Entra registrations remain on the account. |
 
-On **Manage user passkeys**, choose **Check connected YubiKey…** to compare the selected user’s registrations with one USB or NFC key. An exact credential match enables an optional second removal. Confirm with the key’s FIDO PIN. The app verifies the key and passkey before submitting the Entra removal. It only attempts local removal after verifying the change in Entra. If the second step fails, check the key separately. **Passkeys on a YubiKey** still works without a tenant sign-in.
+On **Manage user passkeys**, choose **Check connected YubiKey…** to compare the selected user’s registrations with one USB or NFC key. An exact credential match enables an optional second removal. Confirm with the key’s FIDO PIN. The app verifies the key and passkey before submitting the Entra removal. It only attempts local removal after verifying the change in Entra. If Entra removal succeeds but the app cannot verify removal from the key, an amber result identifies what to check. [Passkey removal and NFC reset troubleshooting](docs/FAQ.md#what-do-the-passkey-removal-results-mean) **Passkeys on a YubiKey** still works without a tenant sign-in.
 
 ## Privacy
 
@@ -84,6 +90,7 @@ Use the same [ADMX template](policy/PasskeyDesk.admx) and [English ADML](policy/
 
 - **Entra tenants** — Choose which tenants are available for registration.
 - **YubiKey configuration profiles** — Create your own named profiles and choose settings such as FIDO reset, temporary PIN generation and PIN change on first use.
+- **Handover messages** — Control availability through app policy and supply message text per profile.
 - **Logging** — Choose the log folder and retention period, enable activity and registration logging independently, and decide whether to save generated PINs in registration records.
 
 Passkey Desk reads the current policy settings from the Windows registry each time it starts. Once Group Policy or Intune has applied a change to the device, reopen Passkey Desk to use the updated settings.

@@ -50,9 +50,15 @@ demo.user1@example.com
 demo.user2@example.com
 ```
 
-If **Check users** reports “no unique exact match”, check the highlighted sign-in name against the selected tenant. Correct or remove the row, then run the check again. Review the verified recipients before starting.
+If **Check users** reports “no unique exact match”, check the highlighted sign-in name against the selected tenant. Correct or remove the row, then run the check again. Review the verified recipients before starting. Expand **Profile settings** to check the PIN and handover options. If the profile resets FIDO, the review shows a warning above the recipients.
+
+![Batch review with the reset warning above the verified recipients](../assets/screenshots/batch-review-reset.png)
 
 ### What happens between recipients in a batch?
+
+Select the connected YubiKey for the current recipient. If a previously issued key is still connected, the yellow card identifies the key and previous recipient. Disconnect it from USB or lift it off the NFC reader and connect a different key.
+
+![Blocked key card showing why a key already issued in this batch cannot be selected](../assets/screenshots/batch-used-key.png)
 
 After each successful registration, check the recipient and serial number and label the key. Choose **Next user** to continue. After the last recipient, choose **View results**. If handover messages are enabled and the profile has a message, choose the document icon in the **Handover** column of a registered row to reopen it before leaving the batch.
 
@@ -62,21 +68,27 @@ The three counters cover the whole batch. Search by name, UPN or serial number a
 
 **Start another batch** keeps the tenant and profile when available. It clears the current recipients, results, filters and session PINs. If PIN logging is off, complete any handovers that need those PINs before leaving the results.
 
-![Example batch results for two fictional recipients](../assets/batch-example.svg)
+![Example batch results for two fictional recipients](../assets/screenshots/batch-results.png)
 
 ### How do I configure and copy a handover message?
 
-Select **Enable handover messages** in App settings. In **Settings → Profiles**, enter the message for each profile and expand **Show preview** to see it with example data. The available fields are `{DisplayName}`, `{UserPrincipalName}`, `{SerialNumber}` and `{Pin}`. Include the first-use PIN instructions that apply to the profile. For example:
+Select **Enable handover messages** in App settings. In **Settings → Profiles**, enter the message for each profile and expand **Show preview** to see it with example data. The available fields are `{DisplayName}`, `{UserPrincipalName}`, `{SerialNumber}`, `{Pin}`, `{PinLabel}` and `{PinChangeInstruction}`. The PIN label follows the profile’s first-use setting. The PIN-change instruction is in English and appears when the profile requires a change at first use. For a translated message, write the corresponding instruction in the profile. For example:
 
 > Hello {DisplayName},  
 > Your YubiKey is ready for pickup. Please bring your staff ID to the service desk.  
 > When you first use the key, choose your own PIN.
 
-After a successful single or batch setup, choose **Handover message** to read the completed text and **Copy message** to place it on the clipboard. An empty profile message leaves the action disabled. **Add a passkey** shows the account and key serial in its confirmation.
+After a successful single or batch setup, choose **Handover message** to read the completed text and **Copy message** to place it on the clipboard. An empty profile message leaves the action disabled. In **Batch results**, select the document icon in the **Handover** column. When you copy a PIN-bearing message, the countdown appears beside the copy button. You can close the dialog while the timer runs.
 
 Include `{Pin}` only when issuing a generated PIN. The field is empty when the registration did not return one.
 
-![Example pickup message in the handover dialog for a fictional recipient](../assets/handover-example.svg)
+![Handover dialog with fictitious test data and a countdown next to Copied](../assets/screenshots/handover-countdown.png)
+
+### What appears before a reset and registration?
+
+The **Reset and register YubiKey** dialog shows the selected serial, tenant, tenant ID, user and UPN. Verify those details before confirming, since the reset erases existing FIDO passkeys and the PIN on that key.
+
+![Reset and register confirmation with separate tenant, tenant ID, user and UPN rows](../assets/screenshots/reset-registration.png)
 
 ### What happens to a temporary PIN?
 
@@ -98,6 +110,16 @@ Passkey Desk supports the **[HID OMNIKEY 5022](https://www.hidglobal.com/product
 
 The embedded terminal recognizes this NFC communication error. Keep the same key on the reader and choose **View reset result**. Passkey Desk checks the FIDO PIN status against the selected key and reader after the command exits, including after a failure. If the status is unavailable, reconnect the same key and choose **Refresh key status**. An unset PIN alone cannot confirm a failed reset. The app never repeats the erase command automatically. If a reset is still needed, consider using USB.
 
+![Reset result after a simulated NFC communication error with the PIN still set](../assets/screenshots/reset-nfc-error.png)
+
+### What do the passkey removal results mean?
+
+In **Manage user passkeys**, use **Check connected YubiKey…** to identify an exact match. An **On connected YubiKey** badge appears next to the registration name. In the removal dialog, confirm the tenant, tenant ID, user and UPN. Expand **Details** to inspect the user and registration IDs.
+
+A green result identifies where the passkey was removed. An amber result means the Entra registration was removed and removal from the connected key could not be verified. Check the key in **Passkeys on a YubiKey** before retrying.
+
+![Amber feedback after Entra removal when removal from the connected YubiKey is unverified](../assets/screenshots/removal-partial.png)
+
 ### Does resetting FIDO also remove the registration in Entra?
 
 A FIDO reset clears the passkeys and FIDO PIN on the physical key. The Entra registration remains on the user’s account. If you also need to remove that registration, open **Manage user passkeys**, select the user and review the registration before removing it.
@@ -105,6 +127,16 @@ A FIDO reset clears the passkeys and FIDO PIN on the physical key. The Entra reg
 ### Where can I check what happened to a particular key?
 
 Open **Settings → Activity log** and search for the serial to find actions such as key selection and reset completion. Use **Registration log** to look up issuance by user, tenant or serial. When sharing a problem publicly, use a redacted excerpt and remove PINs and identifying details.
+
+### What can I see in the two logs?
+
+The **Activity log** shows actions and technical diagnostics. The **Registration log** shows each recorded enrollment with its recipient, key, profile, PIN status and result. Both tables include seconds in the **Date/time** column and remember column widths for that workstation user. In a narrow window, the date and time can wrap onto two lines.
+
+![Activity log with complete timestamps, filters and a visible diagnostic](../assets/screenshots/activity-log.png)
+
+**Succeeded** indicates a successful YubiEnroll result. Hover over the badge for the full label. When a saved PIN is removed manually or by retention, the row shows the removal reason and hides the first-use instruction for that PIN.
+
+![Registration log with separate outcome badges and readable timestamps including seconds](../assets/screenshots/settings-registration-log.png)
 
 ## Privacy
 

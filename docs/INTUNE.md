@@ -16,7 +16,7 @@ Check the app’s installation status in Intune. On the device, look for **Passk
 For a **Win32 app**, choose one detection rule:
 
 - **File version** — Select **File**, enter `%ProgramFiles%\Passkey Desk` as the path and `PasskeyDesk.exe` as the file. Select **Version** and **Greater than or equal to**. Use the **File version** shown under the executable’s **Properties → Details** for the build you are deploying. Set **Associated with a 32-bit app on 64-bit clients** to **No**. A newer installed version also satisfies this rule.
-- **MSI product code** — Select **MSI** and enter the product code for the MSI you are deploying. The MSI’s **Property** table lists it as **ProductCode**.
+- **MSI product code** — Select **MSI** and enter the product code for the MSI you are deploying. The MSI’s **Property** table lists it as **ProductCode**. The Windows x64 MSI for **0.12.1** uses `{6E5F8ADB-3EF3-4650-9485-9DD7331FA39A}`.
 
 For a **line-of-business app**, Intune reads the detection metadata from the uploaded MSI.
 
@@ -30,7 +30,7 @@ For a line-of-business app upgrade, edit the app and replace its package with th
 
 If an entry is missing, verify assignment and device sync first. If you configured both numbered slots and a JSON list, [check which takes precedence](FAQ.md#can-i-use-slot-10-without-filling-the-earlier-slots).
 
-With Passkey Desk **0.11.23** and its matching templates, **Passkey Desk app settings → Enable handover messages** controls the feature. **Enabled** allows profile messages. **Disabled** hides the editor and all handover actions. **Not configured** uses the local app preference, which defaults to off.
+**Passkey Desk app settings → Enable handover messages** controls the feature. Use the matching templates from the [0.12.1 release package](https://github.com/roryvossepoel/PasskeyDesk/releases/tag/v0.12.1). **Enabled** allows profile messages. **Disabled** hides the editor and all handover actions. **Not configured** uses the local app preference, which defaults to off.
 
 Under **Enrollment & handover → YubiKey profiles**, each of the ten **Configuration profile** forms has an optional **Handover message**. Enter `\n` for line breaks. The **Configuration profiles (JSON)** policy accepts `handoverMessage` with JSON newline escapes. A blank message disables the handover button for that profile. Use a separate profile for each language. [Example profile](../policy/profiles.example.json)
 
