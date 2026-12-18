@@ -32,12 +32,14 @@
         <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\[ProductCode]"
                        Name="DisplayIcon" Type="string" Value="&quot;[#PasskeyDeskExe]&quot;,0" />
       </Component>
-      <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\PasskeyDesk.ConsoleHost.exe" />
       <Component Directory="INSTALLFOLDER" Id="SqliteLibrary" Guid="*" Bitness="always64">
         <File Source="$(PayloadDir)\e_sqlite3.dll" KeyPath="yes" DefaultLanguage="0" />
       </Component>
-      <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\LICENSE" />
-      <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\THIRD-PARTY-NOTICES.md" />
+      <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\**">
+        <Exclude Files="$(PayloadDir)\PasskeyDesk.exe" />
+        <Exclude Files="$(PayloadDir)\e_sqlite3.dll" />
+        <Exclude Files="$(PayloadDir)\policy\**" />
+      </Files>
       <Files Directory="PolicyFolder" Include="$(PayloadDir)\policy\**" />
     </Feature>
   </Package>

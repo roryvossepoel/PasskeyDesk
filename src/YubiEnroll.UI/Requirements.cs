@@ -12,21 +12,36 @@ internal sealed record RequirementCheck(bool Installed, string? Version = null)
 }
 internal sealed record RequirementReport(bool Administrator, RequirementCheck Enrollment, RequirementCheck Manager, string EnrollmentPath)
 {
-    public bool ManagerReady => Manager.Installed && Version.TryParse(Manager.Version, out var version) && version >= KeyResetService.MinimumVersion;
+    internal bool Integrated { get; init; }
+    public bool ManagerReady => Manager.Installed &&
+        (Integrated || Version.TryParse(Manager.Version, out var version) && version >= KeyResetService.MinimumVersion);
     public bool Ready => Administrator && Enrollment.Installed && ManagerReady;
 }
 
 internal static class Requirements
 {
+    // Load only assembly metadata here. Discovery runs on the key-selection pages.
+    internal static RequirementReport Included(bool administrator) => new(
+        administrator,
+        new(true, App.CurrentVersion),
+        new(true, InformationalVersion(typeof(Yubico.YubiKey.YubiKeyDevice).Assembly)),
+        "")
+    { Integrated = true };
+
+    private static string? InformationalVersion(Assembly assembly) =>
+        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+
     internal static string DesktopRuntimeVersion()
     {
         // The shared desktop framework can be serviced independently of Microsoft.NETCore.App.
         var depsFiles = AppContext.GetData("APP_CONTEXT_DEPS_FILES") as string;
         var desktop = depsFiles?.Split(Path.PathSeparator).FirstOrDefault(path =>
             string.Equals(Path.GetFileName(path), "Microsoft.WindowsDesktop.App.deps.json", StringComparison.OrdinalIgnoreCase));
-        if (desktop != null && Path.GetDirectoryName(desktop) is string directory)
-            return Path.GetFileName(directory);
-        return typeof(System.Windows.Window).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "Version unavailable";
+        if (desktop != null && Path.GetDirectoryName(desktop) is string directory &&
+            Path.GetFileName(directory) is string installedVersion && Version.TryParse(installedVersion, out _))
+            return installedVersion;
+        // A self-contained build loads WPF from the app instead of a versioned shared-framework folder.
+        return InformationalVersion(typeof(System.Windows.Window).Assembly) ?? "Version unavailable";
     }
 
     internal static string FindEnrollment()
@@ -36,7 +51,7 @@ internal static class Requirements
         return candidates.FirstOrDefault(File.Exists) ?? "";
     }
 
-    // Only --version is used here. No authentication, device discovery or configuration writes.
+    // Retained for CLI compatibility fixtures. Integrated startup doesn't invoke either tool.
     internal static async Task<RequirementReport> ProbeAsync(bool administrator, string enrollment, string manager,
         Func<string, Task<CliResult>>? version = null)
     {

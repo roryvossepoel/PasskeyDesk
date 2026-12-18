@@ -20,7 +20,7 @@ public partial class SettingsWindow : Window
             _policy?.Activity == null ? SaveActivity.IsChecked == true : local.SaveActivity,
             _policy?.Registration == null ? EnabledChoice.IsChecked == true : local.SaveRegistrations,
             _policy?.Registration == null ? SavePinChoice.IsChecked == true : local.SavePins,
-            TerminalManaged ? local.EmbeddedTerminal : EmbeddedChoice.IsChecked == true,
+            local.EmbeddedTerminal,
             _policy?.AllowHandoverMessages != null ? local.AllowHandoverMessages : HandoverChoice.IsChecked == true, local.AutomaticUpdateChecks,
             _policy?.Registration != null || EnabledChoice.IsChecked != true || SavePinChoice.IsChecked != true ||
             PinDays.Text == local.Registration.EffectivePinDays.ToString() ? local.PinRetentionDays :
@@ -89,7 +89,6 @@ public partial class SettingsWindow : Window
     private readonly DeskPolicy? _policy;
     private bool TenantsManaged => _policy?.ManagesTenants == true;
     private bool ProfilesManaged => _policy?.ManagesProfiles == true;
-    private bool TerminalManaged => _policy?.EmbeddedTerminal.HasValue == true;
     private bool ImportLocked => TenantsManaged && ProfilesManaged;
     private string ImportScope => TenantsManaged ? "profiles" : ProfilesManaged ? "tenants" : "tenants and profiles";
     private static void RequireEditable(bool managed, string section)
@@ -106,7 +105,8 @@ public partial class SettingsWindow : Window
     }
     private Window DialogOwner => _transferWindow ?? Owner ?? this;
     private bool _terminal = true;
-    public bool EmbeddedTerminal { get => _terminal; set { _terminal = _policy?.EmbeddedTerminal ?? value; EmbeddedChoice.IsChecked = _terminal; ExternalChoice.IsChecked = !_terminal; RefreshDirty(); } }
+    // Keep reading the legacy preference without exposing a control that has no effect on native operations.
+    public bool EmbeddedTerminal { get => _terminal; set => _terminal = _policy?.EmbeddedTerminal ?? value; }
     private void ProfileFilter_Changed(object sender, TextChangedEventArgs e)
     {
         if (ProfileList?.ItemsSource != null)
@@ -144,7 +144,7 @@ public partial class SettingsWindow : Window
     private void RefreshDirty()
     {
         if (_journal == null) return;
-        var dirty = (_localPreferences == null ? RegDirty || ActivityDirty : SharedEdits() != _localPreferences) || (!TerminalManaged && _terminal != (EmbeddedChoice.IsChecked == true));
+        var dirty = _localPreferences == null ? RegDirty || ActivityDirty : SharedEdits() != _localPreferences;
         SaveLogSettingsButton.IsEnabled = dirty;
         DirtyHint.Text = dirty ? "Unsaved changes" : "";
         DefaultFolderButton.Visibility = FolderPath.Text == _journal.DefaultLogDirectory ? Visibility.Collapsed : Visibility.Visible;
@@ -177,7 +177,7 @@ public partial class SettingsWindow : Window
             ActivitySource.Text = _policy?.Activity == null ? "Configured for this Windows user" : "Configured by organization policy";
             RegistrationSource.Text = _policy?.Registration == null ? "Configured for this Windows user" : "Configured by organization policy";
         }
-        EmbeddedTerminal = _terminal; LogSettingsFeedback.Text = ActivitySettingsFeedback.Text = ""; RefreshDirty();
+        LogSettingsFeedback.Text = ActivitySettingsFeedback.Text = ""; RefreshDirty();
     }
     private void SaveAll_Click(object sender, RoutedEventArgs e)
     {
@@ -185,7 +185,6 @@ public partial class SettingsWindow : Window
         if (_localPreferences != null && !SaveSharedLogging()) return;
         if (_localPreferences == null && RegDirty) { SaveLogSettings_Click(sender,e); if (RegDirty) return; }
         if (_localPreferences == null && ActivityDirty) { SaveActivity_Click(sender,e); if (ActivityDirty) return; }
-        if (!TerminalManaged) _terminal = EmbeddedChoice.IsChecked == true;
         RefreshDirty();
     }
     private sealed record ProfileRow(string Name, List<ProfileEffect> Pills, string Compatibility, string Details);
@@ -215,11 +214,11 @@ public partial class SettingsWindow : Window
 
         RegistrationHost.Content = log;
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        RuntimeVersion.Text = Requirements.DesktopRuntimeVersion();
+        SetRequirements(Requirements.Included(false));
         Attempt(RefreshLists);
-        foreach (var box in new System.Windows.Controls.Primitives.ToggleButton[] { SaveActivity, EnabledChoice, SavePinChoice, EmbeddedChoice, ExternalChoice, HandoverChoice }) { box.Checked += (_,_) => RefreshDirty(); box.Unchecked += (_,_) => RefreshDirty(); }
+        foreach (var box in new System.Windows.Controls.Primitives.ToggleButton[] { SaveActivity, EnabledChoice, SavePinChoice, HandoverChoice }) { box.Checked += (_,_) => RefreshDirty(); box.Unchecked += (_,_) => RefreshDirty(); }
         foreach (var field in new[] { ActivityFolder, FolderPath, ActivityDays, RegistrationDays }) field.TextChanged += (_,_) => RefreshDirty();
-        EmbeddedTerminal = true;
+        EmbeddedTerminal = localPreferences?.EmbeddedTerminal ?? true;
         var managed = new List<string>();
         HandoverChoice.IsChecked = _policy?.AllowHandoverMessages ?? _localPreferences?.AllowHandoverMessages ?? false;
         HandoverChoice.IsEnabled = _localPreferences != null && _policy?.AllowHandoverMessages == null;
@@ -239,13 +238,6 @@ public partial class SettingsWindow : Window
             AddProfileButton.Visibility = RemoveProfileButton.Visibility = Visibility.Collapsed;
             EditProfileButton.Content = "View profile";
             managed.Add("configuration profiles");
-        }
-        void MarkManaged(bool isManaged, StackPanel controls, Border badge, string section)
-        {
-            if (!isManaged) return;
-            controls.IsEnabled = false;
-            badge.Visibility = Visibility.Visible;
-            managed.Add(section);
         }
         var activityManaged = localPreferences == null ? _activity.IsManaged : policy?.Activity != null;
         var registrationManaged = localPreferences == null ? _journal.IsManaged : policy?.Registration != null;
@@ -286,7 +278,6 @@ public partial class SettingsWindow : Window
                 SharedDays.IsEnabled = false;
             }
         }
-        MarkManaged(TerminalManaged, TerminalControls, TerminalPolicyBadge, "terminal preference");
         UpdateChoice.IsChecked = UpdatesEnabled;
         UpdateChoice.IsEnabled = localPreferences != null && policy?.AutomaticUpdateChecks == null;
         if (policy?.AutomaticUpdateChecks != null)
@@ -311,13 +302,14 @@ public partial class SettingsWindow : Window
         SetTransfer(ProfileTransfer, ProfilePolicyBadge, ProfilesManaged, "profiles");
         if (!ImportLocked && (TenantsManaged || ProfilesManaged))
         {
-            TransferIntro.Text = $"Transfer local {ImportScope} using a YubiEnroll CLI TOML file.";
+            TransferIntro.Text = $"Transfer local {ImportScope} using a TOML configuration file.";
             ExportInstructions.Text = $"Save local {ImportScope} to a file.";
             TransferDetails.Text = $"Only local {ImportScope} are included. Managed settings and authentication data are excluded.";
             ImportInstructions.Text = $"Import {ImportScope} only. The managed list stays unchanged.";
             ImportWarning.Text = $"This replaces only local {ImportScope}. A backup of the current file is saved first.";
             ImportButton.Content = $"Replace {ImportScope}…";
         }
+        RefreshDirty();
     }
 
     private void OpenActivityFolder_Click(object sender, RoutedEventArgs e) => OpenLogDirectory(_activity.Preferences.Directory);
@@ -389,17 +381,24 @@ public partial class SettingsWindow : Window
 
     internal void SetRequirements(RequirementReport report)
     {
+        ComponentsHeading.Text = report.Integrated ? "Included components" : "System requirements";
+        ComponentGuidance.Visibility = report.Integrated ? Visibility.Visible : Visibility.Collapsed;
+        EnrollmentComponent.Text = report.Integrated ? "Entra enrollment" : "YubiEnroll CLI";
+        ManagerComponent.Text = report.Integrated ? "Yubico YubiKey .NET SDK" : "YubiKey Manager CLI (ykman)";
+        RuntimeVersion.Text = Requirements.DesktopRuntimeVersion();
+        RuntimeStatus.Text = report.Integrated ? "Included" : "Installed";
         Set(EnrollmentStatusPill, EnrollmentStatus, VersionInfo, report.Enrollment);
         Set(ManagerStatusPill, ManagerStatus, ManagerInfo, report.Manager);
         void Set(Border pill, TextBlock status, TextBlock version, RequirementCheck check)
         {
             var ready = pill == ManagerStatusPill ? report.ManagerReady : check.Installed;
-            status.Text = ready ? "Installed" : check.Installed ? "Check version" : "Missing";
+            status.Text = report.Integrated ? "Included" : ready ? "Installed" : check.Installed ? "Check version" : "Missing";
             var action = pill == EnrollmentStatusPill ? EnrollmentAction : ManagerAction;
-            action.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+            action.Visibility = ready || report.Integrated ? Visibility.Collapsed : Visibility.Visible;
             version.Text = check.Version ?? "Version unavailable";
             ((Border)version.Parent).Visibility = check.Installed ? Visibility.Visible : Visibility.Collapsed;
-            pill.ToolTip = check.Detail + (pill == ManagerStatusPill ? $" · Requires {KeyResetService.MinimumVersion} or later" : "");
+            pill.ToolTip = report.Integrated ? "Included with Passkey Desk" :
+                check.Detail + (pill == ManagerStatusPill ? $" · Requires {KeyResetService.MinimumVersion} or later" : "");
             if (!ready) { pill.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 242, 225)); status.Foreground = System.Windows.Media.Brushes.SaddleBrown; }
             else { pill.Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#EAF4D6")!; status.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#305A14")!; }
         }

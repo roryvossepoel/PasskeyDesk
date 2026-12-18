@@ -22,13 +22,14 @@ public sealed record FailureReport(string Summary, string Diagnostic)
             _ => $"Unexpected {exception.GetType().Name}. See Settings → Activity log for the failing step and call stack."
         };
         var nativeCode = exception is Win32Exception native ? native.NativeErrorCode.ToString() : "n/a";
+        var executable = executablePath.Length == 0 ? "" : $"YubiEnroll executable: {executablePath}\n";
         // Do not serialize arbitrary Exception.Message/InnerException or any TOML/CLI output.
         // Parser errors are wrapped with a fixed message in ConfigReader.
         var diagnostic = $"Time: {DateTimeOffset.Now:O}\n" +
             $"Step: {operation}\nWindows account: {Environment.UserDomainName}\\{Environment.UserName}\n" +
             $"Process architecture: {RuntimeInformation.ProcessArchitecture}\nOS architecture: {RuntimeInformation.OSArchitecture}\n" +
             $".NET runtime: {Environment.Version}\nApplication directory: {AppContext.BaseDirectory}\n" +
-            $"Configuration path: {configPath}\nYubiEnroll executable: {executablePath}\n" +
+            $"Configuration path: {configPath}\n{executable}" +
             $"Exception: {exception.GetType().FullName}\nHRESULT: 0x{exception.HResult:X8}\nNative error: {nativeCode}\n" +
             $"Action: {summary}\nCall stack:\n{exception.StackTrace ?? "(not available)"}";
         return new($"{operation}: {summary}", diagnostic);

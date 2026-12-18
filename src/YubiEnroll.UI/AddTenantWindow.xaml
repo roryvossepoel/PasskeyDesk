@@ -25,8 +25,13 @@
     <TextBlock Text="Application (client) ID"/><TextBox x:Name="ClientId" Margin="0,4,0,10"/>
     <TextBlock Text="Redirect URI (must match the app registration)"/>
     <TextBox x:Name="RedirectUri" Text="http://localhost/yubienroll-redirect" Margin="0,4,0,10"/>
-    <Expander Header="App registration setup help" Margin="0,4,0,12"><StackPanel><TextBlock Text="Use a public-client app registration with the Mobile and desktop applications platform and a matching redirect URI. Public client describes the application type, not public access to your tenant. Configure the required delegated permissions and administrator consent using the YubiEnroll documentation." TextWrapping="Wrap" Margin="0,8,0,0"/><TextBlock TextWrapping="Wrap" Margin="0,6,0,0"><Hyperlink NavigateUri="https://docs.yubico.com/software/yubikey/tools/yubienroll/yubienroll-entra.html" RequestNavigate="OpenSetupGuide">Set up YubiEnroll for Microsoft Entra ID</Hyperlink></TextBlock></StackPanel></Expander>
-    <TextBlock x:Name="SaveHelp" Text="Saving updates local settings. The Entra app registration, delegated permissions and administrator consent must already be configured. Existing configuration is backed up before saving. Close other YubiEnroll sessions first." TextWrapping="Wrap" Foreground="#42536A"/>
+    <Expander Header="App registration setup help" Margin="0,4,0,12">
+     <StackPanel>
+      <TextBlock Text="Use an app registration with the Mobile and desktop applications platform and a matching localhost redirect URI. Add the Microsoft Graph delegated permissions User.ReadBasic.All and UserAuthenticationMethod.ReadWrite.All. Grant administrator consent in the target tenant." TextWrapping="Wrap" Margin="0,8,0,0"/>
+      <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"><Hyperlink NavigateUri="https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2" RequestNavigate="OpenSetupGuide">Microsoft Entra passkey setup</Hyperlink></TextBlock>
+     </StackPanel>
+    </Expander>
+    <TextBlock x:Name="SaveHelp" Text="Saving updates local settings and backs up any existing configuration file. Configure the Entra app registration and grant consent before connecting." TextWrapping="Wrap" Foreground="#42536A"/>
    </StackPanel>
   </ScrollViewer>
  </DockPanel>

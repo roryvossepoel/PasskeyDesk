@@ -1,0 +1,79 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using YubiEnroll.Core;
+
+namespace YubiEnroll.UI;
+
+public partial class MainWindow
+{
+    private CancellationTokenSource? _nativeOperation;
+
+    private async Task<T> RunNativeOperationAsync<T>(string title, string context, string initialStatus,
+        Func<IProgress<string>, CancellationToken, Task<T>> run, TimeSpan? timeout = null)
+    {
+        using var request = new CancellationTokenSource();
+        if (timeout.HasValue) request.CancelAfter(timeout.Value);
+        _nativeOperation = request;
+
+        var content = new StackPanel { Margin = new Thickness(28) };
+        content.Children.Add(new TextBlock
+        {
+            Text = title,
+            Style = (Style)FindResource("PageTitle"),
+            TextWrapping = TextWrapping.Wrap
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = context, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 20)
+        });
+        var status = new TextBlock { Text = initialStatus, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        content.Children.Add(status);
+        content.Children.Add(new ProgressBar { Height = 4, Margin = new Thickness(0, 14, 0, 18), IsIndeterminate = true });
+        var cancel = new Button { Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Right };
+        cancel.Click += (_, _) =>
+        {
+            cancel.IsEnabled = false;
+            status.Text = "Stopping…";
+            request.Cancel();
+        };
+        content.Children.Add(cancel);
+        var progress = new Progress<string>(message =>
+        {
+            if (ReferenceEquals(_nativeOperation, request) && !request.IsCancellationRequested)
+                status.Text = message;
+        });
+
+        TerminalOverlay.Content = content;
+        TerminalOverlay.Visibility = Visibility.Visible;
+        cancel.Focus();
+        try { return await run(progress, request.Token); }
+        finally
+        {
+            TerminalOverlay.Content = null;
+            TerminalOverlay.Visibility = Visibility.Collapsed;
+            _nativeOperation = null;
+        }
+    }
+
+    private string? RequestEnrollmentPin(ResetKey target, NativePinRequest kind, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var pin = new LocalPinWindow(this, target, null);
+        pin.Title = "FIDO PIN";
+        pin.Heading.Text = kind == NativePinRequest.New ? "Set a FIDO PIN for this YubiKey" : "Enter this YubiKey’s current FIDO PIN";
+        pin.Proceed.Content = "Continue";
+        using var registration = cancellation.Register(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (pin.IsVisible) pin.Close();
+        }));
+        try
+        {
+            var accepted = pin.ShowDialog() == true;
+            cancellation.ThrowIfCancellationRequested();
+            return accepted ? pin.Pin.Password : null;
+        }
+        finally { pin.Pin.Clear(); }
+    }
+}

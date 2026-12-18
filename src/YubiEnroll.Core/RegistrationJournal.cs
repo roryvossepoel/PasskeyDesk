@@ -19,6 +19,7 @@ public sealed record RegistrationRecord(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? GeneratePinConfigured { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PinRemoval { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PinInitiallyMissing { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? IntegratedRegistration { get; init; }
     [JsonIgnore] public string PinUnavailableLabel => PinRemoval switch
     {
         "retention" => "PIN removed (retention)",
@@ -55,6 +56,7 @@ public sealed record RegistrationRecord(
     [JsonIgnore] public string OutcomeBadge => Outcome == RegistrationOutcome.Succeeded ? "Succeeded" : OutcomeLabel;
     [JsonIgnore] public string OutcomeLabel => Outcome switch
     {
+        RegistrationOutcome.Succeeded when IntegratedRegistration == true => "Succeeded (Microsoft Entra)",
         RegistrationOutcome.Succeeded => "Succeeded (YubiEnroll)",
         RegistrationOutcome.FailedOrInterrupted => "Failed / interrupted",
         _ => "Unknown — check Entra"
@@ -379,7 +381,7 @@ public sealed class RegistrationJournal
         foreach (var r in records.DistinctBy(r => r.AttemptId))
         {
             string[] cells = [r.AttemptId.ToString(), r.StartedAt.ToString("o"), r.CompletedAt?.ToString("o") ?? "", r.TenantName, r.TenantId, r.DisplayName, r.UserPrincipalName, r.Email, r.UserId,
-                r.KeyModel, r.TargetSerial, r.ProfileName, r.RegistrationName, r.ResetBeforeEnrollment ? "Yes" : "No", r.ForcePinChangeOnFirstUse ? "Yes" : "No", r.OutcomeLabel, r.NativeExitCode?.ToString(CultureInfo.InvariantCulture) ?? "", r.GeneratedPin ?? ""];
+                r.KeyModel, r.TargetSerial, r.ProfileName, r.RegistrationName, r.ResetBeforeEnrollment ? "Yes" : "No", r.ForcePinChangeOnFirstUse ? "Yes" : "No", r.OutcomeLabel, r.IntegratedRegistration == true ? "" : r.NativeExitCode?.ToString(CultureInfo.InvariantCulture) ?? "", r.GeneratedPin ?? ""];
             csv.Append(string.Join(separator, cells.Take(includePins ? 18 : 17).Select((v, i) => Cell(v, i == 10 || i == 17 && v.Length > 0)))).Append("\r\n");
         }
         return csv.ToString();

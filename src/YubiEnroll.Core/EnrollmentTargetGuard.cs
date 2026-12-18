@@ -1,8 +1,7 @@
 namespace YubiEnroll.Core;
 
-// A preflight restriction for the existing CLI, not a device-binding mechanism.
-// YubiEnroll 1.2.0 does not expose a USB serial selector. Keep one target
-// connected throughout its enrollment flow; SDK integration is deferred.
+// Require an unambiguous target before enrollment. Native operations also
+// verify the connection's serial before making changes.
 public static class EnrollmentTargetGuard
 {
     public static bool CanStart(ResetKey? target, IReadOnlyList<ResetKey> connected, int unavailable) =>
@@ -22,11 +21,11 @@ public static class EnrollmentTargetGuard
             var others = string.Join(", ", connected.Where(k => k != target).Select(k => k.Serial));
             return signedIn
                 ? $"Sign-in is complete. Disconnect the other keys (serial: {others}) and keep target {target.Serial} connected. Enrollment becomes available when only the target remains."
-                : "Use your administrator key to sign in at step 2. After sign-in, disconnect it and any other keys; keep only the target connected for enrollment.";
+                : "You can use your administrator key to sign in. After sign-in, disconnect it and any other USB keys. Keep the target connected for enrollment.";
         }
         return signedIn
-            ? "Only the target is connected. Keep other keys disconnected until YubiEnroll finishes. Follow its touch and reinsertion prompts."
-            : "Connect to the tenant at step 2. You may use another key to sign in; disconnect that key again before starting enrollment.";
+            ? "Only the target is connected. Keep it connected until enrollment finishes. Follow the touch and reinsertion prompts."
+            : "Sign in to the tenant. You may use another key to sign in. Disconnect that key before starting enrollment.";
     }
 
     // A reset deliberately reconnects the NFC card. Bind the read-back to the reviewed

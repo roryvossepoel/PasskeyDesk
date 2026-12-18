@@ -9,7 +9,7 @@ public partial class App : Application
     internal static void StopForPolicyError(Exception ex)
     {
         MessageBox.Show("Passkey Desk cannot apply the device policy. " + ex.Message +
-            "\n\nCheck the policy and the CLI configuration, then restart the app.",
+            "\n\nCheck the policy and the tenant and profile configuration, then restart the app.",
             "Passkey Desk · Device policy", MessageBoxButton.OK, MessageBoxImage.Warning);
         Current.Shutdown(1);
     }
@@ -18,6 +18,34 @@ public partial class App : Application
     {
         TaskbarIdentity.Initialize();
         base.OnStartup(e);
+        if (e.Args.SequenceEqual(new[] { "--native-smoke-test" }))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var reportPath = Path.Combine(Path.GetTempPath(), "PasskeyDesk-native-smoke.txt");
+            try
+            {
+                var window = new MainWindow(smokeTest: true);
+                MainWindow = window;
+                window.Show();
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                var requirements = Requirements.Included(administrator: true);
+                if (!requirements.Integrated || requirements.EnrollmentPath.Length != 0)
+                    throw new InvalidOperationException("The startup prerequisites are not using the integrated components.");
+                var runtimeDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location);
+                if (!string.Equals(runtimeDirectory, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The application did not load the .NET runtime from its installation directory.");
+                var keys = await YubiEnroll.Core.NativeYubiKey.DiscoverAsync();
+                File.WriteAllText(reportPath, $"PASS: Passkey Desk {CurrentVersion} launched with .NET {Environment.Version}. SDK inventory returned {keys.Keys.Count} key(s).");
+                window.Close();
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(reportPath, "FAIL: " + ex.GetType().Name + Environment.NewLine + ex.Message);
+                Shutdown(1);
+            }
+            return;
+        }
         YubiEnroll.Core.DeskPolicy? policy;
         try
         {

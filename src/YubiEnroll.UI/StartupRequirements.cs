@@ -28,7 +28,7 @@ public partial class MainWindow
         _startupChecksComplete = true;
     }
 
-    // A requirement refresh (including returning from an installer) never reapplies policy.
+    // Refreshing the startup report never reapplies policy.
     private async Task ApplyStartupPolicyAsync(DeskPolicy? policy, Func<string> resolvePath)
     {
         if (policy == null) return;
@@ -38,15 +38,15 @@ public partial class MainWindow
             ReportStartupPolicy("App settings applied. No TOML synchronization needed.");
             return;
         }
-        StartupPolicyStatus.Text = "Policy detected. Synchronizing the YubiEnroll TOML…";
+        StartupPolicyStatus.Text = "Policy detected. Synchronizing tenants and profiles…";
         // Allow the startup page to paint before starting file I/O; no artificial delay.
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         var result = await Task.Run(() => DeskPolicy.Synchronize(policy, resolvePath));
         ReportStartupPolicy(result switch
         {
-            PolicySyncResult.TomlCreated => "YubiEnroll TOML created from policy.",
-            PolicySyncResult.TomlUpdated => "YubiEnroll TOML updated from policy.",
-            PolicySyncResult.TomlUnchanged => "YubiEnroll TOML already up to date.",
+            PolicySyncResult.TomlCreated => "Configuration file created from policy.",
+            PolicySyncResult.TomlUpdated => "Configuration file updated from policy.",
+            PolicySyncResult.TomlUnchanged => "Configuration file already up to date.",
             PolicySyncResult.NoTomlNeeded => "Policy loaded. No TOML file needed for an empty tenant list.",
             _ => throw new InvalidOperationException("Unexpected policy synchronization result.")
         });
@@ -61,7 +61,7 @@ public partial class MainWindow
     private async void Window_Activated(object? sender, EventArgs e)
     {
         if (_smokeTest || !_startupChecksComplete || _busy || _checkingRequirements) return;
-        // Returning from a browser/installer refreshes requirements, not keys, configuration or tenant login.
+        // Refresh the startup report independently of keys, configuration and tenant sign-in.
         if (StartupPage.Visibility == Visibility.Visible ||
             _hostedWindow is SettingsWindow { AboutTab.IsSelected: true })
             await CheckRequirementsAsync();
@@ -75,8 +75,12 @@ public partial class MainWindow
         StartupElevate.IsEnabled = StartupRequirements.IsEnabled = false;
         try
         {
-            var report = await (probe?.Invoke() ?? Requirements.ProbeAsync(IsAdministrator(), Requirements.FindEnrollment(), YubiEnroll.Core.KeyResetService.FindExecutable()));
-            _exePath = report.EnrollmentPath; _cliReady = report.Enrollment.Installed;
+            var report = probe is null ? Requirements.Included(IsAdministrator()) : await probe.Invoke();
+            if (_smokeTest && !report.Integrated)
+            {
+                _exePath = report.EnrollmentPath;
+                _cliReady = report.Enrollment.Installed;
+            }
             _requirements = report;
             RenderRequirements(report);
             if (_hostedWindow is SettingsWindow settings) settings.SetRequirements(report);
@@ -93,10 +97,18 @@ public partial class MainWindow
 
     private void RenderRequirements(RequirementReport report)
     {
-        StartupSummary.Text = report.Ready ? "Everything is ready. Opening Home…" : "Complete these requirements before working with a key.";
+        StartupSummary.Text = report.Ready ? "Everything is ready. Opening Home…" :
+            report.Integrated ? "Restart as administrator to work with YubiKeys." :
+            "Complete these requirements before working with a key.";
         StartupAdminStatus.Text = report.Administrator ? "Ready" : "Administrator access is required";
-        StartupEnrollStatus.Text = report.Enrollment.Detail;
-        StartupManagerStatus.Text = report.Manager.Detail + (report.ManagerReady ? "" : $" · Requires {KeyResetService.MinimumVersion} or later");
+        StartupEnrollmentLabel.Text = report.Integrated ? "Entra enrollment" : "YubiEnroll CLI";
+        StartupManagerLabel.Text = report.Integrated ? "Yubico YubiKey .NET SDK" : "YubiKey Manager CLI (ykman)";
+        StartupEnrollStatus.Text = report.Integrated ? "Built into Passkey Desk" : report.Enrollment.Detail;
+        StartupManagerStatus.Text = report.Integrated
+            ? $"Included · version {report.Manager.Version ?? "unavailable"}"
+            : report.Manager.Detail + (report.ManagerReady ? "" : $" · Requires {KeyResetService.MinimumVersion} or later");
+        StartupRuntimeRow.Visibility = report.Integrated ? Visibility.Visible : Visibility.Collapsed;
+        StartupRuntimeStatus.Text = $"Included · version {Requirements.DesktopRuntimeVersion()}";
         var normal = new SolidColorBrush(Color.FromRgb(38, 50, 56));
         var attention = new SolidColorBrush(Color.FromRgb(133, 64, 24));
         StartupAdminStatus.Foreground = report.Administrator ? normal : attention;
@@ -104,6 +116,7 @@ public partial class MainWindow
         StartupManagerStatus.Foreground = report.ManagerReady ? normal : attention;
         StartupElevate.Visibility = report.Administrator ? Visibility.Collapsed : Visibility.Visible;
         StartupRequirements.Visibility = report.Enrollment.Installed && report.ManagerReady ? Visibility.Collapsed : Visibility.Visible;
-        StartupFeedback.Text = report.Administrator ? "" : "Restarting opens the Windows permission prompt. Using a different administrator account loads that account’s configuration and sign-in. ";
+        StartupFeedback.Text = report.Administrator ? "" : "Restarting opens the Windows permission prompt. Using a different administrator account loads that account’s configuration and sign-in.";
+        StartupRefreshHint.Text = report.Integrated ? "" : " Requirements are checked automatically when you return to this window.";
     }
 }

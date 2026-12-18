@@ -56,8 +56,8 @@ public sealed record FidoCapabilities(string Serial, string Firmware, bool Clien
 public sealed record ProfileCompatibilityResult(IReadOnlyList<string> Issues)
 {
     public bool Compatible => Issues.Count == 0;
-    public string Message => Compatible ? "Profile requirements verified for this key. YubiEnroll will apply the settings during enrollment." :
-        "This profile cannot be applied to the selected key:\n" + string.Join("\n", Issues.Select(x => "• " + x));
+    public string Message => Compatible ? "Profile requirements verified for this key. Passkey Desk will apply the settings during enrollment." :
+        "This profile cannot be applied to the selected key.\n" + string.Join("\n", Issues.Select(x => "• " + x));
 }
 
 public static class ProfileCompatibility
@@ -85,7 +85,7 @@ public static class ProfileCompatibility
         var issues = new List<string>();
         try { p.Validate(); } catch (ArgumentException ex) { issues.Add(ex.Message); }
         if (!p.Reset.HasValue || !p.RandomPin.HasValue || !p.RequireAlwaysUv.HasValue || !p.RequireEa.HasValue || !p.ForcePinChange.HasValue)
-            issues.Add("Set the profile checkboxes explicitly in Settings → Profiles; CLI defaults cannot be verified in advance.");
+            issues.Add("Set each profile checkbox to On or Off in Settings → Profiles.");
         if (p.RandomPin == true && !p.RandomPinLength.HasValue)
             issues.Add("Specify the generated PIN length in the profile.");
         if (c == null)

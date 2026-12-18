@@ -1,0 +1,351 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace YubiEnroll.Core;
+
+public sealed record NativeEnrollmentCredential(byte[] CredentialId, byte[] AttestationObject);
+
+public sealed class NativeEnrollmentSubmissionException : InvalidOperationException
+{
+    internal NativeEnrollmentSubmissionException(bool outcomeUnknown, string message, Exception? inner = null)
+        : base(message, inner) => OutcomeUnknown = outcomeUnknown;
+
+    public bool OutcomeUnknown { get; }
+}
+
+public sealed class NativeEnrollmentOptions
+{
+    private readonly byte[] _userHandle;
+    private readonly byte[] _clientDataHash;
+    private readonly IReadOnlyList<byte[]> _excludedCredentialIds;
+    private readonly TimeProvider _clock;
+    private int _submitted;
+
+    internal NativeEnrollmentOptions(NativeEnrollmentGraph owner, TimeProvider clock, Guid userObjectId,
+        string relyingPartyName, string userName, string userDisplayName, byte[] userHandle, byte[] clientDataJson,
+        int[] algorithms, IReadOnlyList<byte[]> excludedCredentialIds, string attestation,
+        bool residentKeyRequired, bool userVerificationRequired, DateTimeOffset expiresAt)
+    {
+        Owner = owner;
+        _clock = clock;
+        UserObjectId = userObjectId;
+        RelyingPartyName = relyingPartyName;
+        UserName = userName;
+        UserDisplayName = userDisplayName;
+        _userHandle = userHandle;
+        ClientDataJson = clientDataJson;
+        _clientDataHash = SHA256.HashData(clientDataJson);
+        Algorithms = Array.AsReadOnly(algorithms);
+        _excludedCredentialIds = excludedCredentialIds;
+        Attestation = attestation;
+        ResidentKeyRequired = residentKeyRequired;
+        UserVerificationRequired = userVerificationRequired;
+        ExpiresAt = expiresAt;
+    }
+
+    internal NativeEnrollmentGraph Owner { get; }
+    internal ReadOnlyMemory<byte> ClientDataJson { get; }
+    public Guid TenantId => Owner.TenantId;
+    public Guid UserObjectId { get; }
+    public string RelyingPartyId => NativeEnrollmentGraph.EntraRelyingParty;
+    public string RelyingPartyName { get; }
+    public string UserName { get; }
+    public string UserDisplayName { get; }
+    public byte[] UserHandle => _userHandle.ToArray();
+    public byte[] ClientDataHash => _clientDataHash.ToArray();
+    public IReadOnlyList<int> Algorithms { get; }
+    public IReadOnlyList<byte[]> ExcludedCredentialIds => _excludedCredentialIds.Select(id => id.ToArray()).ToArray();
+    public string Attestation { get; }
+    public bool ResidentKeyRequired { get; }
+    public bool UserVerificationRequired { get; }
+    public DateTimeOffset ExpiresAt { get; }
+
+    public void ThrowIfUnavailable()
+    {
+        if (Volatile.Read(ref _submitted) != 0)
+            throw new InvalidOperationException("The selected registration challenge has already been used.");
+        if (_clock.GetUtcNow() >= ExpiresAt)
+            throw new InvalidOperationException("The Microsoft Entra registration challenge expired.");
+    }
+
+    internal bool IsExcluded(byte[] credentialId) =>
+        _excludedCredentialIds.Any(id => id.AsSpan().SequenceEqual(credentialId));
+
+    internal void ClaimForSubmission()
+    {
+        ThrowIfUnavailable();
+        if (Interlocked.Exchange(ref _submitted, 1) != 0)
+            throw new InvalidOperationException("The selected registration challenge has already been used.");
+    }
+}
+
+/// <summary>Registers a key with Graph v1.0 using the delegated session selected at Connect.</summary>
+public sealed class NativeEnrollmentGraph
+{
+    internal const string EntraRelyingParty = "login.microsoftonline.com";
+    private const string EntraOrigin = "https://" + EntraRelyingParty;
+    private const int MaxCredentialIdBytes = 1023;
+    private const int MaxAttestationBytes = 128 * 1024;
+    private static readonly JsonDocumentOptions Options = new() { AllowDuplicateProperties = false };
+    private readonly HttpClient _http;
+    private readonly Func<CancellationToken, Task<string>> _silentToken;
+    private readonly TimeProvider _clock;
+
+    // The caller supplies the same redirect-disabled HttpClient and account-bound token callback as
+    // ManagementGraph. No continuation URI, token or account can be supplied by a Graph response.
+    public NativeEnrollmentGraph(HttpClient http, Guid tenantId, Func<CancellationToken, Task<string>> silentToken,
+        TimeProvider? timeProvider = null)
+    {
+        if (tenantId == Guid.Empty) throw new ArgumentException("Select a valid Entra tenant.", nameof(tenantId));
+        _http = http;
+        _silentToken = silentToken;
+        _clock = timeProvider ?? TimeProvider.System;
+        TenantId = tenantId;
+    }
+
+    public Guid TenantId { get; }
+
+    public async Task<NativeEnrollmentOptions> GetCreationOptionsAsync(Guid user, string expectedUpn, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(expectedUpn) || expectedUpn.Any(char.IsControl))
+            throw new ArgumentException("Select a verified Entra sign-in name.", nameof(expectedUpn));
+        var uri = new Uri(Methods(user).AbsoluteUri + "/creationOptions");
+        ct.ThrowIfCancellationRequested();
+        var token = await _silentToken(ct).ConfigureAwait(false);
+        using var request = Request(HttpMethod.Get, uri, token);
+        var issuedNoEarlierThan = _clock.GetUtcNow();
+        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+        if (response.StatusCode != HttpStatusCode.OK)
+            throw new InvalidOperationException($"Microsoft Entra did not issue registration options (HTTP {(int)response.StatusCode}).");
+
+        try
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false), Options);
+            return ParseOptions(json.RootElement, user, expectedUpn, issuedNoEarlierThan);
+        }
+        catch (JsonException)
+        {
+            throw InvalidOptions();
+        }
+    }
+
+    public async Task<string> RegisterAsync(NativeEnrollmentOptions options, NativeEnrollmentCredential credential,
+        string displayName, CancellationToken ct, Func<bool>? stillCurrent = null)
+    {
+        if (!ReferenceEquals(options.Owner, this))
+            throw new ArgumentException("These registration options belong to a different Entra session.", nameof(options));
+        ct.ThrowIfCancellationRequested();
+        options.ThrowIfUnavailable();
+        if (credential.CredentialId is not { Length: > 0 and <= MaxCredentialIdBytes } ||
+            credential.AttestationObject is not { Length: > 0 and <= MaxAttestationBytes } ||
+            options.IsExcluded(credential.CredentialId))
+            throw new ArgumentException("The key did not return valid attestation for a new passkey.", nameof(credential));
+        displayName = displayName.Trim();
+        if (displayName.Any(char.IsControl))
+            throw new ArgumentException("The registration name contains an invalid character.", nameof(displayName));
+
+        // Microsoft Graph expects the same client data bytes hashed for MakeCredential. The POST
+        // contains the public credential and its attestation. The key's PIN stays on the client.
+        var publicKeyCredential = new Dictionary<string, object>
+        {
+            ["@odata.type"] = "#microsoft.graph.webauthnPublicKeyCredential",
+            ["id"] = Encode(credential.CredentialId),
+            ["response"] = new Dictionary<string, string>
+            {
+                ["@odata.type"] = "#microsoft.graph.webauthnAuthenticatorAttestationResponse",
+                ["clientDataJSON"] = Encode(options.ClientDataJson.Span),
+                ["attestationObject"] = Encode(credential.AttestationObject)
+            },
+            ["clientExtensionResults"] = new Dictionary<string, string>
+            {
+                ["@odata.type"] = "#microsoft.graph.webauthnAuthenticationExtensionsClientOutputs"
+            }
+        };
+        var payload = new Dictionary<string, object>
+        {
+            ["@odata.type"] = "#microsoft.graph.fido2AuthenticationMethod",
+            ["publicKeyCredential"] = publicKeyCredential
+        };
+        if (displayName.Length != 0) payload["displayName"] = displayName;
+        // The last target check can read desktop selection state. Resume in the caller's context
+        // and keep the check adjacent to dispatching the POST.
+        using var request = Request(HttpMethod.Post, Methods(options.UserObjectId), await _silentToken(ct));
+        request.Content = JsonContent.Create(payload);
+        ct.ThrowIfCancellationRequested();
+        if (stillCurrent != null && !stillCurrent())
+            throw new InvalidOperationException("The selected key or account changed. Entra registration was not submitted.");
+        options.ClaimForSubmission();
+
+        try
+        {
+            using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.Created)
+            {
+                // Auth and validation failures are explicit rejections. For other outcomes such as
+                // a server error, the caller must check Entra and the key before trying again.
+                var rejected = response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or
+                    HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Conflict;
+                var reason = $"HTTP {(int)response.StatusCode}";
+                throw rejected
+                    ? new NativeEnrollmentSubmissionException(false, $"Microsoft Entra rejected the registration ({reason}). Check the key before trying again.")
+                    : Unknown(reason);
+            }
+            using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false), Options);
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out var id) ||
+                id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 and <= 4096 } methodId ||
+                string.IsNullOrWhiteSpace(methodId) || methodId.Any(char.IsControl))
+                throw Unknown("Missing registration ID");
+            return methodId;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or JsonException)
+        {
+            throw Unknown(null, ex);
+        }
+    }
+
+    private NativeEnrollmentOptions ParseOptions(JsonElement root, Guid user, string expectedUpn, DateTimeOffset issuedNoEarlierThan)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("challengeTimeoutDateTime", out var expires) ||
+            expires.ValueKind != JsonValueKind.String || !expires.TryGetDateTimeOffset(out var expiresAt))
+            throw InvalidOptions("The challenge has no valid expiry.");
+        var latestExpiry = issuedNoEarlierThan.AddMinutes(5);
+        if (expiresAt > latestExpiry) expiresAt = latestExpiry;
+        if (expiresAt <= _clock.GetUtcNow()) throw InvalidOptions("The registration challenge expired.");
+
+        var key = Property(root, "publicKey", JsonValueKind.Object);
+        var relyingParty = Property(key, "rp", JsonValueKind.Object);
+        if (!Text(relyingParty, "id").Equals(EntraRelyingParty, StringComparison.Ordinal))
+            throw InvalidOptions("The relying party is not Microsoft Entra.");
+        var account = Property(key, "user", JsonValueKind.Object);
+        var userName = Text(account, "name");
+        if (!userName.Equals(expectedUpn, StringComparison.OrdinalIgnoreCase))
+            throw InvalidOptions("The response does not match the reviewed sign-in name.");
+
+        var challenge = Text(key, "challenge");
+        _ = Decode(challenge, 16, 1024, "challenge");
+        var clientDataJson = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            type = "webauthn.create",
+            challenge,
+            origin = EntraOrigin,
+            crossOrigin = false
+        });
+
+        var algorithms = Property(key, "pubKeyCredParams", JsonValueKind.Array).EnumerateArray().Select(ReadAlgorithm).Distinct().ToArray();
+        if (algorithms.Length == 0) throw InvalidOptions("No credential algorithm was offered.");
+        var excluded = new List<byte[]>();
+        if (key.TryGetProperty("excludeCredentials", out var exclusions) && exclusions.ValueKind != JsonValueKind.Null)
+        {
+            if (exclusions.ValueKind != JsonValueKind.Array) throw InvalidOptions("Invalid excluded credentials.");
+            foreach (var item in exclusions.EnumerateArray())
+            {
+                if (Text(item, "type") != "public-key") throw InvalidOptions("Unexpected excluded credential type.");
+                excluded.Add(Decode(Text(item, "id"), 1, MaxCredentialIdBytes, "excluded credential"));
+            }
+        }
+
+        var (residentKeyRequired, userVerificationRequired) = ReadSelection(key);
+        var attestation = OptionalText(key, "attestation") ?? "none";
+        if (attestation is not ("none" or "indirect" or "direct" or "enterprise"))
+            throw InvalidOptions("Unknown attestation preference.");
+        if (key.TryGetProperty("extensions", out var extensions) && extensions.ValueKind != JsonValueKind.Null &&
+            (extensions.ValueKind != JsonValueKind.Object ||
+                extensions.EnumerateObject().Any(field => field.Name != "@odata.type" && field.Value.ValueKind != JsonValueKind.Null)))
+            throw InvalidOptions("An unsupported WebAuthn extension was requested.");
+
+        return new(this, _clock, user, Text(relyingParty, "name"), userName, OptionalText(account, "displayName") ?? userName,
+            Decode(Text(account, "id"), 1, 64, "user handle"), clientDataJson, algorithms, excluded,
+            attestation, residentKeyRequired, userVerificationRequired, expiresAt);
+    }
+
+    private static (bool ResidentKeyRequired, bool UserVerificationRequired) ReadSelection(JsonElement key)
+    {
+        if (!key.TryGetProperty("authenticatorSelection", out var selection) || selection.ValueKind == JsonValueKind.Null)
+            return (false, false);
+        if (selection.ValueKind != JsonValueKind.Object) throw InvalidOptions("Invalid authenticator selection.");
+        var attachment = OptionalText(selection, "authenticatorAttachment");
+        // The v1.0 Entra example advertises "platform". This endpoint explicitly provisions roaming
+        // security keys through CTAP, with physical device selection enforced by the application.
+        if (attachment is not (null or "platform" or "cross-platform"))
+            throw InvalidOptions("Unknown authenticator attachment.");
+        var resident = OptionalText(selection, "residentKey");
+        var verification = OptionalText(selection, "userVerification");
+        if (resident is not (null or "required" or "preferred" or "discouraged") ||
+            verification is not (null or "required" or "preferred" or "discouraged"))
+            throw InvalidOptions("Unknown authenticator selection requirement.");
+        var required = selection.TryGetProperty("requireResidentKey", out var field) && (field.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False or JsonValueKind.Null => false,
+            _ => throw InvalidOptions("Invalid resident key requirement.")
+        });
+        return (resident == "required" || required, verification == "required");
+    }
+
+    private static int ReadAlgorithm(JsonElement value)
+    {
+        if (Text(value, "type") != "public-key" || !value.TryGetProperty("alg", out var alg) ||
+            alg.ValueKind != JsonValueKind.Number || !alg.TryGetInt32(out var id))
+            throw InvalidOptions("Invalid public-key algorithm.");
+        return id;
+    }
+
+    private static Uri Methods(Guid user)
+    {
+        if (user == Guid.Empty) throw new ArgumentException("Select a valid Entra user.", nameof(user));
+        return new($"https://graph.microsoft.com/v1.0/users/{user:D}/authentication/fido2Methods");
+    }
+
+    private static HttpRequestMessage Request(HttpMethod method, Uri uri, string token) =>
+        new(method, uri) { Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) } };
+
+    private static JsonElement Property(JsonElement owner, string name, JsonValueKind kind) =>
+        owner.ValueKind == JsonValueKind.Object && owner.TryGetProperty(name, out var value) && value.ValueKind == kind
+            ? value
+            : throw InvalidOptions();
+
+    private static string Text(JsonElement owner, string name) =>
+        OptionalText(owner, name) ?? throw InvalidOptions();
+
+    private static string? OptionalText(JsonElement owner, string name)
+    {
+        if (owner.ValueKind != JsonValueKind.Object) throw InvalidOptions();
+        if (!owner.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null) return null;
+        if (value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: > 0 } text ||
+            string.IsNullOrWhiteSpace(text) || text.Any(char.IsControl))
+            throw InvalidOptions();
+        return text;
+    }
+
+    private static string Encode(ReadOnlySpan<byte> bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static byte[] Decode(string text, int minLength, int maxLength, string field)
+    {
+        if (text.Length > ((maxLength + 2) / 3) * 4 ||
+            text.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
+            throw InvalidOptions($"Invalid {field} encoding.");
+        try
+        {
+            var base64 = text.Replace('-', '+').Replace('_', '/');
+            var bytes = Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='));
+            if (bytes.Length < minLength || bytes.Length > maxLength || Encode(bytes) != text)
+                throw InvalidOptions($"Invalid {field} encoding.");
+            return bytes;
+        }
+        catch (FormatException)
+        {
+            throw InvalidOptions($"Invalid {field} encoding.");
+        }
+    }
+
+    private static InvalidDataException InvalidOptions(string? reason = null) =>
+        new(reason == null ? "Microsoft Entra returned invalid registration options." : "Microsoft Entra returned invalid registration options. " + reason);
+
+    private static NativeEnrollmentSubmissionException Unknown(string? detail = null, Exception? inner = null) =>
+        new(true, (detail == null ? "" : $"{detail}. ") + "The Entra registration outcome is unknown. Check the recipient and key before trying again.", inner);
+}

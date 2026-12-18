@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private string _configPath = "";
     private bool _cliReady;
     private Provider? _connectedProvider;
+    private ManagementSignIn.EnrollmentConnection? _enrollmentConnection;
     private bool IsConnected => _connectedProvider != null && Tenants.SelectedItem is Provider p && p == _connectedProvider;
     private void RequireConnection()
     {
@@ -37,9 +38,6 @@ public partial class MainWindow : Window
         ?? throw new InvalidOperationException("Select a configuration profile first.");
     private UserCandidate SelectedUser => Users.SelectedItem as UserCandidate
         ?? throw new InvalidOperationException("Search and select a user first.");
-    private CliRunner Runner => File.Exists(_exePath) ? new(_exePath)
-        : throw new InvalidOperationException("Install Yubico YubiEnroll in its standard location, then return to Settings → Help & About → Required software.");
-
     public MainWindow(bool smokeTest = false, DeskPolicy? policy = null)
     {
         _smokeTest = smokeTest;
@@ -77,11 +75,12 @@ public partial class MainWindow : Window
     private async Task InitializeAsync(string? appDataOverride = null, string? executableOverride = null)
     {
         _connectedProvider = null;
+        _enrollmentConnection = null;
         Diagnostics.Clear();
         Details.Clear();
         var issues = new List<string>();
-        _exePath = executableOverride ?? Requirements.FindEnrollment();
-        _cliReady = File.Exists(_exePath);
+        _exePath = _smokeTest ? executableOverride ?? "" : "";
+        _cliReady = !_smokeTest || File.Exists(_exePath);
         _configPath = ConfigReader.FindPath(appDataOverride);
         if (!_cliReady)
         {
@@ -96,7 +95,7 @@ public partial class MainWindow : Window
         }, "Load configuration", showDialog: false)) issues.Add(StatusText.Text);
         StatusText.Text = issues.Count == 0 ? SetupOrReadyMessage() : string.Join("\n", issues);
         if (issues.Count > 0 && _config?.Providers.Count == 0) StatusText.Text += "\n" + SetupOrReadyMessage();
-        if (issues.Count > 0)
+        if (_smokeTest && issues.Count > 0)
         {
             StatusText.Text += "\nUse the same Windows account as your working YubiEnroll setup, then return to Settings → Help & About → Required software.";
 
@@ -115,6 +114,7 @@ public partial class MainWindow : Window
     {
         ResetManagement();
         _connectedProvider = null;
+        _enrollmentConnection = null;
         var oldTenant = (Tenants.SelectedItem as Provider)?.Name;
         var oldProfile = (Profiles.SelectedItem as ProfileChoice)?.Profile.Name;
         // The CLI uses this Windows user's configuration. Never silently open another tenant config.
@@ -157,6 +157,7 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         _connectedProvider = null;
+        _enrollmentConnection = null;
         ResetManagement();
         ResetSelection();
         Query.Clear();
@@ -210,26 +211,19 @@ public partial class MainWindow : Window
         UpdateSummary();
     }
 
-    private async Task ActivateAsync(Provider provider, EnrollmentProfile? profile = null)
+    private Task CheckEnrollmentContextAsync(Provider provider, EnrollmentProfile? profile)
     {
-        var before = ConfigReader.Read(_configPath);
-        ConfigReader.EnsureUnchanged(before, provider, profile);
-        if (before.ActiveProvider == provider.Name) return;
-        var result = await Runner.CaptureAsync("providers", "activate", provider.Name);
-        RequireSuccess(result, "Tenant activation");
-        var after = ConfigReader.Read(_configPath);
-        ConfigReader.EnsureUnchanged(after, provider, profile);
-        if (after.ActiveProvider != provider.Name)
-            throw new InvalidOperationException("Active provider does not match the selected tenant. Stop other YubiEnroll sessions and reload.");
-        // Do not repopulate the dropdowns here: this preserves the exact user-selected profile.
+        RequireEnrollmentConnection(provider);
+        ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), provider, profile);
+        return Task.CompletedTask;
     }
 
-    private void RequireSuccess(CliResult result, string operation)
+    private ManagementSignIn.EnrollmentConnection RequireEnrollmentConnection(Provider provider)
     {
-        if (result.ExitCode == 0) return;
-        Details.Text = result.Error + Environment.NewLine + result.Output;
-        Record(operation + " failed.", "Error", $"YubiEnroll exit code: {result.ExitCode}\n" + InteractiveFailure.Describe(Details.Text));
-        throw new InvalidOperationException($"{operation} failed (exit {result.ExitCode}). Open Settings → Activity log for diagnostic details.");
+        RequireConnection();
+        if (provider != _connectedProvider || _enrollmentConnection == null)
+            throw new InvalidOperationException("Connect to the selected tenant first.");
+        return _enrollmentConnection;
     }
 
     private async Task RunAsync(Func<Task> action, string operation = "Operation")
@@ -269,22 +263,30 @@ public partial class MainWindow : Window
         if (_busy || _resetStep != 1 || !TargetReady || _selectedKey?.Key != _resetReviewTarget || ResetAcknowledged.IsChecked != true || !IsAdministrator()) return;
         var target = _selectedKey!.Key;
         if (target.IsNfc && _selectedKey.Capabilities?.ResetAllowed != true) return;
-        int? resetExit = null;
+        var resetExit = 1;
+        var failureDetail = "";
         var resetCompleted = await RunWithResultAsync(async () =>
         {
-            var path = KeyResetService.FindExecutable();
-            if (path.Length == 0) throw new InvalidOperationException("Install YubiKey Manager CLI in Prerequisites.");
-            var runner = new CliRunner(path);
-            var service = new KeyResetService(a => runner.CaptureAsync(a), a => RunInteractiveAsync(path, a, target), () => NfcDiscovery.ReadAsync(runner));
-            // The dedicated review page is the destructive confirmation. Native prompts remain enabled.
-            var exit = resetExit = await service.ResetAsync(target, key =>
-                _resetStep == 1 && _resetReviewTarget == key && _selectedKey?.Key == key && ResetAcknowledged.IsChecked == true);
-            StatusText.Text = exit switch { null => "Reset cancelled.", 0 => "YubiKey Manager reported a successful FIDO reset. Reading target status…", _ => "Reset failed or was interrupted. Check the target key before retrying." };
-            Record((exit == 0 ? "FIDO reset completed" : StatusText.Text) + " · Serial " + target.Serial, exit is null or 0 ? "Info" : "Error",
-                target.IsNfc && exit is not (null or 0) && _lastInteractiveFailure == InteractiveFailure.NfcResetError
-                    ? InteractiveFailure.NfcResetError : "");
-        }, "Reset target key");
-        await FinishResetAsync(target, resetCompleted ? resetExit : null, resetCompleted, _lastInteractiveFailure, ProbeResetPinAsync);
+            try
+            {
+                await RunNativeOperationAsync("Clear passkeys & PIN", target.Label,
+                    "Keep the selected YubiKey connected. Follow the prompts when asked to reconnect it.",
+                    async (progress, ct) =>
+                    {
+                        await NativeYubiKey.ResetAsync(target, progress, ct);
+                        return true;
+                    });
+                resetExit = 0;
+                Record($"FIDO reset completed · serial {target.Serial}.");
+            }
+            catch (InvalidOperationException ex) when (target.IsNfc && ex.Message.Contains("APDU 0x6D00", StringComparison.Ordinal))
+            {
+                failureDetail = InteractiveFailure.NfcResetError;
+                throw;
+            }
+        }, "Reset target key", showDialog: false);
+        await FinishResetAsync(target, resetExit, true, failureDetail, ProbeResetPinAsync);
+        if (!resetCompleted) Record($"FIDO reset outcome unverified · serial {target.Serial}.", "Warning");
     }
 
     private ResetKey? _resultKey;
@@ -296,7 +298,7 @@ public partial class MainWindow : Window
         StopPinRead(); _resultKey = target;
         _resetStep = 2; _resetReviewTarget = null; ResetAcknowledged.IsChecked = false;
         ResetResultTarget.Text = target.Label + (target.IsNfc ? "" : " · USB");
-        ResetResultText.Text = exit == 0 ? "YubiKey Manager reported a successful FIDO reset." :
+        ResetResultText.Text = exit == 0 ? "Passkey Desk verified a successful FIDO reset." :
             completed && exit == null ? "Reset cancelled before the erase command." :
             exit != null && target.IsNfc && failure == InteractiveFailure.NfcResetError
                 ? $"Reset not confirmed. {failure} Check the PIN status below. If another reset is needed, try USB."
@@ -310,9 +312,7 @@ public partial class MainWindow : Window
 
     private static async Task<bool?> ProbeResetPinAsync(ResetKey target, CancellationToken cancellation)
     {
-        // The probe checks serial and reader on the same connection used for the PIN read.
-        var runner = new CliRunner(KeyResetService.FindExecutable());
-        return (await FidoCapabilityProbe.ReadAsync(runner, target, cancellation)).PinConfigured;
+        return (await NativeYubiKey.ReadStatusAsync(target, cancellation)).Capabilities?.PinConfigured;
     }
 
     private async void ResetRead_Click(object sender, RoutedEventArgs e) => await ReadResetPinAsync(ProbeResetPinAsync);
@@ -348,19 +348,28 @@ public partial class MainWindow : Window
     {
         var provider = SelectedProvider;
         _connectedProvider = null;
+        _enrollmentConnection = null;
         ResetSelection();
-        await ActivateAsync(provider);
-        StatusText.Text = $"Connecting to {provider.Name}… Complete browser sign-in. Successful sign-in returns automatically.";
-        var exit = await RunInteractiveAsync(_exePath, ["login"]);
-        Record(exit == 0 ? $"Sign-in completed · {provider.Name}." : $"Sign-in did not complete · {provider.Name}.", exit == 0 ? "Info" : "Error", $"YubiEnroll exit code: {exit}. See the interactive output for the reported cause.\n{_lastInteractiveFailure}");
-        if (exit == 0)
+        var snapshot = File.ReadAllText(_configPath);
+        ConfigReader.EnsureUnchanged(ConfigReader.Parse(snapshot), provider, null);
+        var tenant = TenantConfigWriter.Read(snapshot, provider.Name, requirePublicCloud: true).Validate();
+        try
         {
+            var connection = await RunNativeOperationAsync("Connect to Microsoft Entra", provider.Name,
+                "Complete the sign-in in your browser.",
+                (_, ct) => ManagementSignIn.ConnectEnrollmentAsync(tenant, ct), TimeSpan.FromMinutes(3));
             ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), provider, null);
+            if (SelectedProvider != provider) throw new InvalidOperationException("The selected tenant changed. Connect again.");
+            _enrollmentConnection = connection;
             _connectedProvider = provider;
-            StatusText.Text = ManagePage.IsVisible || _selectedKey?.Key.IsNfc == true ? $"Signed in to {provider.Name}." : "Signed in. Disconnect the administrator key before enrollment; keep the chosen target connected.";
-            // Sign-in does not change the inventory; hardware notifications schedule their own refresh.
+            StatusText.Text = $"Signed in to {provider.Name}. Disconnect any administrator security key before enrollment.";
+            Record($"Sign-in completed · {provider.Name}.");
         }
-        else StatusText.Text = $"{_lastInteractiveFailure} Select Connect to try again.";
+        catch (Exception ex)
+        {
+            StatusText.Text = ManagementError(ex);
+            Record($"Sign-in did not complete · {provider.Name}.", "Warning");
+        }
         UpdateSummary();
         if (IsConnected && !ManagePage.IsVisible && !BatchPage.IsVisible) _ = Dispatcher.BeginInvoke(() => Query.Focus());
     }, "Connect tenant");
@@ -384,12 +393,13 @@ public partial class MainWindow : Window
 
     private async Task<IReadOnlyList<UserCandidate>> FindUsersAsync(string query)
     {
-        RequireConnection();
-        if (query.Length < 2) throw new ArgumentException("Enter at least two characters to search.");
-        await ActivateAsync(SelectedProvider);
-        var result = await Runner.CaptureAsync("users", "--", query);
-        RequireSuccess(result, "User search");
-        return UserSearch.Parse(result.Output);
+        var provider = SelectedProvider;
+        var session = RequireEnrollmentConnection(provider);
+        await CheckEnrollmentContextAsync(provider, null);
+        using var request = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var users = await session.Directory.SearchAsync(query, request.Token);
+        await CheckEnrollmentContextAsync(provider, null);
+        return users;
     }
 
     private async void Enroll_Click(object sender, RoutedEventArgs e) => await RunAsync(async () =>
@@ -402,105 +412,98 @@ public partial class MainWindow : Window
         int? code;
         ClearReceipt(); _registrationResultMessage = ""; SetNameEditing(false);
         try { code = await ExecuteEnrollmentAsync(provider, profile, user, target, KeyName.Text); }
-        catch (EnrollmentOutcomeUnknownException)
+        catch (EnrollmentOutcomeUnknownException ex)
         {
-            ShowEnrollmentResult(null);
+            ShowEnrollmentResult(null, ex.Message);
             throw;
         }
-        if (code.HasValue) ShowEnrollmentResult(code, _lastInteractiveFailure);
+        if (code.HasValue) ShowEnrollmentResult(code);
     });
 
-    private sealed class EnrollmentOutcomeUnknownException(Exception inner) : Exception("The enrollment outcome is unknown. Check Manage user passkeys before retrying.", inner) { }
+    private sealed class EnrollmentOutcomeUnknownException(string message, Exception inner) : InvalidOperationException(message, inner) { }
 
     private async Task<int?> ExecuteEnrollmentAsync(Provider provider, EnrollmentProfile? profile, UserCandidate user, ResetKey target,
         string name, EnrollmentBatch? batch = null)
     {
-        RequireConnection();
+        var session = RequireEnrollmentConnection(provider);
         if (provider != SelectedProvider || (batch != null && (_addPasskey || batch.Tenant != provider || batch.Profile != profile || batch.Current?.User != user)))
             throw new InvalidOperationException("The selected tenant, profile or recipient changed.");
-        var current = ConfigReader.Read(_configPath);
-        ConfigReader.EnsureUnchanged(current, provider, profile);
-        var setup = _addPasskey ? PasskeyAddition.Settings(_selectedKey?.Capabilities ?? throw new InvalidOperationException("Refresh the selected key.")) :
-            DeskPolicy.ReadProfile(File.ReadAllText(_configPath), profile!.Name, _policy);
-        if (batch != null && setup != _batchPolicy) throw new InvalidOperationException("The reviewed profile changed. Review the batch again.");
-        var reset = setup.Reset;
-        if (reset == true && !ConfirmResetRegistration(provider, target, user)) return null;
-        await CheckEnrollmentTargetAsync(target, setup, batch);
-        await ActivateAsync(provider, profile);
-        if (batch != null)
-        {
-            var resolved = BatchRoster.Exact(user.UserPrincipalName, await LookupBatchUserAsync(provider, user.UserPrincipalName));
-            if (resolved == null || !string.Equals(resolved.Id, user.Id, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("The reviewed account could not be verified. No registration was started.");
-        }
-        var fresh = await CheckEnrollmentTargetAsync(target, setup, batch);
-        ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), provider, profile);
-        var registration = BeginRegistrationRecord(provider, user, target, setup, name, fresh.Pin);
-        if (batch == null) _receipt = new(target, provider, user, setup, name, _addPasskey);
-        _captureGeneratedPin = !_addPasskey && setup.RandomPin == true;
-        Record($"Enrollment started · tenant {provider.Name} · user {user.Id} · serial {target.Serial} · profile {setup.Name} · reset {reset}.");
-        StatusText.Text = _addPasskey ? "Enter the existing FIDO PIN in the native prompt. No new PIN is generated." : EmbeddedTerminal ? "Follow the prompts below. Record the PIN securely before returning." : "Follow the console prompts. Record the PIN securely, then press Enter to return.";
-        int code;
-        bool targetChanged = false;
-        EnrollmentProfileLease? lease = null;
+        await CheckEnrollmentContextAsync(provider, profile);
+        var setup = _addPasskey
+            ? PasskeyAddition.Settings(_selectedKey?.Capabilities ?? throw new InvalidOperationException("Refresh the selected key."))
+            : DeskPolicy.ReadProfile(File.ReadAllText(_configPath), profile!.Name, _policy).Validate();
+        if (batch != null && setup != _batchPolicy)
+            throw new InvalidOperationException("The reviewed profile changed. Review the batch again.");
+        var adding = _addPasskey;
+        if (setup.Reset == true && !ConfirmResetRegistration(provider, target, user)) return null;
+        if (!Guid.TryParse(user.Id, out var userId) || userId == Guid.Empty || string.IsNullOrWhiteSpace(user.UserPrincipalName))
+            throw new InvalidOperationException("Search again and select an Entra user with a verified sign-in name.");
+        name = name.Trim();
+        if (name.Length is < 1 or > 100 || name.Any(char.IsControl))
+            throw new ArgumentException("Enter a registration name between 1 and 100 characters.");
+
+        RegistrationAttempt? registration = null;
+        var started = false;
         try
         {
-            if (_addPasskey || setup.MinPinLength == null || setup.RandomPinLength == null)
-                lease = EnrollmentProfileLease.Create(_configPath, EnrollmentProfileLease.Resolve(setup,
-                    fresh.Capabilities ?? throw new InvalidOperationException("Refresh the selected key.")));
-            var operationProfile = lease?.Profile ?? profile!;
-            ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), provider, operationProfile);
-            var arguments = EnrollmentCommand.Build(user.Id, operationProfile.Name, name, reset, target.Reader);
-            if (ConfigReader.Read(_configPath).ActiveProvider != provider.Name)
-                throw new InvalidOperationException("The active tenant changed. No registration was started.");
-            batch?.Start(user, target, fresh.Pin, setup);
-            var generation = _deviceGeneration;
-            async Task<string?> FinishEnrollment(int nativeExit, string? pin, string? receiptSerial)
-            {
-                targetChanged = batch != null && generation != _deviceGeneration;
-                if (batch != null && target.IsNfc && reset == true && nativeExit == 0)
-                    targetChanged = !await VerifyReturnedNfcKeyAsync(target, EmbeddedTerminal || _captureGeneratedPin, receiptSerial);
-                int? verifiedExit = targetChanged ? null : nativeExit;
-                var notice = targetChanged ? (target.IsNfc && reset == true && nativeExit == 0
-                    ? "The selected YubiKey could not be verified after the NFC reset."
-                    : "The key connection changed during registration.") : null;
-                batch?.Complete(verifiedExit, pin, notice);
-                if (batch == null && verifiedExit == 0) _receiptPin = pin;
-                var storedPin = verifiedExit == 0 && registration?.SaveGeneratedPin == true ? pin : null;
-                var saved = CompleteRegistrationRecord(registration, verifiedExit, storedPin);
-                if (verifiedExit == 0 && pin != null && registration?.SaveGeneratedPin != true)
+            var result = await RunNativeOperationAsync(adding ? "Add a passkey" : "Register a YubiKey",
+                $"{provider.Name} · {user.UserPrincipalName}\n{target.Label}", "Checking account and registration options…",
+                async (progress, ct) =>
                 {
-                    _registrationResultMessage += batch == null
-                        ? " PIN logging is off. Record the PIN before leaving this summary."
-                        : " PIN logging is off. Record or export the PIN before leaving this batch.";
-                    RenderRegistrationLogStatus();
-                }
-                if (notice != null) notice += " Check the registration in Entra.";
-                if (registration != null && !saved)
-                    notice = notice == null ? _registrationResultMessage : notice + " " + _registrationResultMessage;
-                return notice;
+                    var options = await session.Registration.GetCreationOptionsAsync(userId, user.UserPrincipalName, ct);
+                    var fresh = await CheckEnrollmentTargetAsync(target, setup, batch);
+                    await CheckEnrollmentContextAsync(provider, profile);
+                    options.ThrowIfUnavailable();
+                    ct.ThrowIfCancellationRequested();
+
+                    registration = BeginRegistrationRecord(provider, user, target, setup, name, fresh.Pin, integrated: true);
+                    if (batch == null) _receipt = new(target, provider, user, setup, name, adding);
+                    batch?.Start(user, target, fresh.Pin, setup);
+                    started = true;
+                    Record($"Enrollment started · tenant {provider.Name} · user {user.Id} · serial {target.Serial} · profile {setup.Name}.");
+
+                    var issued = await NativeYubiKey.RegisterAsync(target, setup, options, adding,
+                        kind => Dispatcher.Invoke(() => RequestEnrollmentPin(target, kind, ct)), progress, ct);
+
+                    progress.Report("Submitting the new passkey to Microsoft Entra…");
+                    await session.Registration.RegisterAsync(options, issued.Credential, name, ct, () => Dispatcher.Invoke(() =>
+                    {
+                        if (!ReferenceEquals(_enrollmentConnection, session) || !IsConnected || SelectedProvider != provider) return false;
+                        ConfigReader.EnsureUnchanged(ConfigReader.Read(_configPath), provider, profile);
+                        return true;
+                    }));
+                    return issued;
+                }, TimeSpan.FromMinutes(5));
+
+            batch?.Complete(0, result.GeneratedPin);
+            if (batch == null) _receiptPin = result.GeneratedPin;
+            CompleteRegistrationRecord(registration, 0, registration?.SaveGeneratedPin == true ? result.GeneratedPin : null);
+            if (result.GeneratedPin != null && registration?.SaveGeneratedPin != true)
+            {
+                _registrationResultMessage += batch == null
+                    ? " PIN logging is off. Record the PIN before leaving this summary."
+                    : " PIN logging is off. Record or export the PIN before leaving this batch.";
+                RenderRegistrationLogStatus();
             }
-            code = await RunInteractiveAsync(_exePath, arguments, target, FinishEnrollment, batch == null, setup);
+            Record($"Enrollment confirmed by Microsoft Entra · tenant {provider.Name} · user {user.Id} · serial {target.Serial}.");
+            return 0;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (started)
         {
-            if (batch?.Current?.Status == IssueStatus.InProgress) batch.Complete(null);
+            var notice = ex is NativeEnrollmentSubmissionException submission
+                ? $"{submission.Message} Also check Manage user passkeys."
+                : "Registration could not be verified. Check the YubiKey and Manage user passkeys before retrying.";
+            if (batch?.Current?.Status == IssueStatus.InProgress) batch.Complete(null, reason: notice);
             CompleteRegistrationRecord(registration, null);
-            Record($"Enrollment outcome unverified · tenant {provider.Name} · user {user.Id} · serial {target.Serial}.", "Warning");
-            if (batch?.Current?.Status == IssueStatus.Pending) throw;
-            throw new EnrollmentOutcomeUnknownException(ex);
+            Record($"Enrollment outcome unverified · tenant {provider.Name} · user {user.Id} · serial {target.Serial}.", "Warning", notice);
+            throw new EnrollmentOutcomeUnknownException(notice, ex);
         }
         finally
         {
-            _captureGeneratedPin = false;
-            try { lease?.Dispose(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-            { Record("Temporary enrollment profile could not be removed. The enrollment outcome is unchanged.", "Warning"); }
+            // A reset or PIN change can leave the same physical key connected with different capabilities.
+            InvalidateDeviceInventory();
+            if (batch != null) _deviceRefresh?.Start();
         }
-        InvalidateDeviceInventory(); // Native enrollment can change PIN state without a device notification.
-        if (batch != null) _deviceRefresh?.Start();
-        Record((targetChanged ? "Key connection changed; enrollment outcome unknown." : code == 0 ? "Enrollment completed (reported by YubiEnroll)." : "Enrollment failed or was interrupted.") + $" · tenant {provider.Name} · user {user.Id} · serial {target.Serial}", code == 0 && !targetChanged ? "Info" : "Error", $"YubiEnroll exit code: {code}\n{_lastInteractiveFailure}");
-        return code;
     }
 
     private static bool IsAdministrator()
@@ -524,16 +527,16 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        if (_busy && _activeLogin is { } login)
+        if (_busy && _nativeOperation is { } pending)
         {
             e.Cancel = true;
-            if (MessageBox.Show(this, "Cancel sign-in and close the application?", "Sign-in in progress", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-            { _closeAfterLogin = true; login.Cancel(); }
+            if (MessageBox.Show(this, "Cancel the current operation and close Passkey Desk when it stops?", "Operation in progress", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            { _closeAfterLogin = true; pending.Cancel(); }
         }
         else if (_busy)
         {
             e.Cancel = true;
-            MessageBox.Show(this, "Finish the active operation and close its console before closing the application.", "Operation in progress");
+            MessageBox.Show(this, "Wait for the active operation to finish before closing Passkey Desk.", "Operation in progress");
         }
         else if (_registrationJournal.PendingCount > 0)
             e.Cancel = MessageBox.Show(this, $"{_registrationJournal.PendingCount} enrollment result(s) have not been saved. Closing loses their final outcomes; the on-disk attempts will remain unknown. Close anyway?", "Unsaved enrollment records", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes;

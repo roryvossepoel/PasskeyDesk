@@ -1,0 +1,167 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using YubiEnroll.Core;
+
+internal static class NativeEnrollmentGraphTests
+{
+    private const string Upn = "alex@example.test";
+    private const string Challenge = "AAECAwQFBgcICQoLDA0ODw";
+
+    private sealed class Clock : TimeProvider
+    {
+        internal DateTimeOffset Now { get; set; } = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            answer(request, cancellationToken);
+    }
+
+    private static HttpResponseMessage Reply(HttpStatusCode code, string json) =>
+        new(code) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static string Fixture(Clock clock) => $$"""
+        {
+            "challengeTimeoutDateTime": "{{clock.Now.AddMinutes(6):O}}",
+            "publicKey": {
+                "rp": {"id": "login.microsoftonline.com", "name": "Microsoft"},
+                "user": {"id": "AQID", "name": "{{Upn}}", "displayName": "Alex Example"},
+                "challenge": "{{Challenge}}",
+                "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -8}],
+                "excludeCredentials": [{"type": "public-key", "id": "-_8"}],
+                "authenticatorSelection": {"authenticatorAttachment": "platform", "requireResidentKey": true, "userVerification": "required"},
+                "attestation": "direct",
+                "extensions": {"@odata.type": "#microsoft.graph.webauthnAuthenticationExtensionsClientInputs"}
+            }
+        }
+        """;
+
+    internal static async Task Run(Action<bool, string> check)
+    {
+        var clock = new Clock();
+        var person = Guid.NewGuid();
+        var tenant = Guid.NewGuid();
+        var token = (CancellationToken _) => Task.FromResult("mock");
+        var fixture = Fixture(clock);
+        var endpoint = $"https://graph.microsoft.com/v1.0/users/{person:D}/authentication/fido2Methods";
+        var credential = new NativeEnrollmentCredential([0xfb], [0, 0xff]);
+        var calls = new List<string>();
+        byte[]? expectedHash = null;
+        using var http = new HttpClient(new Handler(async (req, ct) =>
+        {
+            calls.Add(req.Method.Method);
+            check(req.Headers.Authorization?.Parameter == "mock", "Native enrollment uses the connected delegate token");
+            if (req.Method == HttpMethod.Get)
+            {
+                check(req.RequestUri!.AbsoluteUri == endpoint + "/creationOptions", "Native enrollment scopes challenge to the selected user object");
+                return Reply(HttpStatusCode.OK, fixture);
+            }
+            check(req.Method == HttpMethod.Post && req.RequestUri!.AbsoluteUri == endpoint, "Only the reviewed user's FIDO2 methods are written");
+            using var json = JsonDocument.Parse(await req.Content!.ReadAsByteArrayAsync(ct));
+            var root = json.RootElement;
+            var key = root.GetProperty("publicKeyCredential");
+            check(root.GetProperty("displayName").GetString() == "Office key" &&
+                key.GetProperty("id").GetString() == "-w", "Graph receives the selected name and unpadded public credential ID");
+            var answer = key.GetProperty("response");
+            var clientData = answer.GetProperty("clientDataJSON").GetString()!.Replace('-', '+').Replace('_', '/');
+            var bytes = Convert.FromBase64String(clientData.PadRight((clientData.Length + 3) / 4 * 4, '='));
+            using var clientJson = JsonDocument.Parse(bytes);
+            check(SHA256.HashData(bytes).SequenceEqual(expectedHash!) &&
+                clientJson.RootElement.GetProperty("type").GetString() == "webauthn.create" &&
+                clientJson.RootElement.GetProperty("origin").GetString() == "https://login.microsoftonline.com" &&
+                clientJson.RootElement.GetProperty("challenge").GetString() == Challenge &&
+                !clientJson.RootElement.GetProperty("crossOrigin").GetBoolean() &&
+                answer.GetProperty("attestationObject").GetString() == "AP8",
+                "Graph receives the exact WebAuthn data hashed for the selected YubiKey");
+            return Reply(HttpStatusCode.Created, """{"id":"method-1"}""");
+        }));
+
+        var graph = new NativeEnrollmentGraph(http, tenant, token, clock);
+        var options = await graph.GetCreationOptionsAsync(person, "ALEX@example.test", default);
+        check(options.TenantId == tenant && options.UserObjectId == person && options.UserName == Upn &&
+            options.ExpiresAt == clock.Now.AddMinutes(5) && options.Attestation == "direct" &&
+            options.ResidentKeyRequired && options.UserVerificationRequired &&
+            options.Algorithms.SequenceEqual([-7, -8]) && options.UserHandle.SequenceEqual(new byte[] { 1, 2, 3 }) &&
+            options.ExcludedCredentialIds.Single().SequenceEqual(new byte[] { 0xfb, 0xff }),
+            "Challenge carries Graph's authenticator requirements, target user and allowed lifetime");
+        expectedHash = options.ClientDataHash;
+        options.ClientDataHash[0] ^= 0xff;
+        options.UserHandle[0] = 0xff;
+        options.ExcludedCredentialIds[0][0] = 0;
+        check(options.ClientDataHash.SequenceEqual(expectedHash) && options.UserHandle[0] == 1 &&
+            options.ExcludedCredentialIds[0][0] == 0xfb, "Callers cannot mutate challenge, user handle or exclusions");
+
+        var secondSession = new NativeEnrollmentGraph(http, tenant, token, clock);
+        await Reject<ArgumentException>(() => secondSession.RegisterAsync(options, credential, "", default));
+        await Reject<ArgumentException>(() => graph.RegisterAsync(options, new([0xfb, 0xff], [0]), "", default));
+        await Reject<InvalidOperationException>(() => graph.RegisterAsync(options, credential, "", default, () => false));
+        using (var canceled = new CancellationTokenSource())
+        {
+            canceled.Cancel();
+            await Reject<OperationCanceledException>(() => graph.RegisterAsync(options, credential, "", canceled.Token));
+        }
+        check(calls.SequenceEqual(["GET"]), "Wrong session, excluded ID, target change and cancellation stop before POST");
+        var method = await graph.RegisterAsync(options, credential, "Office key", default);
+        await Reject<InvalidOperationException>(() => graph.RegisterAsync(options, credential, "", default));
+        check(method == "method-1" && calls.SequenceEqual(["GET", "POST"]), "A successful registration is completed exactly once");
+
+        var laterOptions = await graph.GetCreationOptionsAsync(person, Upn, default);
+        clock.Now = laterOptions.ExpiresAt;
+        await Reject<InvalidOperationException>(() => graph.RegisterAsync(laterOptions, credential, "", default));
+        check(calls.SequenceEqual(["GET", "POST", "GET"]), "Expired options cannot trigger Entra registration");
+        clock.Now = clock.Now.AddMinutes(-5);
+
+        foreach (var (badFixture, reason) in new[]
+        {
+            (fixture.Replace(Upn, "another@example.test"), "user"),
+            (fixture.Replace("login.microsoftonline.com", "example.test"), "relying party"),
+            (fixture.Replace(Challenge, "*"), "challenge"),
+            (fixture.Replace("AQID", "AQID="), "user handle"),
+            (fixture.Replace("\"attestation\": \"direct\"", "\"attestation\": \"unknown\""), "attestation"),
+            (fixture.Replace("\"@odata.type\":", "\"unsupportedExtension\":"), "unsupported extension"),
+            (fixture.Insert(fixture.IndexOf("\"challenge\":", StringComparison.Ordinal), "\"challenge\": \"duplicate\","), "duplicate challenge"),
+            (fixture.Replace(clock.Now.AddMinutes(6).ToString("O"), clock.Now.AddMinutes(-1).ToString("O")), "expired challenge")
+        })
+        {
+            using var malformed = new HttpClient(new Handler((_, _) => Task.FromResult(Reply(HttpStatusCode.OK, badFixture))));
+            var invalid = new NativeEnrollmentGraph(malformed, tenant, token, clock);
+            await Reject<InvalidDataException>(() => invalid.GetCreationOptionsAsync(person, Upn, default));
+            check(true, "Graph challenge validation rejects " + reason);
+        }
+
+        foreach (var scenario in new[] { "rejected", "timeout", "server error", "missing ID", "unexpected success" })
+        {
+            var posts = 0;
+            using var incomplete = new HttpClient(new Handler((request, _) =>
+            {
+                if (request.Method == HttpMethod.Get) return Task.FromResult(Reply(HttpStatusCode.OK, fixture));
+                posts++;
+                if (scenario == "timeout") throw new TaskCanceledException();
+                return Task.FromResult(Reply(scenario switch
+                {
+                    "rejected" => HttpStatusCode.Forbidden,
+                    "server error" => HttpStatusCode.BadGateway,
+                    "unexpected success" => HttpStatusCode.OK,
+                    _ => HttpStatusCode.Created
+                }, "{}"));
+            }));
+            var failed = new NativeEnrollmentGraph(incomplete, tenant, token, clock);
+            var request = await failed.GetCreationOptionsAsync(person, Upn, default);
+            var error = await Reject<NativeEnrollmentSubmissionException>(() => failed.RegisterAsync(request, credential, "", default));
+            await Reject<InvalidOperationException>(() => failed.RegisterAsync(request, credential, "", default));
+            check(error.OutcomeUnknown == (scenario != "rejected") && posts == 1,
+                "Native enrollment classifies partial outcome without replaying POST: " + scenario);
+        }
+    }
+
+    private static async Task<T> Reject<T>(Func<Task> operation) where T : Exception
+    {
+        try { await operation(); }
+        catch (T rejected) { return rejected; }
+        throw new InvalidOperationException($"Expected {typeof(T).Name}.");
+    }
+}

@@ -12,7 +12,7 @@ try {
     Export-Certificate -Cert $certificate -FilePath $publicPath | Out-Null
     # The hosted runner is elevated; machine trust avoids the interactive user-root dialog.
     Import-Certificate -FilePath $publicPath -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-    $names = @('PasskeyDesk.exe', 'PasskeyDesk.ConsoleHost.exe')
+    $names = @('PasskeyDesk.exe')
     foreach ($name in $names) {
         Copy-Item -LiteralPath "$root/artifacts/win-x64/app/$name" -Destination $temporary
         $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $temporary $name))
@@ -33,7 +33,7 @@ try {
     $bytes[80] = $bytes[80] -bxor 1
     [IO.File]::WriteAllBytes($tampered, $bytes)
     if ((Get-AuthenticodeSignature -LiteralPath $tampered).Status -eq 'Valid') { throw 'Tampered executable still validates.' }
-    Write-Host 'Internal signing passed: publisher metadata, both signatures, ZIP round-trip and tamper detection.'
+    Write-Host 'Internal signing passed: publisher metadata, signature, ZIP round-trip and tamper detection.'
 } finally {
     if ($certificate) {
         Remove-Item "Cert:\LocalMachine\Root\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue

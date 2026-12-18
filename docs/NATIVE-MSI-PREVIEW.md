@@ -1,0 +1,23 @@
+# Passkey Desk 0.13.0 standalone MSI test
+
+Use the 0.13.0 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+
+## Installation
+
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.0** and the included SDK and runtime.
+- On a machine with 0.12.1, install the test MSI over it. Verify the existing tenants and profiles in **Settings** and check access to the existing logs. Use the same Windows account when testing the upgrade.
+- Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Use the existing Entra app registration with delegated `User.ReadBasic.All` and `UserAuthenticationMethod.ReadWrite.All` permissions. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
+
+## USB and NFC
+
+1. Connect a spare YubiKey over **USB**. Sign in, disconnect any key used for administrator sign-in, and choose the intended target by its serial number. Use a test profile compatible with the target firmware.
+2. Register the key to a test user. Confirm the result in Passkey Desk and check that the new registration appears under the intended user in **Manage user passkeys**. Verify that the recipient can sign in with the issued key. For a profile that sets a temporary PIN, confirm the applicable first-use PIN behavior and the handover message.
+3. Repeat with a spare YubiKey on the **HID OMNIKEY 5022**, checking that Passkey Desk identifies the NFC connection. Keep the key on the reader during enrollment except when Passkey Desk asks for reinsertion. Test firmware **5.4.3** with a compatible basic profile and **5.7.4** with the profile settings used in the existing deployment.
+4. On a test key that already has a working FIDO PIN, try **Add a passkey**. Verify that the old passkey and PIN still work. In a short batch, verify that each registration appears for the intended recipient and that a key already used in the batch cannot be issued again.
+
+## Cancel and reset
+
+- Cancel one sign-in and one PIN prompt to verify that the app returns control. If enrollment stops after the key was changed, check both the key and the user's Entra registrations before retrying.
+- Test **Clear passkeys & PIN** only on a spare key whose FIDO credentials may be erased. Verify the selected key and acknowledge the reset before proceeding. When prompted, reconnect the same key. Verify the PIN status after the reset. A local reset leaves the user's Entra registrations in place.
+
+If a test fails, record the connection type, reader model, key model and firmware, operation and displayed outcome. Omit tenant and user identifiers, key serial numbers, PINs and tokens when sharing results publicly.

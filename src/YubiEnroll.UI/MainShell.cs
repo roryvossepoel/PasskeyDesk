@@ -24,7 +24,6 @@ public partial class MainWindow
     private string _suggestedName = "";
     private System.Windows.Threading.DispatcherTimer? _deviceRefresh;
     private NfcPresenceMonitor? _nfcPresence;
-    private string _lastInteractiveFailure = "";
 
     private void ResizePreparation()
     {
@@ -65,9 +64,8 @@ public partial class MainWindow
     private void ShowPage(FrameworkElement page)
     {
         if (_busy) return;
-        if ((page == OverviewPage || page == PreparePage || page == ResetPage || page == BatchPage) && RequirementsBlockTasks) page = StartupPage;
-        if (page == LocalPage && (!_smokeTest || _startupChecksComplete) &&
-            (_requirements?.Administrator != true || !_requirements.ManagerReady)) page = StartupPage;
+        if ((page == OverviewPage || page == PreparePage || page == ResetPage || page == BatchPage || page == LocalPage) &&
+            RequirementsBlockTasks) page = StartupPage;
         if (LocalPage.Visibility == Visibility.Visible && page != LocalPage) ResetLocalPage();
         if (ManagePage.Visibility == Visibility.Visible && page != ManagePage) ResetManagement();
         if (page != HostedPage && _hostedWindow is SettingsWindow current && !current.ConfirmLeavePreferences()) return;
@@ -152,34 +150,33 @@ public partial class MainWindow
         var generation = _deviceGeneration;
         await RunAsync(async () =>
         {
-            var path = KeyResetService.FindExecutable();
-            if (path.Length == 0)
-            {
-                if (TryApplyInventory(Array.Empty<KeyStatus>(), 0, generation))
-                    SetInventoryMessage("Install YubiKey Manager CLI, then return to Settings → Help & About → Required software.");
-                return;
-            }
-            var runner = new CliRunner(path);
-            var service = new KeyResetService(a => runner.CaptureAsync(a), _ => throw new InvalidOperationException(), () => NfcDiscovery.ReadAsync(runner));
             try
             {
-                await service.CheckVersionAsync();
-                var inventory = await service.DiscoverAsync();
+                var inventory = await NativeYubiKey.DiscoverAsync();
                 var entries = new List<KeyStatus>();
                 foreach (var key in inventory.Keys)
                 {
-                    var pin = FidoPinState.Unknown;
-                    if (IsAdministrator()) try { pin = await service.ReadPinStateAsync(key); } catch { }
-                    FidoCapabilities? capabilities = null;
-                    if (IsAdministrator()) try { capabilities = await FidoCapabilityProbe.ReadAsync(runner, key); } catch { }
-                    entries.Add(new(key, pin, capabilities));
+                    if (generation != _deviceGeneration) return;
+                    if (IsAdministrator())
+                    {
+                        try
+                        {
+                            entries.Add(await NativeYubiKey.ReadStatusAsync(key));
+                            continue;
+                        }
+                        catch
+                        {
+                            // Keep the key visible without trusting any unread FIDO state.
+                        }
+                    }
+                    entries.Add(new(key, FidoPinState.Unknown));
                 }
                 TryApplyInventory(entries, inventory.Unavailable, generation, inventory.ReaderStates);
             }
             catch
             {
                 if (!TryApplyInventory(Array.Empty<KeyStatus>(), 0, generation)) return;
-                SetInventoryMessage("Unable to read the connected keys. Check Settings → Help & About → Required software, close other key tools and Refresh.");
+                SetInventoryMessage("Unable to inspect the connected keys. Check administrator access, close other key tools and refresh.");
                 Record("Key inspection unavailable.", "Warning");
             }
         }, "Inspect connected keys");
@@ -342,46 +339,5 @@ public partial class MainWindow
         _deviceRefresh?.Stop();
         _deviceRefresh?.Start();
     }
-    private LoginPanel? _activeLogin;
     private bool _closeAfterLogin;
-    private bool _captureGeneratedPin;
-    private async Task<int> RunInteractiveAsync(string executable, string[] args, ResetKey? explicitTarget = null, Func<int, string?, string?, Task<string?>>? nativeFinished = null, bool single = false, ProfileSetup? setup = null)
-    {
-        _lastInteractiveFailure = "";
-        if (args.SequenceEqual(new[] { "login" }))
-        {
-            var provider = SelectedProvider;
-            var tenant = TenantConfigWriter.Read(File.ReadAllText(_configPath), provider.Name);
-            var batch = BatchPage.Visibility == Visibility.Visible;
-            var loginPanel = new LoginPanel(provider.Name,
-                eyebrow: batch ? "SET UP MULTIPLE YUBIKEYS" : EnrollmentTaskLabel.Text,
-                title: batch ? BatchTitle.Text : EnrollHeading.Text,
-                drawSteps: grid => {
-                    if (batch) RenderProgress(grid, BatchStepLabels, (int)_batchStage);
-                    else RenderProgress(grid, EnrollmentStepLabels, Math.Min(_enrollStep, ReviewStep));
-                });
-            _activeLogin = loginPanel;
-            TerminalOverlay.Content = loginPanel; TerminalOverlay.Visibility = Visibility.Visible;
-            try { var result = await loginPanel.RunAsync(executable, tenant); _lastInteractiveFailure = result == 0 ? "" : loginPanel.FailureDetail; return result; }
-            finally { _activeLogin = null; TerminalOverlay.Content = null; TerminalOverlay.Visibility = Visibility.Collapsed; }
-        }
-        if (!EmbeddedTerminal && !_captureGeneratedPin)
-        {
-            var exit = await new CliRunner(executable).InteractiveAsync(args);
-            if (nativeFinished != null) await nativeFinished(exit, null, null);
-            return exit;
-        }
-        var enrollment = Path.GetFileName(executable).Equals("yubienroll.exe", StringComparison.OrdinalIgnoreCase) && args.Take(2).SequenceEqual(new[] { "credentials", "add" });
-        var login = args.SequenceEqual(new[] { "login" });
-        var terminalTarget = explicitTarget ?? _selectedKey?.Key;
-        var account = single ? _receipt?.User : _batch?.Current?.User;
-        var tenantName = single ? _receipt?.Tenant.Name : _batch?.Tenant.Name;
-        var progress = !single && _batch != null ? $"Recipient {_batch.Position + 1} of {_batch.Rows.Count} · " : "";
-        var recipient = enrollment && account != null ? $"{progress}{account.DisplayName} · {(string.IsNullOrWhiteSpace(account.UserPrincipalName) ? account.Id : account.UserPrincipalName)} · {tenantName}" : null;
-        var terminal = new TerminalPanel(enrollment ? (_addPasskey ? "Add a passkey · serial " : "Set up a YubiKey · serial ") + terminalTarget?.Serial : "Clear passkeys & PIN · serial " + terminalTarget?.Serial, enrollment, login, _addPasskey, _captureGeneratedPin ? terminalTarget?.Serial : null, terminalTarget?.IsNfc == true, single, _captureGeneratedPin && InitialPinLogging, setup?.Name, recipient);
-        TerminalOverlay.Content = terminal; TerminalOverlay.Visibility = Visibility.Visible;
-        terminal.NativeFinished = nativeFinished;
-        try { var code = await terminal.RunAsync(executable, args); _lastInteractiveFailure = terminal.FailureDetail; return code; }
-        finally { TerminalOverlay.Content = null; TerminalOverlay.Visibility = Visibility.Collapsed; }
-    }
 }

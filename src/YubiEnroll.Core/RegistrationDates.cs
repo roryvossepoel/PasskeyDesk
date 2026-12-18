@@ -12,7 +12,9 @@ public sealed record RegistrationCard(RegisteredCredential Credential, Registrat
         ? $"On connected YubiKey · {serial}" : "On connected YubiKey";
     public bool Matches(LocalPasskey local)
     {
-        if (!Credential.IsYubicoHardware || !string.Equals(local.Service, "login.microsoft.com", StringComparison.OrdinalIgnoreCase)
+        if (!Credential.IsYubicoHardware ||
+            !(string.Equals(local.Service, "login.microsoft.com", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(local.Service, NativeEnrollmentGraph.EntraRelyingParty, StringComparison.OrdinalIgnoreCase))
             || string.IsNullOrEmpty(local.Id)) return false;
         // Graph fido2Methods uses base64url and a final digit for the omitted padding.
         string base64;

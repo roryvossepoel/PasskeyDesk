@@ -336,12 +336,12 @@ public partial class MainWindow
         _receiptSuccess = code == 0;
         var (level, title, message) = code switch
         {
-            0 => ("Success", "", "Registration successful · reported by YubiEnroll"),
+            0 => ("Success", "", "Registration successful · confirmed by Microsoft Entra"),
             125 when detail == InteractiveFailure.OperatorInterrupted => ("Warning", "Registration interrupted", "Check the YubiKey and its Entra registration before retrying."),
-            null or 125 or < 0 => ("Warning", "Registration outcome unknown", "Check the YubiKey and its Entra registration before retrying."),
+            null or 125 or < 0 => ("Warning", detail.Length > 0 ? "Registration needs review" : "Registration outcome unknown", detail.Length > 0 ? detail : "Check the YubiKey and its Entra registration before retrying."),
             _ => ("Error", "Passkey registration failed", detail.Contains(InteractiveFailure.PinAuthInvalid, StringComparison.Ordinal)
                 ? $"The YubiKey rejected PIN authorization ({InteractiveFailure.PinAuthInvalid}). Check the passkeys on this YubiKey before retrying."
-                : "YubiEnroll reported an error. Check the YubiKey and its Entra registration before retrying.")
+                : "Registration could not be completed. Check the YubiKey and its Entra registration before retrying.")
         };
         ReceiptOutcomeBox.Tag = level; ReceiptOutcomeTitle.Text = title; ReceiptOutcomeTitle.Visibility = Visible(title.Length > 0);
         _enrollStep = EnrollmentResultStep; EnrollmentResultText.Text = message; StatusText.Text = "";

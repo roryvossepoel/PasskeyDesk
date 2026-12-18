@@ -13,7 +13,7 @@ public sealed record ProfileSetup(string Name, bool? Reset = false, int? MinPinL
         if (name.Length is < 1 or > 80 || name.Any(char.IsControl))
             throw new ArgumentException("Profile name must contain 1–80 characters without control characters.");
         if (MinPinLength is < 4 or > 63 || RandomPinLength is < 4 or > 63)
-            throw new ArgumentException("PIN lengths must be between 4 and 63, or empty for the CLI default.");
+            throw new ArgumentException("Enter PIN lengths between 4 and 63.");
         if (RandomPin == true && MinPinLength.HasValue && RandomPinLength.HasValue && RandomPinLength < MinPinLength)
             throw new ArgumentException("Generated PIN length cannot be shorter than the minimum PIN length.");
         var message = string.IsNullOrWhiteSpace(HandoverMessage) ? null : HandoverMessage.ReplaceLineEndings("\n");

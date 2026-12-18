@@ -20,11 +20,11 @@ if ($TimestampServer) {
     if (-not $timestampUri.IsAbsoluteUri -or $timestampUri.Scheme -notin @('http', 'https')) { throw 'TimestampServer must be an absolute HTTP(S) URL.' }
 }
 $app = (Resolve-Path -LiteralPath $AppDirectory).Path
-$names = @('PasskeyDesk.exe', 'PasskeyDesk.ConsoleHost.exe')
+$names = @('PasskeyDesk.exe')
 foreach ($name in $names) {
     if (-not (Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) { throw "Missing executable: $name" }
 }
-# Verify staged copies before replacing either executable. Never modify certificate trust here.
+# Verify the staged executable before replacing it. Preserve publisher signatures on dependencies.
 $staging = Join-Path ([IO.Path]::GetTempPath()) ('YubiEnroll-sign-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $staging | Out-Null
 try {
@@ -41,7 +41,7 @@ try {
         if ($TimestampServer -and -not $signature.TimeStamperCertificate) { throw "Timestamp missing for $name; the requested timestamp is required." }
     }
     foreach ($name in $names) { Copy-Item -LiteralPath (Join-Path $staging $name) -Destination (Join-Path $app $name) -Force }
-    Write-Host "Signed and verified both executables. Publisher: Rory Vossepoel. Certificate: $($certificate.Thumbprint)"
+    Write-Host "Signed and verified Passkey Desk. Publisher: Rory Vossepoel. Certificate: $($certificate.Thumbprint)"
     if (-not $TimestampServer) { Write-Host 'No trusted timestamp requested. Signatures will need renewal before certificate expiry.' }
 } finally {
     Remove-Item -LiteralPath $staging -Recurse -Force

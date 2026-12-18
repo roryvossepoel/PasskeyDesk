@@ -8,11 +8,11 @@ public partial class MainWindow
     private readonly RegistrationJournal _registrationJournal;
     private string _registrationResultMessage = "";
 
-    private RegistrationAttempt? BeginRegistrationRecord(Provider tenant, UserCandidate user, ResetKey target, ProfileSetup profile, string name, FidoPinState initial = FidoPinState.Unknown)
+    private RegistrationAttempt? BeginRegistrationRecord(Provider tenant, UserCandidate user, ResetKey target, ProfileSetup profile, string name, FidoPinState initial = FidoPinState.Unknown, bool integrated = false)
     {
         if (!_registrationJournal.Preferences.Enabled && _registrationJournal.SettingsError == null) return null;
         try { return _registrationJournal.Begin(RegistrationRecord.Start(tenant, user, target, profile, name, addingPasskey: _addPasskey) with
-            { PinInitiallyMissing = initial == FidoPinState.Unknown ? null : initial == FidoPinState.NotSet }); }
+            { PinInitiallyMissing = initial == FidoPinState.Unknown ? null : initial == FidoPinState.NotSet, IntegratedRegistration = integrated ? true : null }); }
         catch (Exception ex) when (RegistrationJournal.IsStorageError(ex))
         {
             throw new InvalidOperationException("Enrollment has not started: the registration log could not be initialized. Check Settings → App settings, restore folder access or explicitly turn logging off.");
@@ -23,7 +23,7 @@ public partial class MainWindow
     {
         var saved = _registrationJournal.Complete(attempt, code, generatedPin);
         _registrationResultMessage = attempt == null ? "Registration logging was off for this enrollment." : saved ? (code == 0 ? "Enrollment record saved." : "Attempt saved to the registration log.") :
-            code == 0 ? "Enrollment succeeded according to YubiEnroll, but its registration record was not saved. Keep the app open and retry saving." :
+            code == 0 ? "Enrollment succeeded, but its registration record was not saved. Keep the app open and retry saving." :
             "The enrollment outcome could not be saved. Keep the app open and retry saving; do not repeat enrollment without checking Entra.";
         if (saved && attempt?.SaveGeneratedPin == true && !_addPasskey)
             _registrationResultMessage += generatedPin != null ? " Generated PIN saved." : " No PIN was saved for this attempt.";

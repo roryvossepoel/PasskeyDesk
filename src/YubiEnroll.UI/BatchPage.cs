@@ -272,22 +272,16 @@ public partial class MainWindow
 
     private async Task<IReadOnlyList<UserCandidate>> LookupBatchUserAsync(Provider provider, string upn)
     {
-        void VerifyTenant()
-        {
-            var config = ConfigReader.Read(_configPath);
-            ConfigReader.EnsureUnchanged(config, provider, null);
-            if (!IsConnected || SelectedProvider != provider || config.ActiveProvider != provider.Name)
-                throw new InvalidOperationException("The active tenant changed. Reconnect before checking this account.");
-        }
-        VerifyTenant();
-        var result = await Runner.CaptureAsync("users", "--", upn);
-        RequireSuccess(result, "Batch user lookup");
-        VerifyTenant();
-        return UserSearch.Parse(result.Output);
+        var session = RequireEnrollmentConnection(provider);
+        await CheckEnrollmentContextAsync(provider, null);
+        using var request = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var users = await session.Directory.SearchAsync(upn, request.Token);
+        await CheckEnrollmentContextAsync(provider, null);
+        return users;
     }
 
     private async void BatchValidate_Click(object sender, RoutedEventArgs e) =>
-        await ValidateBatchAsync(ActivateAsync, LookupBatchUserAsync);
+        await ValidateBatchAsync(CheckEnrollmentContextAsync, LookupBatchUserAsync);
 
     private async Task ValidateBatchAsync(Func<Provider, EnrollmentProfile, Task> activate, Func<Provider, string, Task<IReadOnlyList<UserCandidate>>> lookup)
     {

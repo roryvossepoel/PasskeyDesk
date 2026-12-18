@@ -52,9 +52,9 @@ public partial class MainWindow
         Assert(!_registrationJournal.Preferences.Enabled, "Registration logging starts disabled");
         settings.AppSettingsTab.IsSelected = true;
         settings.UpdateLayout();
-        Assert(settings.EmbeddedChoice.IsVisible && settings.EnabledChoice.IsVisible && settings.EnabledChoice.IsChecked == false &&
+        Assert(settings.EnabledChoice.IsVisible && settings.EnabledChoice.IsChecked == false &&
             !settings.SavePinChoice.IsEnabled && settings.FolderPath.Text == _registrationJournal.Preferences.Directory,
-            "App settings shows terminal and logging choices with the journal default folder");
+            "App settings shows logging choices with the journal default folder");
         Assert(!settings.RegistrationDays.IsEnabled && settings.RegistrationDays.Text == "30", "Registration retention defaults to 30 days");
         settings.EnabledChoice.IsChecked = true;
         settings.RegistrationDays.Text = "0";

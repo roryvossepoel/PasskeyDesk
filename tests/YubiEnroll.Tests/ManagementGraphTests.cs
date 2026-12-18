@@ -18,7 +18,8 @@ internal static class ManagementGraphTests
         {
             var card = new RegistrationCard(new("Office", "YubiKey 5", encoded), null);
             var key = new LocalPasskey(hex, "login.microsoft.com", "", "sample", "");
-            check(card.Matches(key) && !card.Matches(key with { Id = hex + "00" }) &&
+            check(card.Matches(key) && card.Matches(key with { Service = "login.microsoftonline.com" }) &&
+                !card.Matches(key with { Id = hex + "00" }) &&
                 !card.Matches(key with { Service = "login.example.test" }) &&
                 !(card with { Credential = card.Credential with { Id = encoded[..^1] } }).Matches(key),
                 "Only the full credential ID and Microsoft RP match, padding " + encoded[^1]);

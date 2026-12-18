@@ -67,7 +67,7 @@ public partial class AddTenantWindow : Window
             ValidationText.Text = ex.Message;
         }
         catch (UnauthorizedAccessException) { ValidationText.Text = "No write access to the configuration. Check the Windows account and folder permissions."; }
-        catch (IOException) { ValidationText.Text = "Could not save the configuration. Close other YubiEnroll sessions, check folder access and reopen this window."; }
+        catch (IOException) { ValidationText.Text = "Could not save the configuration. Check folder access and close other apps using the configuration file, then reopen this window."; }
         return false;
     }
 }

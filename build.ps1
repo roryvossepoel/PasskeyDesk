@@ -16,23 +16,46 @@ try {
     if (-not $SkipTests) { Invoke-Dotnet run --project tests/YubiEnroll.Tests -c Release }
     $out = Join-Path $PSScriptRoot "artifacts/$Runtime"
     if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }
-    $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
-    $bundle = @('-p:SelfContained=false', '-p:PublishSelfContained=false', '-p:PublishSingleFile=true', '-p:PublishTrimmed=false', '-p:DebugType=None', '-p:DebugSymbols=false')
-    Invoke-Dotnet publish src/YubiEnroll.UI -c Release -r $Runtime @bundle -o "$out/app"
-    Invoke-Dotnet publish src/YubiEnroll.ConsoleHost -c Release -r $Runtime @bundle -o "$out/host"
-    # Bundle application assemblies only; .NET 10 Desktop Runtime is a prerequisite.
-    Move-Item -LiteralPath "$out/host/PasskeyDesk.ConsoleHost.exe" -Destination "$out/app/PasskeyDesk.ConsoleHost.exe"
+    $build = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup
+    $version = $build.Version
+    $runtimeVersion = $build.BundledRuntimeVersion
+    Invoke-Dotnet publish src/YubiEnroll.UI -c Release -r $Runtime --self-contained true `
+        "-p:RuntimeFrameworkVersion=$runtimeVersion" '-p:PublishSingleFile=false' '-p:PublishTrimmed=false' `
+        '-p:DebugType=None' '-p:DebugSymbols=false' -o "$out/app"
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination "$out/app"
-    $files = @(Get-ChildItem -LiteralPath "$out/app" -Recurse -File)
-    if ($files.Count -ne 5 -or !(Test-Path "$out/app/e_sqlite3.dll")) { throw "Expected two executables, e_sqlite3.dll and two license files; got $($files.Count) files." }
+    foreach ($name in @('PasskeyDesk.exe', 'hostfxr.dll', 'coreclr.dll', 'PresentationFramework.dll',
+        'Yubico.YubiKey.dll', 'Yubico.Core.dll', 'Yubico.NativeShims.dll', 'e_sqlite3.dll')) {
+        if (!(Test-Path -LiteralPath "$out/app/$name" -PathType Leaf)) { throw "Missing application payload: $name" }
+    }
+    # Keep notices from the exact restored runtime packs and packages.
+    $assets = Get-Content src/YubiEnroll.UI/obj/project.assets.json -Raw | ConvertFrom-Json
+    $runtimePacks = @("microsoft.netcore.app.runtime.$Runtime/$runtimeVersion", "microsoft.windowsdesktop.app.runtime.$Runtime/$runtimeVersion")
+    $packages = @($assets.libraries.PSObject.Properties.Value |
+        Where-Object type -eq 'package' | ForEach-Object path)
+    foreach ($packagePath in (($runtimePacks + $packages) | Sort-Object -Unique)) {
+        $packDir = $assets.packageFolders.PSObject.Properties.Name |
+            ForEach-Object { Join-Path $_ $packagePath } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+            Select-Object -First 1
+        if (!$packDir) { throw "Could not locate restored package $packagePath." }
+        $pack = $packagePath.Split('/')[0]
+        $notices = @(Get-ChildItem -LiteralPath $packDir -File | Where-Object { $_.Name -match '^(LICENSE|THIRD.PARTY.NOTICES)(\..+)?$' })
+        if (!$notices) {
+            if ($packagePath -in $runtimePacks) { throw "No license notices found for $packagePath." }
+            continue
+        }
+        $noticeDir = New-Item -ItemType Directory -Path "$out/app/notices/$pack"
+        $notices | Copy-Item -Destination $noticeDir.FullName
+    }
     if ($TimestampServer -and -not $SigningCertificateThumbprint) { throw 'TimestampServer requires SigningCertificateThumbprint.' }
     if ($SigningCertificateThumbprint) {
         & "$PSScriptRoot/scripts/Sign-App.ps1" -AppDirectory "$out/app" -CertificateThumbprint $SigningCertificateThumbprint -TimestampServer $TimestampServer
     }
     Copy-Item -Recurse -LiteralPath policy -Destination "$out/app/policy"
-    Compress-Archive -Path "$out/app/*" -DestinationPath "$out/PasskeyDesk-for-YubiKeys-$version-$Runtime.zip" -Force
     if ($IncludeMsi) {
         & "$PSScriptRoot/installer/New-SetupArtwork.ps1" -Destination "$out/installer-assets"
         Invoke-Dotnet build installer/PasskeyDesk.wixproj -c Release "-p:OutputPath=$out/installer"
+    } else {
+        Compress-Archive -Path "$out/app/*" -DestinationPath "$out/PasskeyDesk-for-YubiKeys-$version-$Runtime.zip" -Force
     }
 } finally { Pop-Location }

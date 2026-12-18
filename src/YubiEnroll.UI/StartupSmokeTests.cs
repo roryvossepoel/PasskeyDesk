@@ -39,7 +39,7 @@ public partial class MainWindow
                 File.WriteAllText(profilePath, "# Local CLI settings");
                 await startupPolicyView.ApplyStartupPolicyAsync(empty, () => profilePath);
                 var policyRecords = startupPolicyView._activityJournal.Read();
-                Assert(policyRecords.Count == 3 && policyRecords.Count(entry => entry.Level == "Info" && entry.Message == "Policy mode detected at startup. YubiEnroll TOML already up to date.") == 1,
+                Assert(policyRecords.Count == 3 && policyRecords.Count(entry => entry.Level == "Info" && entry.Message == "Policy mode detected at startup. Configuration file already up to date.") == 1,
                     "Synchronization records a single persisted outcome without claiming an unchanged TOML was rewritten");
             }
             finally { startupPolicyView.Close(); }
@@ -234,12 +234,13 @@ public partial class MainWindow
             }
             var terminalView = PolicySettings();
             Assert(terminalView.TenantActions.Visibility == Visibility.Visible && terminalView.ProfileActions.Visibility == Visibility.Visible
-                && terminalView.ActivityControls.IsEnabled && terminalView.RegistrationControls.IsEnabled && !terminalView.TerminalControls.IsEnabled
+                && terminalView.ActivityControls.IsEnabled && terminalView.RegistrationControls.IsEnabled
                 && terminalView.TenantTransfer.IsEnabled && terminalView.ProfileTransfer.IsEnabled && terminalView.TenantPolicyBadge.Visibility == Visibility.Collapsed
-                && !terminalView.EmbeddedTerminal, "External terminal policy locks only the terminal controls");
+                && !terminalView.EmbeddedTerminal, "A legacy terminal policy remains readable and leaves native app settings editable");
             terminalView.PreviewImport(ConfigTransfer.Export(File.ReadAllText(path)));
             Assert(terminalView.ImportButton.IsEnabled, "App-only policy allows normal configuration import");
-            Assert(terminalView.TerminalPolicyBadge.Visibility == Visibility.Visible && terminalView.StoragePolicyBadge.Visibility == Visibility.Collapsed, "Only the explicitly managed terminal shows a policy badge");
+            Assert(terminalView.PolicyNotice.Visibility == Visibility.Collapsed && terminalView.StoragePolicyBadge.Visibility == Visibility.Collapsed,
+                "A legacy terminal policy alone does not display a managed settings badge");
             terminalView.Close();
             scopedValues.Clear();
             scopedValues[@"AppSettings\Logging\Activity"] = new() { ["Enabled"] = 1, ["RetentionDays"] = 14 };
@@ -249,16 +250,14 @@ public partial class MainWindow
             logView.Show();
             logView.AppSettingsTab.IsSelected = true;
             CaptureWindow(logView, "settings-managed-logs.png");
-            Assert(!logView.ActivityControls.IsEnabled && !logView.RegistrationControls.IsEnabled && logView.StoragePolicyBadge.Visibility == Visibility.Visible && logView.TerminalPolicyBadge.Visibility == Visibility.Collapsed
-                && logView.EmbeddedChoice.IsEnabled && logView.ExternalChoice.IsEnabled, "Both managed logs share a badge while the unconfigured terminal stays editable");
-            logView.ExternalChoice.IsChecked = true;
-            logView.SaveLogSettingsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(!logView.EmbeddedTerminal && !logView.SaveLogSettingsButton.IsEnabled, "Local external-console choice can be saved alongside enforced log settings");
+            Assert(!logView.ActivityControls.IsEnabled && !logView.RegistrationControls.IsEnabled &&
+                logView.StoragePolicyBadge.Visibility == Visibility.Visible && !logView.SaveLogSettingsButton.IsEnabled,
+                "Both managed logs share a badge and do not produce pending local changes");
             logView.Close();
             scopedValues.Clear(); scopedValues[@"YubiEnroll\Tenants"] = new() { ["TenantsJson"] = "[]" };
             var tenantView = PolicySettings();
             Assert(tenantView.PolicyNotice.Visibility == Visibility.Visible && tenantView.AddTenantButton.Visibility == Visibility.Collapsed && Equals(tenantView.EditTenantButton.Content, "View tenant")
-                && tenantView.AddProfileButton.Visibility == Visibility.Visible && tenantView.TerminalControls.IsEnabled && tenantView.ActivityControls.IsEnabled,
+                && tenantView.AddProfileButton.Visibility == Visibility.Visible && tenantView.ActivityControls.IsEnabled,
                 "Empty tenant policy locks only tenant edits; profiles and all preferences remain editable");
             Assert(tenantView.TenantTransfer.Visibility == Visibility.Collapsed && tenantView.TenantPolicyBadge.Visibility == Visibility.Visible
                 && tenantView.ProfileTransfer.IsEnabled && tenantView.ProfilePolicyBadge.Visibility == Visibility.Collapsed, "Tenant badge replaces only the tenant transfer action");
@@ -612,6 +611,18 @@ public partial class MainWindow
         Assert(managerY > enrollmentY && Math.Abs((managerY - enrollmentY) - (runtimeY - managerY)) < 1,
             "Requirement rows are evenly spaced when only the first two have Download buttons");
         CaptureWindow(this, "prerequisites-missing.png");
+        var standard = Requirements.Included(false);
+        Assert(standard.Integrated && standard.EnrollmentPath.Length == 0 && standard.ManagerReady &&
+            !standard.Ready && (standard with { Administrator = true }).Ready,
+            "Bundled components leave administrator access as the startup requirement");
+        settings.SetRequirements(standard);
+        UpdateLayout();
+        Assert(settings.ComponentsHeading.Text == "Included components" && settings.EnrollmentStatus.Text == "Included" &&
+            settings.ManagerStatus.Text == "Included" && settings.ManagerInfo.Text.StartsWith("1.18.2", StringComparison.Ordinal) &&
+            settings.RuntimeStatus.Text == "Included" && settings.RuntimeVersion.Text.StartsWith("10.", StringComparison.Ordinal) &&
+            !settings.EnrollmentAction.IsVisible && !settings.ManagerAction.IsVisible,
+            "Help & About shows the integrated enrollment, Yubico SDK and .NET 10 Desktop Runtime");
+        CaptureWindow(this, "included-components.png");
         _requirements = null; _startupChecksComplete = false;
         ShowPage(OverviewPage);
     }

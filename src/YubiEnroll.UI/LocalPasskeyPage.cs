@@ -77,13 +77,8 @@ public partial class MainWindow
         try { return dialog.ShowDialog() == true ? dialog.Pin.Password : null; }
         finally { dialog.Pin.Clear(); }
     }
-    private static Task<IReadOnlyList<LocalPasskey>> RunLocalTool(ResetKey key, string pin, LocalPasskey? row)
-    {
-        var path = KeyResetService.FindExecutable();
-        if (path.Length == 0) throw new InvalidOperationException("Install YubiKey Manager CLI and refresh the connected keys.");
-        var runner = new CliRunner(path);
-        return row == null ? LocalPasskeys.ListAsync(runner, key, pin) : LocalPasskeys.RemoveAsync(runner, key, pin, row);
-    }
+    private static Task<IReadOnlyList<LocalPasskey>> RunLocalTool(ResetKey key, string pin, LocalPasskey? row) =>
+        row == null ? NativeYubiKey.ListAsync(key, pin) : NativeYubiKey.RemoveAsync(key, pin, row);
 
     private void LocalView_Click(object sender, RoutedEventArgs e)
     {

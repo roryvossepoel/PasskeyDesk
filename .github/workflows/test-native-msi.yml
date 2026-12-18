@@ -1,0 +1,89 @@
+name: Build and verify the self-contained Windows test MSI
+on:
+  push:
+    branches: [validation/native-msi]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Verify administrative templates and run Python tests
+        shell: pwsh
+        run: |
+          python scripts/generate-policy-templates.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git diff --exit-code -- policy
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_*.py'
+      - name: Run .NET tests and build the self-contained Windows MSI
+        shell: pwsh
+        run: ./build.ps1 -IncludeMsi
+      - name: Verify clean installation, startup and removal
+        shell: pwsh
+        run: |
+          $msi = (Get-Item artifacts/win-x64/installer/PasskeyDesk-0.13.0-win-x64.msi).FullName
+          ./tests/Test-MsiInstall.ps1 -Package $msi -DiagnosticsDirectory artifacts/msi-test/clean
+      - name: Verify upgrade from the published 0.12.1 MSI
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP 'PasskeyDesk-0.12.1-win-x64.msi'
+          Invoke-WebRequest 'https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.msi' -OutFile $old
+          if ((Get-FileHash -LiteralPath $old).Hash -ne '3FAD689A9B19A144F6C279668DE0EE8C6B1A880980A6841FD97DE79116F4E92A') {
+            throw 'The downloaded 0.12.1 MSI does not match the previously validated installer.'
+          }
+          $new = (Get-Item artifacts/win-x64/installer/PasskeyDesk-0.13.0-win-x64.msi).FullName
+          ./tests/Test-MsiInstall.ps1 -Package $new -PreviousPackage $old -DiagnosticsDirectory artifacts/msi-test/upgrade
+      - name: Exercise Windows workflows with synthetic fixtures
+        shell: pwsh
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP 'passkeydesk-ui-check'
+          $hostBuild = Join-Path $env:RUNNER_TEMP 'passkeydesk-test-console'
+          New-Item -ItemType Directory -Path $staging | Out-Null
+          Copy-Item artifacts/win-x64/app/* -Destination $staging -Recurse
+          dotnet publish src/YubiEnroll.ConsoleHost -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $hostBuild
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath (Join-Path $hostBuild 'PasskeyDesk.ConsoleHost.exe') -Destination $staging
+          $mock = (Resolve-Path tests/YubiEnroll.Tests/bin/Release/net10.0/YubiEnroll.Tests.exe).Path
+          $report = Join-Path $staging 'startup-smoke-test.txt'
+          $app = Start-Process -FilePath (Join-Path $staging 'PasskeyDesk.exe') -ArgumentList ('--smoke-test "' + $mock + '"') -PassThru
+          try {
+            if (!$app.WaitForExit(240000)) {
+              Stop-Process -Id $app.Id -Force
+              throw 'The Windows workflow smoke test timed out.'
+            }
+            if ($app.ExitCode -ne 0) { throw 'The Windows workflow smoke test failed.' }
+            if (!(Test-Path -LiteralPath (Join-Path $staging 'visual-checks/batch-results.png'))) { throw 'Missing batch results screenshot.' }
+          } finally {
+            if (Test-Path -LiteralPath $report) {
+              Get-Content -LiteralPath $report
+              Copy-Item -LiteralPath $report -Destination artifacts/msi-test/startup-smoke-test.txt
+            }
+            $components = Join-Path $staging 'visual-checks/included-components.png'
+            if (Test-Path -LiteralPath $components) { Copy-Item -LiteralPath $components -Destination artifacts/msi-test }
+          }
+      - name: Record the installer checksum
+        shell: pwsh
+        run: Get-FileHash -LiteralPath artifacts/win-x64/installer/PasskeyDesk-0.13.0-win-x64.msi
+      - name: Provide the MSI to the hardware tester
+        uses: actions/upload-artifact@v4
+        with:
+          name: PasskeyDesk-0.13.0-native-test-win-x64
+          path: artifacts/win-x64/installer/PasskeyDesk-0.13.0-win-x64.msi
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve installer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PasskeyDesk-native-msi-test-logs
+          path: artifacts/msi-test/
+          if-no-files-found: ignore
+          retention-days: 7

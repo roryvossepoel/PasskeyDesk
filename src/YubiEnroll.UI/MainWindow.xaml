@@ -43,18 +43,23 @@
   <Grid>
    <DockPanel x:Name="StartupPage" Visibility="Collapsed"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="44,48,44,32" MaxWidth="760">
     <TextBlock Text="Before you start" Style="{StaticResource PageTitle}"/>
-    <TextBlock x:Name="StartupSummary" Text="Checking administrator access and required software…" Foreground="{StaticResource Muted}" FontSize="16" TextWrapping="Wrap" Margin="0,12,0,28"/>
+    <TextBlock x:Name="StartupSummary" Text="Checking administrator access…" Foreground="{StaticResource Muted}" FontSize="16" TextWrapping="Wrap" Margin="0,12,0,28"/>
     <Border Style="{StaticResource Card}"><StackPanel>
      <TextBlock Text="Administrator access" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupAdminStatus" Text="Checking…" TextWrapping="Wrap" Margin="0,8,0,0"/>
      <Border Height="1" Background="#E5E8E5" Margin="0,20"/>
-     <TextBlock Text="YubiEnroll CLI" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupEnrollStatus" Text="Checking…" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     <TextBlock x:Name="StartupEnrollmentLabel" Text="Entra enrollment" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupEnrollStatus" Text="Included" TextWrapping="Wrap" Margin="0,8,0,0"/>
      <Border x:Name="StartupPolicyStep" Visibility="Collapsed" BorderBrush="#CDDADD" BorderThickness="2,0,0,0" Margin="8,12,0,0" Padding="12,0,0,0">
       <StackPanel><TextBlock Text="Organization policy" FontWeight="SemiBold"/><TextBlock x:Name="StartupPolicyStatus" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,3,0,0" AutomationProperties.LiveSetting="Polite"/></StackPanel>
      </Border>
      <Border Height="1" Background="#E5E8E5" Margin="0,20"/>
-     <TextBlock Text="YubiKey Manager CLI (ykman)" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupManagerStatus" Text="Checking…" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     <TextBlock x:Name="StartupManagerLabel" Text="Yubico YubiKey .NET SDK" Style="{StaticResource SectionTitle}"/><TextBlock x:Name="StartupManagerStatus" Text="Included" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     <StackPanel x:Name="StartupRuntimeRow">
+      <Border Height="1" Background="#E5E8E5" Margin="0,20"/>
+      <TextBlock Text=".NET Desktop Runtime" Style="{StaticResource SectionTitle}"/>
+      <TextBlock x:Name="StartupRuntimeStatus" Text="Included" TextWrapping="Wrap" Margin="0,8,0,0"/>
+     </StackPanel>
     </StackPanel></Border>
-    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,18,0,0"><Run x:Name="StartupFeedback"/><Run Text="Requirements are checked automatically when you return to this window."/></TextBlock>
+    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,18,0,0"><Run x:Name="StartupFeedback"/><Run x:Name="StartupRefreshHint"/></TextBlock>
     </StackPanel></ScrollViewer></DockPanel>
    <ScrollViewer x:Name="OverviewPage" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HomeBody" Margin="44,64,44,32" MaxWidth="900" HorizontalAlignment="Stretch">
     <TextBlock Text="What would you like to do?" Style="{StaticResource PageTitle}"/><TextBlock Text="Set up a YubiKey or manage passkeys." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="16" Margin="0,12,0,36"/>

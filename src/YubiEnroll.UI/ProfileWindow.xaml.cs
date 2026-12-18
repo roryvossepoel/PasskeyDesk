@@ -140,7 +140,7 @@ public partial class ProfileWindow : Window
             {
                 if (string.IsNullOrWhiteSpace(value)) return null;
                 if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
-                    throw new ArgumentException("Enter numeric PIN lengths (4–63), or leave empty for CLI defaults.");
+                    throw new ArgumentException("Enter PIN lengths as whole numbers between 4 and 63.");
                 return n;
             }
             var setup = new ProfileSetup(ProfileName.Text, ResetProfile.IsChecked, Number(MinimumPinLength.Text),
@@ -155,7 +155,7 @@ public partial class ProfileWindow : Window
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
         { ValidationText.Text = ex.Message; }
         catch (UnauthorizedAccessException) { ValidationText.Text = "No write access to the configuration. Check the Windows account and folder permissions."; }
-        catch (IOException) { ValidationText.Text = "Could not save. Close other YubiEnroll sessions, check folder access and reopen this window."; }
+        catch (IOException) { ValidationText.Text = "Could not save. Check folder access and reopen this window."; }
         return false;
     }
 }

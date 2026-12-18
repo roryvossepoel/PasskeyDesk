@@ -1,6 +1,8 @@
 # Third-party components
 
-YubiEnroll is a separately installed Yubico product. Optional standalone FIDO reset uses the separately installed YubiKey Manager CLI (ykman), licensed by Yubico under BSD-2-Clause: https://github.com/Yubico/yubikey-manager. Neither tool is redistributed. No Yubico executable is included in this repository or its build artifacts. This project is an independent community project, not affiliated with or endorsed by Yubico. Yubico and YubiKey are trademarks of their respective owner.
+Passkey Desk uses the Yubico YubiKey .NET SDK, including Yubico.YubiKey, Yubico.Core and Yubico.NativeShims, under Apache License 2.0. Copyright Yubico AB. See https://github.com/Yubico/Yubico.NET.SDK and the Apache License below.
+
+This project is an independent community project. Yubico and YubiKey are trademarks of their respective owner.
 
 Tomlyn 0.19.0 is used to read TOML configuration. It is licensed under BSD-2-Clause. See https://github.com/xoofx/Tomlyn and its package license.
 
@@ -13,7 +15,7 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-Microsoft .NET 10 Desktop Runtime is a separately installed prerequisite and is subject to Microsoft's license terms. The preview ZIP does not bundle the .NET runtime.
+Passkey Desk includes Microsoft .NET 10 Desktop Runtime. The runtime and Windows Desktop license texts and third-party notices supplied with the runtime packs are in the `notices` directory of the distribution.
 
 Microsoft Authentication Library for .NET (Microsoft.Identity.Client) and Microsoft.IdentityModel.Abstractions are distributed under the MIT license. See https://github.com/AzureAD/microsoft-authentication-library-for-dotnet and https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet.
 
