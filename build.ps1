@@ -51,11 +51,11 @@ try {
     if ($SigningCertificateThumbprint) {
         & "$PSScriptRoot/scripts/Sign-App.ps1" -AppDirectory "$out/app" -CertificateThumbprint $SigningCertificateThumbprint -TimestampServer $TimestampServer
     }
-    Copy-Item -Recurse -LiteralPath policy -Destination "$out/app/policy"
+    # Do not distribute production ADMX/ADML with the SDK preview.
     if ($IncludeMsi) {
         & "$PSScriptRoot/installer/New-SetupArtwork.ps1" -Destination "$out/installer-assets"
         Invoke-Dotnet build installer/PasskeyDesk.wixproj -c Release "-p:OutputPath=$out/installer"
     } else {
-        Compress-Archive -Path "$out/app/*" -DestinationPath "$out/PasskeyDesk-for-YubiKeys-$version-$Runtime.zip" -Force
+        Compress-Archive -Path "$out/app/*" -DestinationPath "$out/PasskeyDesk-SDK-Preview-$version-$Runtime.zip" -Force
     }
 } finally { Pop-Location }

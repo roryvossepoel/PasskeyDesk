@@ -1,80 +1,100 @@
-# Runs on a clean, disposable Windows runner. The optional previous MSI tests a real major upgrade.
+# Windows CI only. Validates that SDK Preview coexists with the published 0.12.1 MSI.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Package,
     [string]$PreviousPackage,
-    [string]$DiagnosticsDirectory = (Join-Path $env:TEMP 'PasskeyDesk-msi-tests')
+    [string]$DiagnosticsDirectory = (Join-Path $env:TEMP 'PasskeyDesk-preview-msi-tests')
 )
 $ErrorActionPreference = 'Stop'
-$directory = Join-Path $env:ProgramFiles 'Passkey Desk'
-$shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Passkey Desk.lnk'
+$previewDirectory = Join-Path $env:ProgramFiles 'Passkey Desk SDK Preview'
+$legacyDirectory = Join-Path $env:ProgramFiles 'Passkey Desk'
+$previewShortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Passkey Desk SDK Preview.lnk'
+$legacyShortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Passkey Desk.lnk'
 $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
 $fixtureHashes = @{}
+$legacyExeHash = $null
 [xml]$metadata = Get-Content -Raw (Join-Path $PSScriptRoot '../Directory.Build.props')
 $expected = $metadata.Project.PropertyGroup
+if ($expected.Product -ne 'Passkey Desk SDK Preview') { throw 'Refusing to test a production-named installer as the preview.' }
 
-function Get-ProductRegistration {
-    Get-ItemProperty "$uninstallKey\*" | Where-Object { $_.DisplayName -eq $expected.Product }
+function Get-Registration([string]$name) {
+    @(Get-ItemProperty "$uninstallKey\*" | Where-Object { $_.DisplayName -eq $name })
 }
-
 function Invoke-Installer([string]$Action, [string]$Path, [string]$LogName) {
     $logPath = Join-Path $DiagnosticsDirectory $LogName
-    $result = Start-Process msiexec.exe -ArgumentList "$Action `"$Path`" /qn /norestart /l*v `"$logPath`"" -PassThru -Wait
-    if ($result.ExitCode -notin 0, 3010) { throw "msiexec $Action returned $($result.ExitCode). See $logPath." }
+    $argsText = @($Action, ('"{0}"' -f $Path), '/qn', '/norestart', '/l*v', ('"{0}"' -f $logPath)) -join ' '
+    $result = Start-Process msiexec.exe -ArgumentList $argsText -PassThru -Wait
+    if ($result.ExitCode -notin 0,3010) { throw "msiexec $Action returned $($result.ExitCode). See $logPath." }
 }
-
-function Assert-AppNotInstalled {
-    if ((Test-Path -LiteralPath $directory) -or (Test-Path -LiteralPath $shortcut) -or (Get-ProductRegistration)) {
-        throw 'Passkey Desk app files, shortcut or uninstall registration are present.'
+function Assert-PreviewAbsent {
+    if ((Test-Path -LiteralPath $previewDirectory) -or (Test-Path -LiteralPath $previewShortcut) -or
+        (Get-Registration $expected.Product).Count -ne 0) {
+        throw 'SDK Preview installation files, shortcut or uninstall registration are still present.'
     }
 }
-
+function Assert-LegacyPreserved {
+    if (!$PreviousPackage) { return }
+    $legacy = @(Get-Registration 'Passkey Desk for YubiKeys')
+    $exe = Join-Path $legacyDirectory 'PasskeyDesk.exe'
+    if ($legacy.Count -ne 1 -or $legacy[0].DisplayVersion -ne '0.12.1' -or
+        !(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $legacyShortcut -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $exe).Hash -ne $legacyExeHash) {
+        throw 'The preview installation or uninstallation changed the published 0.12.1 application.'
+    }
+    foreach ($path in $fixtureHashes.Keys) {
+        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $path).Hash -ne $fixtureHashes[$path]) {
+            throw "SDK Preview modified production per-user data: $path"
+        }
+    }
+}
 function Assert-Payload {
-    $exe = Get-Item -LiteralPath (Join-Path $directory 'PasskeyDesk.exe')
+    $exe = Get-Item -LiteralPath (Join-Path $previewDirectory 'PasskeyDesk.exe')
     foreach ($path in @('hostfxr.dll', 'coreclr.dll', 'PresentationFramework.dll', 'PasskeyDesk.runtimeconfig.json',
-        'Yubico.YubiKey.dll', 'Yubico.Core.dll', 'Yubico.NativeShims.dll', 'e_sqlite3.dll',
-        'policy/PasskeyDesk.admx', 'policy/en-US/PasskeyDesk.adml')) {
-        if (!(Test-Path -LiteralPath (Join-Path $directory $path) -PathType Leaf)) { throw "Missing installed file: $path" }
+        'Yubico.YubiKey.dll', 'Yubico.Core.dll', 'Yubico.NativeShims.dll', 'e_sqlite3.dll')) {
+        if (!(Test-Path -LiteralPath (Join-Path $previewDirectory $path) -PathType Leaf)) {
+            throw "Missing installed SDK Preview file: $path"
+        }
     }
     foreach ($name in @('yubienroll.exe', 'ykman.exe', 'PasskeyDesk.ConsoleHost.exe')) {
-        if (Get-ChildItem -LiteralPath $directory -Filter $name -Recurse -File) { throw "Unexpected CLI payload: $name" }
+        if (Get-ChildItem -LiteralPath $previewDirectory -Filter $name -Recurse -File) { throw "Unexpected CLI payload: $name" }
+    }
+    if (Test-Path -LiteralPath (Join-Path $previewDirectory 'policy/PasskeyDesk.admx')) {
+        throw 'SDK Preview must not distribute the production administrative template.'
     }
     foreach ($pack in @('microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdesktop.app.runtime.win-x64')) {
-        $license = Get-ChildItem -LiteralPath (Join-Path $directory "notices/$pack") -File |
+        $license = Get-ChildItem -LiteralPath (Join-Path $previewDirectory "notices/$pack") -File |
             Where-Object { $_.Name -match '^LICENSE(\..+)?$' }
         if (!$license) { throw "Missing installed license for $pack." }
     }
-
-    $runtimeOptions = (Get-Content -LiteralPath (Join-Path $directory 'PasskeyDesk.runtimeconfig.json') -Raw | ConvertFrom-Json).runtimeOptions
+    $runtimeOptions = (Get-Content -LiteralPath (Join-Path $previewDirectory 'PasskeyDesk.runtimeconfig.json') -Raw | ConvertFrom-Json).runtimeOptions
     if ($runtimeOptions.framework -or $runtimeOptions.frameworks) { throw 'Installed app depends on a shared .NET runtime.' }
-    foreach ($framework in @('Microsoft.NETCore.App', 'Microsoft.WindowsDesktop.App')) {
+    foreach ($framework in @('Microsoft.NETCore.App','Microsoft.WindowsDesktop.App')) {
         $included = @($runtimeOptions.includedFrameworks | Where-Object Name -eq $framework)
         if ($included.Count -ne 1 -or $included[0].version -ne $expected.BundledRuntimeVersion) {
             throw "Incorrect bundled framework: $framework."
         }
     }
-
-    if (!(Test-Path -LiteralPath $shortcut)) { throw 'Missing all-users Start menu shortcut.' }
-    $registration = @(Get-ProductRegistration)
+    if (!(Test-Path -LiteralPath $previewShortcut)) { throw 'Missing SDK Preview Start menu shortcut.' }
+    $registration = @(Get-Registration $expected.Product)
     if ($registration.Count -ne 1 -or $registration[0].Publisher -ne $expected.Company -or
         $registration[0].DisplayVersion -ne $expected.Version -or
         !$registration[0].UninstallString -or $registration[0].DisplayIcon -ne ('"{0}",0' -f $exe.FullName)) {
-        throw 'Programs and Features metadata does not match the application release metadata.'
+        throw 'Preview Programs and Features metadata does not match the application release metadata.'
     }
 }
-
 function Assert-SmokeTest {
     $smokeReport = Join-Path $env:TEMP 'PasskeyDesk-native-smoke.txt'
     if (Test-Path -LiteralPath $smokeReport) { Remove-Item -LiteralPath $smokeReport }
-    $app = Start-Process -FilePath (Join-Path $directory 'PasskeyDesk.exe') -ArgumentList '--native-smoke-test' -PassThru
+    $app = Start-Process -FilePath (Join-Path $previewDirectory 'PasskeyDesk.exe') -ArgumentList '--native-smoke-test' -PassThru
     try {
         if (!$app.WaitForExit(90000)) {
             Stop-Process -Id $app.Id -Force
             $app.WaitForExit()
-            throw 'The installed app did not complete its native startup check within 90 seconds.'
+            throw 'The SDK Preview native startup check timed out.'
         }
         if ($app.ExitCode -ne 0 -or !(Test-Path -LiteralPath $smokeReport -PathType Leaf)) {
-            throw "The installed app's native startup check failed with exit code $($app.ExitCode)."
+            throw "SDK Preview native startup check failed with exit code $($app.ExitCode)."
         }
     } finally {
         if (Test-Path -LiteralPath $smokeReport) {
@@ -82,18 +102,17 @@ function Assert-SmokeTest {
         }
     }
 }
-
-function Initialize-UpgradeFixtures {
+function Initialize-LegacyFixtures {
     $settingsDir = Join-Path $env:LOCALAPPDATA 'Passkey Desk/Settings'
     $configDir = Join-Path $env:APPDATA 'Yubico/yubienroll'
     $settings = Join-Path $settingsDir 'settings.json'
     $config = Join-Path $configDir 'yubienroll.toml'
     foreach ($path in @($settings, $config)) {
-        if (Test-Path -LiteralPath $path) { throw "The upgrade test requires a clean user profile: $path exists." }
+        if (Test-Path -LiteralPath $path) { throw "Side-by-side test requires a clean user profile: $path exists." }
     }
     New-Item -ItemType Directory -Force -Path $settingsDir, $configDir | Out-Null
     @{
-        Storage = @{ BaseFolder = (Join-Path $env:TEMP 'Passkey Desk upgrade logs'); RetentionDays = 17 }
+        Storage = @{ BaseFolder = (Join-Path $env:TEMP 'Passkey Desk legacy logs'); RetentionDays = 17 }
         SaveActivity = $true
         SaveRegistrations = $true
         SavePins = $false
@@ -116,44 +135,33 @@ random_pin = false
 '@ | Set-Content -LiteralPath $config -Encoding utf8
     foreach ($path in @($settings, $config)) { $fixtureHashes[$path] = (Get-FileHash -LiteralPath $path).Hash }
 }
-
-function Assert-UpgradeFixtures {
-    foreach ($path in $fixtureHashes.Keys) {
-        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path).Hash -ne $fixtureHashes[$path]) {
-            throw "Upgrade or removal modified user settings: $path."
-        }
-    }
-}
-
-Assert-AppNotInstalled
+Assert-PreviewAbsent
 New-Item -ItemType Directory -Path $DiagnosticsDirectory -Force | Out-Null
 try {
     if ($PreviousPackage) {
-        Invoke-Installer '/i' $PreviousPackage 'install-previous.log'
-        $previous = @(Get-ProductRegistration)
-        if ($previous.Count -ne 1 -or $previous[0].DisplayVersion -ne '0.12.1') { throw 'Expected the original 0.12.1 installation.' }
-        Initialize-UpgradeFixtures
+        if ((Get-Registration 'Passkey Desk for YubiKeys').Count -ne 0 -or
+            (Test-Path -LiteralPath $legacyDirectory)) { throw 'Legacy MSI must not be preinstalled on CI runner.' }
+        Invoke-Installer '/i' $PreviousPackage 'install-legacy.log'
+        $legacyExeHash = (Get-FileHash -LiteralPath (Join-Path $legacyDirectory 'PasskeyDesk.exe')).Hash
+        Initialize-LegacyFixtures
+        Assert-LegacyPreserved
     }
-    Invoke-Installer '/i' $Package 'install-current.log'
+    Invoke-Installer '/i' $Package 'install-preview.log'
     Assert-Payload
-    Assert-UpgradeFixtures
+    Assert-LegacyPreserved
     Assert-SmokeTest
-    Assert-UpgradeFixtures
+    Assert-LegacyPreserved
 } finally {
-    $installed = @(Get-ProductRegistration)
-    if ($installed.DisplayVersion -contains $expected.Version) {
-        Invoke-Installer '/x' $Package 'uninstall-current.log'
+    if ((Get-Registration $expected.Product).Count -gt 0) {
+        Invoke-Installer '/x' $Package 'uninstall-preview.log'
     }
-    if ($PreviousPackage -and $installed.DisplayVersion -contains '0.12.1') {
-        Invoke-Installer '/x' $PreviousPackage 'uninstall-previous.log'
+    Assert-PreviewAbsent
+    Assert-LegacyPreserved
+    if ($PreviousPackage -and (Get-Registration 'Passkey Desk for YubiKeys').Count -gt 0) {
+        Invoke-Installer '/x' $PreviousPackage 'uninstall-legacy.log'
     }
-    try {
-        Assert-UpgradeFixtures
-    } finally {
-        foreach ($path in $fixtureHashes.Keys) {
-            if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
-        }
+    foreach ($path in $fixtureHashes.Keys) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
     }
 }
-Assert-AppNotInstalled
-Write-Host "Verified installation, startup and removal of the self-contained MSI. Upgrade tested: $([bool]$PreviousPackage)."
+Write-Host "Verified isolated SDK Preview MSI and coexistence with legacy 0.12.1: $([bool]$PreviousPackage)."

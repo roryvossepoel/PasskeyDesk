@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>0.13.0</Version>
     <BundledRuntimeVersion>10.0.16</BundledRuntimeVersion>
-    <Product>Passkey Desk for YubiKeys</Product>
+    <Product>Passkey Desk SDK Preview</Product>
     <Company>Rory Vossepoel</Company>
   </PropertyGroup>
 </Project>
