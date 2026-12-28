@@ -36,7 +36,6 @@
       <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\**">
         <Exclude Files="$(PayloadDir)\PasskeyDesk.exe" />
         <Exclude Files="$(PayloadDir)\e_sqlite3.dll" />
-        <Exclude Files="$(PayloadDir)\policy\**" />
       </Files>
       <!-- Preview deliberately does not install production ADMX/ADML policy templates. -->
     </Feature>
