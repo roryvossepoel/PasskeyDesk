@@ -167,7 +167,7 @@ public static class ConfigFileWriter
     {
         ConfigReader.Parse(result);
         var path = System.IO.Path.GetFullPath(expected.Path);
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        ConfigReader.EnsureWritableDirectory(path);
         // Cooperating GUI writers cannot race; external CLI sessions must still be closed.
         using var writeLock = new FileStream(path + ".ui.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var current = ConfigSnapshot.Read(path);

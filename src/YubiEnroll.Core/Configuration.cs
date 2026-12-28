@@ -1,4 +1,7 @@
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Runtime.Versioning;
 using System.Text;
 using Tomlyn;
 using Tomlyn.Model;
@@ -16,12 +19,53 @@ public sealed record Configuration(string Path, string ActiveProvider, IReadOnly
 
 public static class ConfigReader
 {
-    public static string FindPath(string? appDataOverride = null)
+    // Never use YubiEnroll's per-user TOML. An explicit override provides an isolated
+    // test root without touching the actual Windows machine configuration.
+    private const string PreviewFolder = "PasskeyDesk-SDK-Preview";
+    public static string SharedDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PreviewFolder);
+    public static string FindPath(string? appDataOverride = null) =>
+        Path.Combine(appDataOverride == null ? SharedDirectory : Path.Combine(appDataOverride, PreviewFolder),
+            "passkeydesk.toml");
+
+    // EPM virtual administrator accounts must not resolve a different Windows profile.
+    // Preview TOML is writable only by administrators/SYSTEM and readable by local users.
+    public static void EnsureWritableDirectory(string path)
     {
-        var appData = appDataOverride ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        string[] paths = [System.IO.Path.Combine(appData, "Yubico", "yubienroll", "yubienroll.toml"),
-            System.IO.Path.Combine(appData, "yubienroll", "yubienroll.toml")];
-        return paths.FirstOrDefault(File.Exists) ?? paths[0];
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))
+            ?? throw new InvalidOperationException("Invalid configuration path.");
+        if (!OperatingSystem.IsWindows() ||
+            !string.Equals(Path.TrimEndingDirectorySeparator(directory),
+                Path.TrimEndingDirectorySeparator(SharedDirectory), StringComparison.OrdinalIgnoreCase))
+        {
+            Directory.CreateDirectory(directory);
+            return;
+        }
+        EnsureSharedDirectory(directory);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void EnsureSharedDirectory(string directory)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+            throw new UnauthorizedAccessException("Run Passkey Desk SDK Preview elevated to edit shared configuration.");
+        var info = new DirectoryInfo(directory);
+        if (info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("The shared configuration directory cannot be a symbolic link.");
+        var acl = new DirectorySecurity();
+        acl.SetAccessRuleProtection(true, false);
+        var inheritance = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        foreach (var sid in new[] {
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
+            acl.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                inheritance, PropagationFlags.None, AccessControlType.Allow));
+        acl.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+            FileSystemRights.ReadAndExecute, inheritance, PropagationFlags.None, AccessControlType.Allow));
+        if (info.Exists) info.SetAccessControl(acl);
+        else info.Create(acl);
     }
 
     public static Configuration Read(string path) => Parse(File.ReadAllText(path), path);
