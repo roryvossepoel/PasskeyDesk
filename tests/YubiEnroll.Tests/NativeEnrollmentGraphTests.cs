@@ -24,7 +24,7 @@ internal static class NativeEnrollmentGraphTests
     private static HttpResponseMessage Reply(HttpStatusCode code, string json) =>
         new(code) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-    private static string Fixture(Clock clock, string relyingPartyId = "login.microsoftonline.com") => $"""
+    private static string Fixture(Clock clock, string relyingPartyId = "login.microsoftonline.com") => $$"""
         {
             "challengeTimeoutDateTime": "{{clock.Now.AddMinutes(6):O}}",
             "publicKey": {
@@ -132,7 +132,7 @@ internal static class NativeEnrollmentGraphTests
                 json.RootElement.GetProperty("type").GetString() == "webauthn.create" &&
                 json.RootElement.GetProperty("challenge").GetString() == Challenge,
                 "Alternative Entra RP uses the matching WebAuthn origin in the Graph submission");
-            return Reply(HttpStatusCode.Created, "{\\"id\\":\\"alternate-method\\"}");
+            return Reply(HttpStatusCode.Created, """{"id":"alternate-method"}""");
         })))
         {
             var alternateGraph = new NativeEnrollmentGraph(alternateHttp, tenant, token, clock);
