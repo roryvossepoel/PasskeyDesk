@@ -24,7 +24,7 @@ internal static class RegistrationJournalTests
             MeasureLogVolume(root + "-volume", record, check);
             var localAppData = Path.Combine(root, "LocalAppData");
             var journal = new RegistrationJournal(preferences, localAppData);
-            check(journal.Preferences.Directory == Path.Combine(localAppData, "Passkey Desk", "Logs", "RegistrationLog") && !journal.Preferences.SaveGeneratedPin,
+            check(journal.Preferences.Directory == Path.Combine(localAppData, "Passkey Desk SDK Preview", "Logs", "RegistrationLog") && !journal.Preferences.SaveGeneratedPin,
                 "A fresh account uses its local app data folder without opting into PIN storage");
             check(!journal.Preferences.Enabled && journal.Begin(record) == null && !Directory.Exists(root), "Logging is opt-in and writes no user data when disabled");
             var retainFolder = Path.Combine(root, "retention");
