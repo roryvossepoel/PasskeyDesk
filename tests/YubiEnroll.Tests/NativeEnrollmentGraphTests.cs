@@ -174,6 +174,35 @@ internal static class NativeEnrollmentGraphTests
                 "Graph challenge is normalized without changing the bytes hashed for WebAuthn");
         }
 
+        // A server-generated challenge can exceed the old 1 KiB application limit.
+        // Confirm that both the CTAP hash and the Graph POST preserve every byte.
+        foreach (var length in new[] { 1025, 4096, 65536 })
+        {
+            var longChallenge = Convert.ToBase64String(Enumerable.Range(0, length)
+                .Select(i => (byte)(i % 251)).ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var longFixture = fixture.Replace(Challenge, longChallenge);
+            byte[]? hash = null;
+            using var longHttp = new HttpClient(new Handler(async (request, ct) =>
+            {
+                if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, longFixture);
+                using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
+                var encoded = body.RootElement.GetProperty("publicKeyCredential")
+                    .GetProperty("response").GetProperty("clientDataJSON").GetString()!;
+                var data = encoded.Replace('-', '+').Replace('_', '/');
+                var bytes = Convert.FromBase64String(data.PadRight((data.Length + 3) / 4 * 4, '='));
+                using var clientJson = JsonDocument.Parse(bytes);
+                check(clientJson.RootElement.GetProperty("challenge").GetString() == longChallenge &&
+                    hash is { Length: 32 } && SHA256.HashData(bytes).SequenceEqual(hash),
+                    "Long Graph challenge and authenticator hash survive registration without truncation");
+                return Reply(HttpStatusCode.Created, """{"id":"long-challenge-method"}""");
+            }));
+            var longGraph = new NativeEnrollmentGraph(longHttp, tenant, token, clock);
+            var longOptions = await longGraph.GetCreationOptionsAsync(person, Upn, default);
+            hash = longOptions.ClientDataHash;
+            check(hash.Length == 32 && await longGraph.RegisterAsync(longOptions, credential, "", default) == "long-challenge-method",
+                "Registration supports the full challenge length " + length);
+        }
+
         foreach (var (wire, reason) in new[]
         {
             (Challenge + "=", "incorrect padding"),
@@ -182,7 +211,8 @@ internal static class NativeEnrollmentGraphTests
             (Challenge.Insert(2, " "), "whitespace"),
             ("A", "impossible encoded length"),
             ("AQID", "short challenge"),
-            (new string('A', 1370), "oversized challenge"),
+            (new string('A', 87385), "oversized encoded challenge"),
+            (Convert.ToBase64String(new byte[65537]).TrimEnd('='), "oversized decoded challenge"),
             (Challenge[..^1] + "x", "noncanonical trailing bits"),
             (urlChallenge[..1].Replace('-', '+') + urlChallenge[1..], "mixed alphabets")
         })

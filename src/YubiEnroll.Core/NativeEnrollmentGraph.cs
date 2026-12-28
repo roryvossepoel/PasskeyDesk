@@ -90,6 +90,10 @@ public sealed class NativeEnrollmentGraph
     // An unrecognized RP must never reach the YubiKey or influence clientDataJSON.
     internal const string EntraRelyingParty = "login.microsoftonline.com";
     internal const string AlternateEntraRelyingParty = "login.microsoft.com";
+    // Graph challenges are opaque server data, not CTAP credential IDs. WebAuthn
+    // hashes the clientDataJSON to 32 bytes before passing it to the authenticator.
+    // Keep an explicit resource bound without imposing a 1 KiB protocol limit.
+    private const int MaxChallengeBytes = 64 * 1024;
     private const int MaxCredentialIdBytes = 1023;
     private const int MaxAttestationBytes = 128 * 1024;
     private static readonly JsonDocumentOptions Options = new() { AllowDuplicateProperties = false };
@@ -331,9 +335,9 @@ public sealed class NativeEnrollmentGraph
 
     private static string DecodeChallenge(string text)
     {
-        const int maxEncodedLength = ((1024 + 2) / 3) * 4;
+        const int maxEncodedLength = ((MaxChallengeBytes + 2) / 3) * 4;
         if (text.Length > maxEncodedLength)
-            throw InvalidOptions("Invalid challenge encoding (encoded length exceeds limit).");
+            throw InvalidOptions($"Invalid challenge encoding (encoded length {text.Length} exceeds limit {maxEncodedLength}).");
 
         var unpadded = text.TrimEnd('=');
         var padding = text.Length - unpadded.Length;
@@ -352,12 +356,12 @@ public sealed class NativeEnrollmentGraph
         try
         {
             // Preserve byte bounds and canonical bit checks in the existing strict decoder.
-            return Encode(Decode(canonical, 16, 1024, "challenge"));
+            return Encode(Decode(canonical, 16, MaxChallengeBytes, "challenge"));
         }
         catch (InvalidDataException)
         {
             // Diagnostics must not include the challenge or other registration data.
-            throw InvalidOptions($"Invalid challenge encoding (encoded length {text.Length}; decoded length out of range or noncanonical bits).");
+            throw InvalidOptions($"Invalid challenge encoding (encoded length {text.Length}; decoded length outside 16–{MaxChallengeBytes} bytes or noncanonical bits).");
         }
     }
 
