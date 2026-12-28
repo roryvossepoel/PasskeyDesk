@@ -25,13 +25,14 @@ public sealed class NativeEnrollmentOptions
     private int _submitted;
 
     internal NativeEnrollmentOptions(NativeEnrollmentGraph owner, TimeProvider clock, Guid userObjectId,
-        string relyingPartyName, string userName, string userDisplayName, byte[] userHandle, byte[] clientDataJson,
+        string relyingPartyId, string relyingPartyName, string userName, string userDisplayName, byte[] userHandle, byte[] clientDataJson,
         int[] algorithms, IReadOnlyList<byte[]> excludedCredentialIds, string attestation,
         bool residentKeyRequired, bool userVerificationRequired, DateTimeOffset expiresAt)
     {
         Owner = owner;
         _clock = clock;
         UserObjectId = userObjectId;
+        RelyingPartyId = relyingPartyId;
         RelyingPartyName = relyingPartyName;
         UserName = userName;
         UserDisplayName = userDisplayName;
@@ -50,7 +51,7 @@ public sealed class NativeEnrollmentOptions
     internal ReadOnlyMemory<byte> ClientDataJson { get; }
     public Guid TenantId => Owner.TenantId;
     public Guid UserObjectId { get; }
-    public string RelyingPartyId => NativeEnrollmentGraph.EntraRelyingParty;
+    public string RelyingPartyId { get; }
     public string RelyingPartyName { get; }
     public string UserName { get; }
     public string UserDisplayName { get; }
@@ -85,8 +86,10 @@ public sealed class NativeEnrollmentOptions
 /// <summary>Registers a key with Graph v1.0 using the delegated session selected at Connect.</summary>
 public sealed class NativeEnrollmentGraph
 {
+    // Graph v1.0 examples use the first RP; Microsoft's RP entity documentation also uses the second.
+    // An unrecognized RP must never reach the YubiKey or influence clientDataJSON.
     internal const string EntraRelyingParty = "login.microsoftonline.com";
-    private const string EntraOrigin = "https://" + EntraRelyingParty;
+    internal const string AlternateEntraRelyingParty = "login.microsoft.com";
     private const int MaxCredentialIdBytes = 1023;
     private const int MaxAttestationBytes = 128 * 1024;
     private static readonly JsonDocumentOptions Options = new() { AllowDuplicateProperties = false };
@@ -218,7 +221,8 @@ public sealed class NativeEnrollmentGraph
 
         var key = Property(root, "publicKey", JsonValueKind.Object);
         var relyingParty = Property(key, "rp", JsonValueKind.Object);
-        if (!Text(relyingParty, "id").Equals(EntraRelyingParty, StringComparison.Ordinal))
+        var relyingPartyId = Text(relyingParty, "id");
+        if (relyingPartyId is not (EntraRelyingParty or AlternateEntraRelyingParty))
             throw InvalidOptions("The relying party is not Microsoft Entra.");
         var account = Property(key, "user", JsonValueKind.Object);
         var userName = Text(account, "name");
@@ -231,7 +235,7 @@ public sealed class NativeEnrollmentGraph
         {
             type = "webauthn.create",
             challenge,
-            origin = EntraOrigin,
+            origin = "https://" + relyingPartyId,
             crossOrigin = false
         });
 
@@ -257,7 +261,7 @@ public sealed class NativeEnrollmentGraph
                 extensions.EnumerateObject().Any(field => field.Name != "@odata.type" && field.Value.ValueKind != JsonValueKind.Null)))
             throw InvalidOptions("An unsupported WebAuthn extension was requested.");
 
-        return new(this, _clock, user, Text(relyingParty, "name"), userName, OptionalText(account, "displayName") ?? userName,
+        return new(this, _clock, user, relyingPartyId, Text(relyingParty, "name"), userName, OptionalText(account, "displayName") ?? userName,
             Decode(Text(account, "id"), 1, 64, "user handle"), clientDataJson, algorithms, excluded,
             attestation, residentKeyRequired, userVerificationRequired, expiresAt);
     }

@@ -24,11 +24,11 @@ internal static class NativeEnrollmentGraphTests
     private static HttpResponseMessage Reply(HttpStatusCode code, string json) =>
         new(code) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-    private static string Fixture(Clock clock) => $$"""
+    private static string Fixture(Clock clock, string relyingPartyId = "login.microsoftonline.com") => $"""
         {
             "challengeTimeoutDateTime": "{{clock.Now.AddMinutes(6):O}}",
             "publicKey": {
-                "rp": {"id": "login.microsoftonline.com", "name": "Microsoft"},
+                "rp": {"id": "{{relyingPartyId}}", "name": "Microsoft"},
                 "user": {"id": "AQID", "name": "{{Upn}}", "displayName": "Alex Example"},
                 "challenge": "{{Challenge}}",
                 "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -8}],
@@ -83,6 +83,7 @@ internal static class NativeEnrollmentGraphTests
         var graph = new NativeEnrollmentGraph(http, tenant, token, clock);
         var options = await graph.GetCreationOptionsAsync(person, "ALEX@example.test", default);
         check(options.TenantId == tenant && options.UserObjectId == person && options.UserName == Upn &&
+            options.RelyingPartyId == "login.microsoftonline.com" &&
             options.ExpiresAt == clock.Now.AddMinutes(5) && options.Attestation == "direct" &&
             options.ResidentKeyRequired && options.UserVerificationRequired &&
             options.Algorithms.SequenceEqual([-7, -8]) && options.UserHandle.SequenceEqual(new byte[] { 1, 2, 3 }) &&
@@ -115,10 +116,41 @@ internal static class NativeEnrollmentGraphTests
         check(calls.SequenceEqual(["GET", "POST", "GET"]), "Expired options cannot trigger Entra registration");
         clock.Now = clock.Now.AddMinutes(-5);
 
+        // Microsoft also documents login.microsoft.com as an Entra relying-party ID.
+        // Confirm that both the authenticator RP and the data submitted to Graph use that exact ID.
+        var alternateFixture = Fixture(clock, "login.microsoft.com");
+        using (var alternateHttp = new HttpClient(new Handler(async (request, ct) =>
+        {
+            if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, alternateFixture);
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
+            var clientData = body.RootElement.GetProperty("publicKeyCredential")
+                .GetProperty("response").GetProperty("clientDataJSON").GetString()!;
+            var data = clientData.Replace('-', '+').Replace('_', '/');
+            var bytes = Convert.FromBase64String(data.PadRight((data.Length + 3) / 4 * 4, '='));
+            using var json = JsonDocument.Parse(bytes);
+            check(json.RootElement.GetProperty("origin").GetString() == "https://login.microsoft.com" &&
+                json.RootElement.GetProperty("type").GetString() == "webauthn.create" &&
+                json.RootElement.GetProperty("challenge").GetString() == Challenge,
+                "Alternative Entra RP uses the matching WebAuthn origin in the Graph submission");
+            return Reply(HttpStatusCode.Created, "{\\"id\\":\\"alternate-method\\"}");
+        })))
+        {
+            var alternateGraph = new NativeEnrollmentGraph(alternateHttp, tenant, token, clock);
+            var alternateOptions = await alternateGraph.GetCreationOptionsAsync(person, Upn, default);
+            check(alternateOptions.RelyingPartyId == "login.microsoft.com" &&
+                alternateOptions.RelyingPartyName == "Microsoft",
+                "Alternative Entra RP reaches the native YubiKey credential options");
+            check(await alternateGraph.RegisterAsync(alternateOptions, credential, "Office key", default) == "alternate-method",
+                "Alternative Entra RP completes the Graph registration request");
+        }
+
         foreach (var (badFixture, reason) in new[]
         {
             (fixture.Replace(Upn, "another@example.test"), "user"),
             (fixture.Replace("login.microsoftonline.com", "example.test"), "relying party"),
+            (Fixture(clock, "login.microsoft.com.attacker.example"), "lookalike relying party"),
+            (Fixture(clock, "sub.login.microsoft.com"), "unrecognized Entra subdomain"),
+            (Fixture(clock, "login.microsoftonline.com.attacker.example"), "Microsoft login domain suffix attack"),
             (fixture.Replace(Challenge, "*"), "challenge"),
             (fixture.Replace("AQID", "AQID="), "user handle"),
             (fixture.Replace("\"attestation\": \"direct\"", "\"attestation\": \"unknown\""), "attestation"),
