@@ -34,7 +34,8 @@ internal static class PolicyTemplateFixture
         var policies = defs.Descendants(ns + "policy").ToArray();
         foreach (var p in policies)
         {
-            var prefix = DeskPolicy.RegistryPath + @"\";
+            // The archived production ADMX stays under its original namespace; the SDK Preview does not ship it.
+            var prefix = @"SOFTWARE\Policies\PasskeyDesk\";
             var key = A(p,"key");
             if (A(p,"class") != "Machine" || !key.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) || key.Length == prefix.Length)
                 throw new InvalidDataException("Unexpected registry location");
