@@ -235,7 +235,7 @@ public sealed class NativeEnrollmentGraph
 
         // Graph documents unpadded Base64URL. Also tolerate structurally valid legacy
         // Base64/padded responses, but sign the canonical WebAuthn Base64URL representation.
-        var challenge = DecodeChallenge(Text(key, "challenge"));
+        var challenge = Encode(DecodeGraphBinary(Text(key, "challenge"), 16, MaxChallengeBytes, "challenge"));
         var clientDataJson = JsonSerializer.SerializeToUtf8Bytes(new
         {
             type = "webauthn.create",
@@ -253,7 +253,7 @@ public sealed class NativeEnrollmentGraph
             foreach (var item in exclusions.EnumerateArray())
             {
                 if (Text(item, "type") != "public-key") throw InvalidOptions("Unexpected excluded credential type.");
-                excluded.Add(Decode(Text(item, "id"), 1, MaxCredentialIdBytes, "excluded credential"));
+                excluded.Add(DecodeGraphBinary(Text(item, "id"), 1, MaxCredentialIdBytes, "excluded credential"));
             }
         }
 
@@ -267,7 +267,7 @@ public sealed class NativeEnrollmentGraph
             throw InvalidOptions("An unsupported WebAuthn extension was requested.");
 
         return new(this, _clock, user, relyingPartyId, Text(relyingParty, "name"), userName, OptionalText(account, "displayName") ?? userName,
-            Decode(Text(account, "id"), 1, 64, "user handle"), clientDataJson, algorithms, excluded,
+            DecodeGraphBinary(Text(account, "id"), 1, 64, "user handle"), clientDataJson, algorithms, excluded,
             attestation, residentKeyRequired, userVerificationRequired, expiresAt);
     }
 
@@ -333,11 +333,14 @@ public sealed class NativeEnrollmentGraph
     private static string Encode(ReadOnlySpan<byte> bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    private static string DecodeChallenge(string text)
+    // Graph's binary fields use Base64URL. Valid standard Base64 and correctly
+    // padded variants carry the same bytes; decode all of these fields consistently.
+    // Keep field-specific bounds, canonical pad-bit checks and fail closed on malformed data.
+    private static byte[] DecodeGraphBinary(string text, int minLength, int maxLength, string field)
     {
-        const int maxEncodedLength = ((MaxChallengeBytes + 2) / 3) * 4;
+        var maxEncodedLength = ((maxLength + 2) / 3) * 4;
         if (text.Length > maxEncodedLength)
-            throw InvalidOptions($"Invalid challenge encoding (encoded length {text.Length} exceeds limit {maxEncodedLength}).");
+            throw InvalidOptions($"Invalid {field} encoding (encoded length {text.Length} exceeds limit {maxEncodedLength}).");
 
         var unpadded = text.TrimEnd('=');
         var padding = text.Length - unpadded.Length;
@@ -345,43 +348,30 @@ public sealed class NativeEnrollmentGraph
         var hasStandardAlphabet = unpadded.Contains('+') || unpadded.Contains('/');
         if (unpadded.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '+' or '/')) ||
             (hasUrlAlphabet && hasStandardAlphabet))
-            throw InvalidOptions("Invalid challenge encoding (unexpected or mixed alphabet).");
+            throw InvalidOptions($"Invalid {field} encoding (encoded length {text.Length}; unexpected or mixed alphabet).");
 
         var remainder = unpadded.Length % 4;
         var expectedPadding = (4 - remainder) % 4;
         if (remainder == 1 || (padding != 0 && (expectedPadding == 0 || padding != expectedPadding)))
-            throw InvalidOptions("Invalid challenge encoding (invalid padding or encoded length).");
+            throw InvalidOptions($"Invalid {field} encoding (encoded length {text.Length}; invalid padding).");
 
         var canonical = unpadded.Replace('+', '-').Replace('/', '_');
+        byte[] bytes;
         try
         {
-            // Preserve byte bounds and canonical bit checks in the existing strict decoder.
-            return Encode(Decode(canonical, 16, MaxChallengeBytes, "challenge"));
-        }
-        catch (InvalidDataException)
-        {
-            // Diagnostics must not include the challenge or other registration data.
-            throw InvalidOptions($"Invalid challenge encoding (encoded length {text.Length}; decoded length outside 16–{MaxChallengeBytes} bytes or noncanonical bits).");
-        }
-    }
-
-    private static byte[] Decode(string text, int minLength, int maxLength, string field)
-    {
-        if (text.Length > ((maxLength + 2) / 3) * 4 ||
-            text.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
-            throw InvalidOptions($"Invalid {field} encoding.");
-        try
-        {
-            var base64 = text.Replace('-', '+').Replace('_', '/');
-            var bytes = Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='));
-            if (bytes.Length < minLength || bytes.Length > maxLength || Encode(bytes) != text)
-                throw InvalidOptions($"Invalid {field} encoding.");
-            return bytes;
+            var base64 = canonical.Replace('-', '+').Replace('_', '/');
+            bytes = Convert.FromBase64String(base64.PadRight(base64.Length + expectedPadding, '='));
         }
         catch (FormatException)
         {
-            throw InvalidOptions($"Invalid {field} encoding.");
+            throw InvalidOptions($"Invalid {field} encoding (encoded length {text.Length}; invalid Base64).");
         }
+
+        if (bytes.Length < minLength || bytes.Length > maxLength)
+            throw InvalidOptions($"Invalid {field} encoding (decoded length {bytes.Length} outside {minLength}–{maxLength} bytes).");
+        if (Encode(bytes) != canonical)
+            throw InvalidOptions($"Invalid {field} encoding (encoded length {text.Length}; noncanonical bits).");
+        return bytes;
     }
 
     private static InvalidDataException InvalidOptions(string? reason = null) =>

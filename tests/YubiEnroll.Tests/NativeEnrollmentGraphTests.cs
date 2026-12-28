@@ -226,6 +226,51 @@ internal static class NativeEnrollmentGraphTests
                 "Graph challenge diagnostics reject " + reason + " without exposing the challenge");
         }
 
+        // Exercise all three Graph binary fields in a single realistic response.
+        // Every exclusion must survive decoding; matching IDs must block the POST.
+        var realisticChallenge = Convert.ToBase64String(new byte[4096]);
+        foreach (var wireId in new[] { "-_8", "-_8=", "+/8", "+/8=" })
+        {
+            var responseFixture = fixture.Replace(Challenge, realisticChallenge)
+                .Replace("AQID", "+/8=")
+                .Replace("\"-_8\"", "\"" + wireId + "\", \"transports\": [\"usb\", \"nfc\"]");
+            var posts = 0;
+            using var responseHttp = new HttpClient(new Handler((request, _) =>
+            {
+                if (request.Method == HttpMethod.Get) return Task.FromResult(Reply(HttpStatusCode.OK, responseFixture));
+                posts++;
+                return Task.FromResult(Reply(HttpStatusCode.Created, """{"id":"method-2"}"""));
+            }));
+            var responseGraph = new NativeEnrollmentGraph(responseHttp, tenant, token, clock);
+            var responseOptions = await responseGraph.GetCreationOptionsAsync(person, Upn, default);
+            check(responseOptions.UserHandle.SequenceEqual(new byte[] { 0xfb, 0xff }) &&
+                responseOptions.ExcludedCredentialIds.Single().SequenceEqual(new byte[] { 0xfb, 0xff }) &&
+                responseOptions.ClientDataHash.Length == 32,
+                "Graph binary fields decode consistently without dropping excluded credentials");
+            await Reject<ArgumentException>(() => responseGraph.RegisterAsync(responseOptions, new([0xfb, 0xff], [0]), "", default));
+            check(posts == 0, "A padded or standard-Base64 existing credential remains excluded");
+            check(await responseGraph.RegisterAsync(responseOptions, credential, "", default) == "method-2" && posts == 1,
+                "A different credential may be registered with normalized Graph options");
+        }
+
+        foreach (var (fieldFixture, field, reason) in new[]
+        {
+            (fixture.Replace("-_8", "-_8=="), "excluded credential", "incorrect padding"),
+            (fixture.Replace("-_8", "+_8"), "excluded credential", "mixed alphabet"),
+            (fixture.Replace("-_8", "-_9"), "excluded credential", "noncanonical bits"),
+            (fixture.Replace("-_8", Convert.ToBase64String(new byte[1024])), "excluded credential", "oversized ID"),
+            (fixture.Replace("AQID", "AQID="), "user handle", "incorrect padding"),
+            (fixture.Replace("AQID", Convert.ToBase64String(new byte[65])), "user handle", "oversized handle")
+        })
+        {
+            using var badHttp = new HttpClient(new Handler((_, _) =>
+                Task.FromResult(Reply(HttpStatusCode.OK, fieldFixture))));
+            var badGraph = new NativeEnrollmentGraph(badHttp, tenant, token, clock);
+            var failure = await Reject<InvalidDataException>(() => badGraph.GetCreationOptionsAsync(person, Upn, default));
+            check(failure.Message.Contains("Invalid " + field + " encoding", StringComparison.Ordinal),
+                "Malformed Graph " + field + " fails closed with field-specific diagnostics: " + reason);
+        }
+
         foreach (var (badFixture, reason) in new[]
         {
             (fixture.Replace(Upn, "another@example.test"), "user"),
