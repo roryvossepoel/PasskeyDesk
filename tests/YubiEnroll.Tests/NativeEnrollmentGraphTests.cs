@@ -1,4 +1,6 @@
 using System.Net;
+using System.Formats.Cbor;
+using Yubico.YubiKey.Fido2;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -330,6 +332,8 @@ internal static class NativeEnrollmentGraphTests
             check(true, "Graph challenge validation rejects " + reason);
         }
 
+        await TestReferenceExtensions(check, fixture, clock, tenant, person, token, credential);
+
         foreach (var scenario in new[] { "rejected", "timeout", "server error", "missing ID", "unexpected success" })
         {
             var posts = 0;
@@ -353,6 +357,114 @@ internal static class NativeEnrollmentGraphTests
             check(error.OutcomeUnknown == (scenario != "rejected") && posts == 1,
                 "Native enrollment classifies partial outcome without replaying POST: " + scenario);
         }
+    }
+
+    private static async Task TestReferenceExtensions(Action<bool, string> check, string fixture, Clock clock,
+        Guid tenant, Guid person, Func<CancellationToken, Task<string>> token, NativeEnrollmentCredential credential)
+    {
+        const string metadata = "\"@odata.type\": \"#microsoft.graph.webauthnAuthenticationExtensionsClientInputs\"";
+        const string reference = "\"hmacCreateSecret\": true, \"enforceCredentialProtectionPolicy\": true, \"credentialProtectionPolicy\": \"userVerificationOptional\"";
+        // Same extension values documented in Graph beta and observed in v1.0, combined
+        // with the long challenge and URL-token exclusion that affected the hardware pilot.
+        var realistic = fixture.Replace(metadata, metadata + ", " + reference)
+            .Replace(Challenge, Convert.ToBase64String(new byte[4096])).Replace("-_8", "AAECAwQFBgcICQoLDA0ODw2")
+            .Replace("\"platform\"", "\"cross-platform\"").Replace("login.microsoftonline.com", "login.microsoft.com");
+        var posts = 0;
+        using var http = new HttpClient(new Handler(async (request, ct) =>
+        {
+            if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, realistic);
+            posts++;
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
+            var output = body.RootElement.GetProperty("publicKeyCredential").GetProperty("clientExtensionResults");
+            check(output.GetProperty("hmac-secret").GetBoolean() && output.GetProperty("credProtect").GetInt32() == 1,
+                "The Graph POST carries verified YubicoLabs extension results, not just metadata");
+            check(!output.TryGetProperty("unrequested", out _), "Unrequested authenticator output is not forwarded");
+            return Reply(HttpStatusCode.Created, """{"id":"reference-method"}""");
+        }));
+        var graph = new NativeEnrollmentGraph(http, tenant, token, clock);
+        var options = await graph.GetCreationOptionsAsync(person, Upn, default);
+        var ext = options.Extensions;
+        check(ext.HmacCreateSecret && ext.CredentialProtectionPolicy == 1 && ext.EnforceCredentialProtectionPolicy &&
+            options.ExcludedCredentialIds.Any(id => id.SequenceEqual(Enumerable.Range(0, 16).Select(i => (byte)i))),
+            "Yubico reference extensions, long challenge and Entra legacy exclusions parse together");
+        foreach (var hmac in new[] { false, true })
+        foreach (var protect in new[] { false, true })
+        {
+            var plan = ext.Resolve(hmac, protect);
+            check(plan.HmacSecret == hmac && plan.CredProtect == (protect ? 1 : 0),
+                "Reference level 1 supports old and new authenticator capability combinations");
+            var info = CreateAuthenticatorInfo(hmac, protect);
+            var parameters = new MakeCredentialParameters(new RelyingParty(options.RelyingPartyId), new UserEntity(options.UserHandle))
+            {
+                ClientDataHash = options.ClientDataHash
+            };
+            ext.ApplyToSdk(parameters, info);
+            check((parameters.Extensions?.ContainsKey("hmac-secret") == true) == hmac &&
+                (parameters.Extensions?.ContainsKey("credProtect") == true) == protect,
+                "Actual SDK MakeCredential parameters contain only supported CTAP extensions");
+        }
+
+        var encoded = new Dictionary<string, byte[]>
+        {
+            ["hmac-secret"] = [0xf5], ["credProtect"] = [0x01], ["unrequested"] = [0x01]
+        };
+        var results = ext.ReadResults(encoded);
+        check(results.HmacSecret == true && results.CredProtect == 1, "Authenticator CBOR booleans and integers are decoded");
+        check(ext.ReadResults(null) == new NativeEnrollmentExtensionResults(null, null),
+            "An older CTAP2 authenticator may omit level-1 and optional HMAC outputs");
+        check(await graph.RegisterAsync(options, credential with { ExtensionResults = results }, "Reference key", default) == "reference-method" && posts == 1,
+            "Reference enrollment completes once using the Graph v1.0 POST");
+
+        foreach (var (policy, level) in new[] { ("userVerificationOptionalWithCredentialIDList", 2), ("userVerificationRequired", 3) })
+        {
+            var stricter = new NativeEnrollmentExtensions(true, level, true, true);
+            await Reject<InvalidDataException>(() => Task.FromResult(stricter.Resolve(true, false)));
+            await Reject<InvalidDataException>(() => Task.FromResult(stricter.ReadResults(null)));
+            await Reject<InvalidDataException>(() => Task.FromResult(stricter.ReadResults(encoded)));
+            await Reject<InvalidDataException>(() => Task.FromResult(stricter.BuildGraphResults(null)));
+            var supported = stricter.Resolve(true, true);
+            var answer = stricter.ReadResults(new Dictionary<string, byte[]> { ["credProtect"] = [(byte)level] });
+            check(supported.CredProtect == level && answer.CredProtect == level &&
+                stricter.BuildGraphResults(answer).ContainsKey("credProps"),
+                "Enforced " + policy + " requires and preserves the returned protection level");
+        }
+        foreach (var wrong in new byte[][] { [0x01], [0xf5, 0x00], [0xff], [] })
+            await Reject<InvalidDataException>(() => Task.FromResult(ext.ReadResults(new Dictionary<string, byte[]> { ["hmac-secret"] = wrong })));
+        foreach (var wrong in new byte[][] { [0x00], [0x04], [0xf5], [0x01, 0x00] })
+            await Reject<InvalidDataException>(() => Task.FromResult(ext.ReadResults(new Dictionary<string, byte[]> { ["credProtect"] = wrong })));
+        check(true, "Malformed CBOR extension outputs fail before the POST");
+
+        foreach (var (input, message) in new[]
+        {
+            ("\"hmacCreateSecret\": \"true\"", "hmacCreateSecret"),
+            ("\"credProps\": 1", "credProps"),
+            ("\"credentialProtectionPolicy\": \"unknown\"", "credential protection policy"),
+            ("\"enforceCredentialProtectionPolicy\": true", "requires a policy"),
+            ("\"unexpectedExtension\": \"do-not-log-this-value\"", "unexpectedExtension")
+        })
+        {
+            using var badHttp = new HttpClient(new Handler((_, _) =>
+                Task.FromResult(Reply(HttpStatusCode.OK, fixture.Replace(metadata, input)))));
+            var badGraph = new NativeEnrollmentGraph(badHttp, tenant, token, clock);
+            var failure = await Reject<InvalidDataException>(() => badGraph.GetCreationOptionsAsync(person, Upn, default));
+            check(failure.Message.Contains(message, StringComparison.OrdinalIgnoreCase) && !failure.Message.Contains("do-not-log-this-value"),
+                "Invalid or unknown extension fails with a safe targeted diagnostic");
+        }
+    }
+
+    private static AuthenticatorInfo CreateAuthenticatorInfo(bool hmac, bool protect)
+    {
+        var writer = new CborWriter();
+        writer.WriteStartMap(4);
+        writer.WriteInt32(1); writer.WriteStartArray(1); writer.WriteTextString("FIDO_2_0"); writer.WriteEndArray();
+        writer.WriteInt32(2); writer.WriteStartArray((hmac ? 1 : 0) + (protect ? 1 : 0));
+        if (hmac) writer.WriteTextString("hmac-secret");
+        if (protect) writer.WriteTextString("credProtect");
+        writer.WriteEndArray();
+        writer.WriteInt32(3); writer.WriteByteString(new byte[16]);
+        writer.WriteInt32(4); writer.WriteStartMap(1); writer.WriteTextString("rk"); writer.WriteBoolean(true); writer.WriteEndMap();
+        writer.WriteEndMap();
+        return new AuthenticatorInfo(writer.Encode());
     }
 
     private static async Task<T> Reject<T>(Func<Task> operation) where T : Exception

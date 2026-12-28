@@ -6,7 +6,8 @@ using System.Text.Json;
 
 namespace YubiEnroll.Core;
 
-public sealed record NativeEnrollmentCredential(byte[] CredentialId, byte[] AttestationObject);
+public sealed record NativeEnrollmentCredential(byte[] CredentialId, byte[] AttestationObject,
+    NativeEnrollmentExtensionResults? ExtensionResults = null);
 
 public sealed class NativeEnrollmentSubmissionException : InvalidOperationException
 {
@@ -27,7 +28,7 @@ public sealed class NativeEnrollmentOptions
     internal NativeEnrollmentOptions(NativeEnrollmentGraph owner, TimeProvider clock, Guid userObjectId,
         string relyingPartyId, string relyingPartyName, string userName, string userDisplayName, byte[] userHandle, byte[] clientDataJson,
         int[] algorithms, IReadOnlyList<byte[]> excludedCredentialIds, string attestation,
-        bool residentKeyRequired, bool userVerificationRequired, DateTimeOffset expiresAt)
+        bool residentKeyRequired, bool userVerificationRequired, DateTimeOffset expiresAt, NativeEnrollmentExtensions extensions)
     {
         Owner = owner;
         _clock = clock;
@@ -45,6 +46,7 @@ public sealed class NativeEnrollmentOptions
         ResidentKeyRequired = residentKeyRequired;
         UserVerificationRequired = userVerificationRequired;
         ExpiresAt = expiresAt;
+        Extensions = extensions;
     }
 
     internal NativeEnrollmentGraph Owner { get; }
@@ -63,6 +65,7 @@ public sealed class NativeEnrollmentOptions
     public bool ResidentKeyRequired { get; }
     public bool UserVerificationRequired { get; }
     public DateTimeOffset ExpiresAt { get; }
+    public NativeEnrollmentExtensions Extensions { get; }
 
     public void ThrowIfUnavailable()
     {
@@ -166,10 +169,7 @@ public sealed class NativeEnrollmentGraph
                 ["clientDataJSON"] = Encode(options.ClientDataJson.Span),
                 ["attestationObject"] = Encode(credential.AttestationObject)
             },
-            ["clientExtensionResults"] = new Dictionary<string, string>
-            {
-                ["@odata.type"] = "#microsoft.graph.webauthnAuthenticationExtensionsClientOutputs"
-            }
+            ["clientExtensionResults"] = options.Extensions.BuildGraphResults(credential.ExtensionResults)
         };
         var payload = new Dictionary<string, object>
         {
@@ -263,14 +263,11 @@ public sealed class NativeEnrollmentGraph
         var attestation = OptionalText(key, "attestation") ?? "none";
         if (attestation is not ("none" or "indirect" or "direct" or "enterprise"))
             throw InvalidOptions("Unknown attestation preference.");
-        if (key.TryGetProperty("extensions", out var extensions) && extensions.ValueKind != JsonValueKind.Null &&
-            (extensions.ValueKind != JsonValueKind.Object ||
-                extensions.EnumerateObject().Any(field => field.Name != "@odata.type" && field.Value.ValueKind != JsonValueKind.Null)))
-            throw InvalidOptions("An unsupported WebAuthn extension was requested.");
+        var extensions = NativeEnrollmentExtensions.Parse(key);
 
         return new(this, _clock, user, relyingPartyId, Text(relyingParty, "name"), userName, OptionalText(account, "displayName") ?? userName,
             DecodeGraphBinary(Text(account, "id"), 1, 64, "user handle", allowNonzeroPadBits: true), clientDataJson, algorithms, excluded,
-            attestation, residentKeyRequired, userVerificationRequired, expiresAt);
+            attestation, residentKeyRequired, userVerificationRequired, expiresAt, extensions);
     }
 
     private static (bool ResidentKeyRequired, bool UserVerificationRequired) ReadSelection(JsonElement key)

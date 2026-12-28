@@ -500,6 +500,7 @@ public static class NativeYubiKey
             foreach (var alg in options.Algorithms) parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)alg);
             foreach (var id in options.ExcludedCredentialIds) parameters.ExcludeCredential(new CredentialId { Id = id });
             if (requiresEnterprise) parameters.EnterpriseAttestation = EnterpriseAttestation.VendorFacilitated;
+            options.Extensions.ApplyToSdk(parameters, session.AuthenticatorInfo);
             VerifyPin(session, pin, PinUvAuthTokenPermissions.MakeCredential, rp.Id);
             progress?.Report(key.IsNfc ? "Keep the selected YubiKey on the NFC reader." : "Touch the selected YubiKey when it flashes.");
             CheckChallenge();
@@ -513,6 +514,15 @@ public static class NativeYubiKey
             var credentialId = made.AuthenticatorData.CredentialId?.Id.ToArray();
             if (credentialId is not { Length: > 0 } || options.IsExcluded(credentialId))
                 throw new NativeKeyException("The YubiKey did not return a new passkey ID. Check the key before retrying.");
+            NativeEnrollmentExtensionResults extensionResults;
+            try
+            {
+                extensionResults = options.Extensions.ReadResults(made.AuthenticatorData.Extensions);
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new NativeKeyException(ex.Message + " A passkey may already exist on the key; check before retrying.");
+            }
             var attestation = EncodeWebAuthnAttestation(made, options.Attestation == "none");
             ct.ThrowIfCancellationRequested();
             if (!addPasskey && profile.ForcePinChange == true)
@@ -523,7 +533,7 @@ public static class NativeYubiKey
                     throw new NativeKeyException("The passkey was created locally but the required PIN change could not be verified.");
             }
 
-            return new(new(credentialId, attestation), generated);
+            return new(new(credentialId, attestation, extensionResults), generated);
         }
         finally { CryptographicOperations.ZeroMemory(pin); }
     }
@@ -534,6 +544,15 @@ public static class NativeYubiKey
         if (info.Algorithms is { Count: > 0 } algorithms &&
             !algorithms.Any(algorithm => algorithm.Item1 == "public-key" && options.Algorithms.Contains((int)algorithm.Item2)))
             throw new NativeKeyException("The selected YubiKey does not support any algorithm requested by Microsoft Entra.");
+        try
+        {
+            _ = options.Extensions.Resolve(info.IsExtensionSupported(Extensions.HmacSecret),
+                info.IsExtensionSupported(Extensions.CredProtect));
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new NativeKeyException(ex.Message);
+        }
         var enterprise = info.GetOptionValue("ep");
         if (requiresEnterprise && enterprise != OptionValue.True && (!mayEnableEnterprise || enterprise != OptionValue.False))
             throw new NativeKeyException("Enterprise attestation is unavailable on the selected YubiKey.");
