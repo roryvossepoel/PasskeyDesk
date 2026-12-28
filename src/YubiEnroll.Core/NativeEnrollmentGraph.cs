@@ -253,7 +253,9 @@ public sealed class NativeEnrollmentGraph
             foreach (var item in exclusions.EnumerateArray())
             {
                 if (Text(item, "type") != "public-key") throw InvalidOptions("Unexpected excluded credential type.");
-                excluded.Add(DecodeGraphBinary(Text(item, "id"), 1, MaxCredentialIdBytes, "excluded credential", allowNonzeroPadBits: true));
+                foreach (var id in DecodeExcludedCredential(Text(item, "id")))
+                    if (!excluded.Any(existing => existing.AsSpan().SequenceEqual(id)))
+                        excluded.Add(id);
             }
         }
 
@@ -333,11 +335,58 @@ public sealed class NativeEnrollmentGraph
     private static string Encode(ReadOnlySpan<byte> bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
+    // Graph's v1.0 creationOptions documentation describes unpadded Base64URL,
+    // but the beta creationOptions and v1.0 fido2Methods GET documentation also
+    // describe Entra's URL-token encoding: the final digit is the padding count.
+    // In practice both formats occur. A suffix of 1 can be ambiguous with an
+    // ordinary valid Base64URL ID. Preserve both possible binary exclusions
+    // rather than silently dropping a credential or guessing its identity.
+    private static IReadOnlyList<byte[]> DecodeExcludedCredential(string text)
+    {
+        const string field = "excluded credential";
+        var candidates = new List<byte[]>();
+        InvalidDataException? standardFailure = null;
+        try
+        {
+            candidates.Add(DecodeGraphBinary(text, 1, MaxCredentialIdBytes, field));
+        }
+        catch (InvalidDataException ex)
+        {
+            standardFailure = ex;
+        }
+
+        if (text.Length > 1 && text.Length <= ((MaxCredentialIdBytes + 2) / 3) * 4 + 1 &&
+            (text[^1] is '0' or '1' or '2'))
+        {
+            var padding = text[^1] - '0';
+            var payload = text[..^1];
+            if (payload.Length % 4 != 1 && (4 - payload.Length % 4) % 4 == padding &&
+                payload.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            {
+                try
+                {
+                    var legacy = DecodeGraphBinary(payload + new string('=', padding), 1, MaxCredentialIdBytes, field);
+                    if (!candidates.Any(id => id.AsSpan().SequenceEqual(legacy)))
+                        candidates.Add(legacy);
+                }
+                catch (InvalidDataException)
+                {
+                    // Not a valid URL token; an independently valid standard ID
+                    // is still usable. If neither format works, fail closed below.
+                }
+            }
+        }
+
+        if (candidates.Count == 0)
+            throw standardFailure ?? InvalidOptions("Invalid excluded credential encoding.");
+        return candidates;
+    }
+
     // Graph's binary fields use Base64URL. Valid standard Base64 and correctly
     // padded variants carry the same bytes; decode all of these fields consistently.
-    // RFC 4648 §3.5 permits decoders to accept unused nonzero pad bits. Entra
-    // has returned such credential IDs in practice. For opaque binary IDs only,
-    // compare the decoded bytes, never the spelling. The challenge remains canonical.
+    // RFC 4648 §3.5 permits decoders to accept unused nonzero pad bits.
+    // The compatibility option is restricted to the opaque user handle; challenges
+    // and excluded credential candidates use canonical bits and explicit formats.
     // Malformed alphabet, padding, and sizes still fail closed.
     private static byte[] DecodeGraphBinary(string text, int minLength, int maxLength, string field,
         bool allowNonzeroPadBits = false)

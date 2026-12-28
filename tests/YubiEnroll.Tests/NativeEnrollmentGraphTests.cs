@@ -229,7 +229,7 @@ internal static class NativeEnrollmentGraphTests
         // Exercise all three Graph binary fields in a single realistic response.
         // Every exclusion must survive decoding; matching IDs must block the POST.
         var realisticChallenge = Convert.ToBase64String(new byte[4096]);
-        foreach (var wireId in new[] { "-_8", "-_8=", "+/8", "+/8=", "-_9", "+/9=" })
+        foreach (var wireId in new[] { "-_8", "-_8=", "+/8", "+/8=" })
         {
             var responseFixture = fixture.Replace(Challenge, realisticChallenge)
                 .Replace("AQID", "+/9=")
@@ -253,34 +253,49 @@ internal static class NativeEnrollmentGraphTests
                 "A different credential may be registered with normalized Graph options");
         }
 
-        // Reproduce the observed 23-character ID: 17 decoded bytes and two
-        // unused bits in the last Base64 symbol. Nonzero pad bits must not drop
-        // the exclusion or alter its binary identity.
-        var existingId = Enumerable.Range(0, 17).Select(i => (byte)i).ToArray();
-        var canonicalId = Convert.ToBase64String(existingId).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-        var lastSymbol = alphabet.IndexOf(canonicalId[^1]);
-        var noncanonicalId = canonicalId[..^1] + alphabet[lastSymbol | 1];
-        var observedFixture = fixture.Replace("-_8", noncanonicalId);
-        using (var observedHttp = new HttpClient(new Handler((request, _) =>
+        // Microsoft URL-token encoding replaces the '=' padding with a trailing
+        // count digit, including 0 when no '=' is needed. The real 23- and
+        // 65-character errors are 16- and 48-byte IDs plus that digit.
+        foreach (var size in new[] { 16, 47, 48 })
         {
-            if (request.Method != HttpMethod.Get) throw new InvalidOperationException("Excluded credential must not reach Graph POST.");
-            return Task.FromResult(Reply(HttpStatusCode.OK, observedFixture));
-        })))
-        {
+            var existingId = Enumerable.Range(0, size).Select(i => (byte)i).ToArray();
+            var paddedId = Convert.ToBase64String(existingId);
+            var canonicalId = paddedId.TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var urlToken = canonicalId + (paddedId.Length - paddedId.TrimEnd('=').Length);
+            var observedFixture = fixture.Replace("-_8", urlToken);
+            using var observedHttp = new HttpClient(new Handler((request, _) =>
+            {
+                if (request.Method != HttpMethod.Get) throw new InvalidOperationException("Excluded credential must not reach Graph POST.");
+                return Task.FromResult(Reply(HttpStatusCode.OK, observedFixture));
+            }));
             var observedGraph = new NativeEnrollmentGraph(observedHttp, tenant, token, clock);
             var observed = await observedGraph.GetCreationOptionsAsync(person, Upn, default);
-            check(noncanonicalId.Length == 23 && noncanonicalId != canonicalId &&
-                observed.ExcludedCredentialIds.Single().SequenceEqual(existingId),
-                "23-character Entra credential IDs retain all 17 decoded bytes despite unused nonzero pad bits");
-            await Reject<ArgumentException>(() => observedGraph.RegisterAsync(observed, new(existingId, [0]), "", default));
-            check(true, "Observed-style Entra exclusion blocks an identical credential before submission");
+            check(observed.ExcludedCredentialIds.Any(id => id.SequenceEqual(existingId)) &&
+                observed.ExcludedCredentialIds.Count == (size == 47 ? 2 : 1) &&
+                urlToken.Length == (size == 16 ? 23 : size == 48 ? 65 : 64),
+                "Entra URL-token IDs decode to the original bytes with the correct padding count");
+            foreach (var excludedId in observed.ExcludedCredentialIds)
+                await Reject<ArgumentException>(() => observedGraph.RegisterAsync(observed, new(excludedId, [0]), "", default));
+            check(true, "All credible interpretations of an Entra exclusion block identical credential registration");
+        }
+
+        // A genuine standard Base64URL value ending in a digit is not blindly truncated.
+        var normalId = Convert.FromBase64String("AAE0");
+        using (var normalHttp = new HttpClient(new Handler((_, _) =>
+            Task.FromResult(Reply(HttpStatusCode.OK, fixture.Replace("-_8", "AAE0"))))))
+        {
+            var normalGraph = new NativeEnrollmentGraph(normalHttp, tenant, token, clock);
+            var normal = await normalGraph.GetCreationOptionsAsync(person, Upn, default);
+            check(normal.ExcludedCredentialIds.Single().SequenceEqual(normalId),
+                "Ordinary credential IDs ending in digits are preserved");
         }
 
         foreach (var (fieldFixture, field, reason) in new[]
         {
             (fixture.Replace("-_8", "-_8=="), "excluded credential", "incorrect padding"),
             (fixture.Replace("-_8", "+_8"), "excluded credential", "mixed alphabet"),
+            (fixture.Replace("-_8", "-_9"), "excluded credential", "noncanonical bits without a valid suffix"),
+            (fixture.Replace("-_8", new string('A', 64) + "2"), "excluded credential", "incorrect URL-token count"),
             (fixture.Replace("-_8", Convert.ToBase64String(new byte[1024])), "excluded credential", "oversized ID"),
             (fixture.Replace("AQID", "AQID="), "user handle", "incorrect padding"),
             (fixture.Replace("AQID", Convert.ToBase64String(new byte[65])), "user handle", "oversized handle")
