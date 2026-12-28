@@ -29,7 +29,7 @@ jobs:
       - name: Verify clean installation, startup and removal
         shell: pwsh
         run: |
-          $msi = (Get-Item artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.0-win-x64.msi).FullName
+          $msi = (Get-Item artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.1-win-x64.msi).FullName
           ./tests/Test-MsiInstall.ps1 -Package $msi -DiagnosticsDirectory artifacts/msi-test/clean
       - name: Verify coexistence with the published 0.12.1 MSI
         shell: pwsh
@@ -39,7 +39,7 @@ jobs:
           if ((Get-FileHash -LiteralPath $old).Hash -ne '3FAD689A9B19A144F6C279668DE0EE8C6B1A880980A6841FD97DE79116F4E92A') {
             throw 'The downloaded 0.12.1 MSI does not match the previously validated installer.'
           }
-          $new = (Get-Item artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.0-win-x64.msi).FullName
+          $new = (Get-Item artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.1-win-x64.msi).FullName
           ./tests/Test-MsiInstall.ps1 -Package $new -PreviousPackage $old -DiagnosticsDirectory artifacts/msi-test/side-by-side
       - name: Exercise Windows workflows with synthetic fixtures
         shell: pwsh
@@ -71,12 +71,12 @@ jobs:
           }
       - name: Record the installer checksum
         shell: pwsh
-        run: Get-FileHash -LiteralPath artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.0-win-x64.msi
+        run: Get-FileHash -LiteralPath artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.1-win-x64.msi
       - name: Provide the MSI to the hardware tester
         uses: actions/upload-artifact@v4
         with:
-          name: PasskeyDesk-0.13.0-SDK-Preview-win-x64
-          path: artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.0-win-x64.msi
+          name: PasskeyDesk-0.13.1-SDK-Preview-win-x64
+          path: artifacts/win-x64/installer/PasskeyDesk-SDK-Preview-0.13.1-win-x64.msi
           if-no-files-found: error
           retention-days: 30
       - name: Preserve installer diagnostics

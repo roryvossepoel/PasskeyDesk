@@ -229,8 +229,9 @@ public sealed class NativeEnrollmentGraph
         if (!userName.Equals(expectedUpn, StringComparison.OrdinalIgnoreCase))
             throw InvalidOptions("The response does not match the reviewed sign-in name.");
 
-        var challenge = Text(key, "challenge");
-        _ = Decode(challenge, 16, 1024, "challenge");
+        // Graph documents unpadded Base64URL. Also tolerate structurally valid legacy
+        // Base64/padded responses, but sign the canonical WebAuthn Base64URL representation.
+        var challenge = DecodeChallenge(Text(key, "challenge"));
         var clientDataJson = JsonSerializer.SerializeToUtf8Bytes(new
         {
             type = "webauthn.create",
@@ -327,6 +328,38 @@ public sealed class NativeEnrollmentGraph
 
     private static string Encode(ReadOnlySpan<byte> bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static string DecodeChallenge(string text)
+    {
+        const int maxEncodedLength = ((1024 + 2) / 3) * 4;
+        if (text.Length > maxEncodedLength)
+            throw InvalidOptions("Invalid challenge encoding (encoded length exceeds limit).");
+
+        var unpadded = text.TrimEnd('=');
+        var padding = text.Length - unpadded.Length;
+        var hasUrlAlphabet = unpadded.Contains('-') || unpadded.Contains('_');
+        var hasStandardAlphabet = unpadded.Contains('+') || unpadded.Contains('/');
+        if (unpadded.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '+' or '/')) ||
+            (hasUrlAlphabet && hasStandardAlphabet))
+            throw InvalidOptions("Invalid challenge encoding (unexpected or mixed alphabet).");
+
+        var remainder = unpadded.Length % 4;
+        var expectedPadding = (4 - remainder) % 4;
+        if (remainder == 1 || (padding != 0 && (expectedPadding == 0 || padding != expectedPadding)))
+            throw InvalidOptions("Invalid challenge encoding (invalid padding or encoded length).");
+
+        var canonical = unpadded.Replace('+', '-').Replace('/', '_');
+        try
+        {
+            // Preserve byte bounds and canonical bit checks in the existing strict decoder.
+            return Encode(Decode(canonical, 16, 1024, "challenge"));
+        }
+        catch (InvalidDataException)
+        {
+            // Diagnostics must not include the challenge or other registration data.
+            throw InvalidOptions($"Invalid challenge encoding (encoded length {text.Length}; decoded length out of range or noncanonical bits).");
+        }
+    }
 
     private static byte[] Decode(string text, int minLength, int maxLength, string field)
     {

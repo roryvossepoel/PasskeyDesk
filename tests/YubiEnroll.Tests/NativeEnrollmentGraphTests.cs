@@ -144,6 +144,58 @@ internal static class NativeEnrollmentGraphTests
                 "Alternative Entra RP completes the Graph registration request");
         }
 
+        // The challenge may arrive padded or using standard Base64. The authenticator
+        // must always hash canonical, unpadded WebAuthn Base64URL, not the wire spelling.
+        var binaryChallenge = Enumerable.Repeat((byte)0xfb, 16).ToArray();
+        var standardChallenge = Convert.ToBase64String(binaryChallenge);
+        var urlChallenge = standardChallenge.TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        foreach (var (wire, canonical) in new[]
+        {
+            (Challenge + "==", Challenge),
+            (urlChallenge, urlChallenge),
+            (urlChallenge + "==", urlChallenge),
+            (standardChallenge, urlChallenge),
+            (standardChallenge.TrimEnd('='), urlChallenge)
+        })
+        {
+            var wireFixture = fixture.Replace(Challenge, wire);
+            using var wireHttp = new HttpClient(new Handler((_, _) =>
+                Task.FromResult(Reply(HttpStatusCode.OK, wireFixture))));
+            var wireGraph = new NativeEnrollmentGraph(wireHttp, tenant, token, clock);
+            var wireOptions = await wireGraph.GetCreationOptionsAsync(person, Upn, default);
+            var expectedData = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                type = "webauthn.create",
+                challenge = canonical,
+                origin = "https://login.microsoftonline.com",
+                crossOrigin = false
+            });
+            check(wireOptions.ClientDataHash.SequenceEqual(SHA256.HashData(expectedData)),
+                "Graph challenge is normalized without changing the bytes hashed for WebAuthn");
+        }
+
+        foreach (var (wire, reason) in new[]
+        {
+            (Challenge + "=", "incorrect padding"),
+            (Challenge + "===", "excess padding"),
+            (Challenge.Insert(2, "="), "internal padding"),
+            (Challenge.Insert(2, " "), "whitespace"),
+            ("A", "impossible encoded length"),
+            ("AQID", "short challenge"),
+            (new string('A', 1370), "oversized challenge"),
+            (Challenge[..^1] + "x", "noncanonical trailing bits"),
+            (urlChallenge[..1].Replace('-', '+') + urlChallenge[1..], "mixed alphabets")
+        })
+        {
+            using var wireHttp = new HttpClient(new Handler((_, _) =>
+                Task.FromResult(Reply(HttpStatusCode.OK, fixture.Replace(Challenge, wire)))));
+            var wireGraph = new NativeEnrollmentGraph(wireHttp, tenant, token, clock);
+            var failure = await Reject<InvalidDataException>(() => wireGraph.GetCreationOptionsAsync(person, Upn, default));
+            check(failure.Message.Contains("Invalid challenge encoding", StringComparison.Ordinal) &&
+                (wire.Length < 8 || !failure.Message.Contains(wire, StringComparison.Ordinal)),
+                "Graph challenge diagnostics reject " + reason + " without exposing the challenge");
+        }
+
         foreach (var (badFixture, reason) in new[]
         {
             (fixture.Replace(Upn, "another@example.test"), "user"),
