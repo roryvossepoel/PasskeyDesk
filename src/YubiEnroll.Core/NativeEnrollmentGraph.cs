@@ -253,7 +253,7 @@ public sealed class NativeEnrollmentGraph
             foreach (var item in exclusions.EnumerateArray())
             {
                 if (Text(item, "type") != "public-key") throw InvalidOptions("Unexpected excluded credential type.");
-                excluded.Add(DecodeGraphBinary(Text(item, "id"), 1, MaxCredentialIdBytes, "excluded credential"));
+                excluded.Add(DecodeGraphBinary(Text(item, "id"), 1, MaxCredentialIdBytes, "excluded credential", allowNonzeroPadBits: true));
             }
         }
 
@@ -267,7 +267,7 @@ public sealed class NativeEnrollmentGraph
             throw InvalidOptions("An unsupported WebAuthn extension was requested.");
 
         return new(this, _clock, user, relyingPartyId, Text(relyingParty, "name"), userName, OptionalText(account, "displayName") ?? userName,
-            DecodeGraphBinary(Text(account, "id"), 1, 64, "user handle"), clientDataJson, algorithms, excluded,
+            DecodeGraphBinary(Text(account, "id"), 1, 64, "user handle", allowNonzeroPadBits: true), clientDataJson, algorithms, excluded,
             attestation, residentKeyRequired, userVerificationRequired, expiresAt);
     }
 
@@ -335,8 +335,12 @@ public sealed class NativeEnrollmentGraph
 
     // Graph's binary fields use Base64URL. Valid standard Base64 and correctly
     // padded variants carry the same bytes; decode all of these fields consistently.
-    // Keep field-specific bounds, canonical pad-bit checks and fail closed on malformed data.
-    private static byte[] DecodeGraphBinary(string text, int minLength, int maxLength, string field)
+    // RFC 4648 §3.5 permits decoders to accept unused nonzero pad bits. Entra
+    // has returned such credential IDs in practice. For opaque binary IDs only,
+    // compare the decoded bytes, never the spelling. The challenge remains canonical.
+    // Malformed alphabet, padding, and sizes still fail closed.
+    private static byte[] DecodeGraphBinary(string text, int minLength, int maxLength, string field,
+        bool allowNonzeroPadBits = false)
     {
         var maxEncodedLength = ((maxLength + 2) / 3) * 4;
         if (text.Length > maxEncodedLength)
@@ -369,7 +373,7 @@ public sealed class NativeEnrollmentGraph
 
         if (bytes.Length < minLength || bytes.Length > maxLength)
             throw InvalidOptions($"Invalid {field} encoding (decoded length {bytes.Length} outside {minLength}–{maxLength} bytes).");
-        if (Encode(bytes) != canonical)
+        if (!allowNonzeroPadBits && Encode(bytes) != canonical)
             throw InvalidOptions($"Invalid {field} encoding (encoded length {text.Length}; noncanonical bits).");
         return bytes;
     }

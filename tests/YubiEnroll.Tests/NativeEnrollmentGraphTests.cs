@@ -229,10 +229,10 @@ internal static class NativeEnrollmentGraphTests
         // Exercise all three Graph binary fields in a single realistic response.
         // Every exclusion must survive decoding; matching IDs must block the POST.
         var realisticChallenge = Convert.ToBase64String(new byte[4096]);
-        foreach (var wireId in new[] { "-_8", "-_8=", "+/8", "+/8=" })
+        foreach (var wireId in new[] { "-_8", "-_8=", "+/8", "+/8=", "-_9", "+/9=" })
         {
             var responseFixture = fixture.Replace(Challenge, realisticChallenge)
-                .Replace("AQID", "+/8=")
+                .Replace("AQID", "+/9=")
                 .Replace("\"-_8\"", "\"" + wireId + "\", \"transports\": [\"usb\", \"nfc\"]");
             var posts = 0;
             using var responseHttp = new HttpClient(new Handler((request, _) =>
@@ -253,11 +253,34 @@ internal static class NativeEnrollmentGraphTests
                 "A different credential may be registered with normalized Graph options");
         }
 
+        // Reproduce the observed 23-character ID: 17 decoded bytes and two
+        // unused bits in the last Base64 symbol. Nonzero pad bits must not drop
+        // the exclusion or alter its binary identity.
+        var existingId = Enumerable.Range(0, 17).Select(i => (byte)i).ToArray();
+        var canonicalId = Convert.ToBase64String(existingId).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        var lastSymbol = alphabet.IndexOf(canonicalId[^1]);
+        var noncanonicalId = canonicalId[..^1] + alphabet[lastSymbol | 1];
+        var observedFixture = fixture.Replace("-_8", noncanonicalId);
+        using (var observedHttp = new HttpClient(new Handler((request, _) =>
+        {
+            if (request.Method != HttpMethod.Get) throw new InvalidOperationException("Excluded credential must not reach Graph POST.");
+            return Task.FromResult(Reply(HttpStatusCode.OK, observedFixture));
+        })))
+        {
+            var observedGraph = new NativeEnrollmentGraph(observedHttp, tenant, token, clock);
+            var observed = await observedGraph.GetCreationOptionsAsync(person, Upn, default);
+            check(noncanonicalId.Length == 23 && noncanonicalId != canonicalId &&
+                observed.ExcludedCredentialIds.Single().SequenceEqual(existingId),
+                "23-character Entra credential IDs retain all 17 decoded bytes despite unused nonzero pad bits");
+            await Reject<ArgumentException>(() => observedGraph.RegisterAsync(observed, new(existingId, [0]), "", default));
+            check(true, "Observed-style Entra exclusion blocks an identical credential before submission");
+        }
+
         foreach (var (fieldFixture, field, reason) in new[]
         {
             (fixture.Replace("-_8", "-_8=="), "excluded credential", "incorrect padding"),
             (fixture.Replace("-_8", "+_8"), "excluded credential", "mixed alphabet"),
-            (fixture.Replace("-_8", "-_9"), "excluded credential", "noncanonical bits"),
             (fixture.Replace("-_8", Convert.ToBase64String(new byte[1024])), "excluded credential", "oversized ID"),
             (fixture.Replace("AQID", "AQID="), "user handle", "incorrect padding"),
             (fixture.Replace("AQID", Convert.ToBase64String(new byte[65])), "user handle", "oversized handle")
