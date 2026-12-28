@@ -17,7 +17,12 @@ public partial class MainWindow
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         try
         {
-            Assert(Title == $"Passkey Desk for YubiKeys — {App.CurrentVersion}", "Window title shows the running application version");
+            Assert(Title == $"Passkey Desk SDK Preview — {App.CurrentVersion}", "Preview window title shows the running application version");
+            Assert(ManagementSignIn.SignInSuccessHtml.Contains("Sign-in complete") &&
+                ManagementSignIn.SignInSuccessHtml.Contains("close this browser tab") &&
+                !ManagementSignIn.SignInSuccessHtml.Contains("<script", StringComparison.OrdinalIgnoreCase) &&
+                !ManagementSignIn.SignInSuccessHtml.Contains("http://", StringComparison.OrdinalIgnoreCase),
+                "Browser callback uses a self-contained, script-free preview confirmation page");
             await TestStartupRequirementsAsync(mockExecutable);
             var startupPolicyView = new MainWindow(smokeTest: true);
             try

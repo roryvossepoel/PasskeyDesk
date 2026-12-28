@@ -1,4 +1,24 @@
-# Passkey Desk 0.13.0 standalone MSI test
+# Passkey Desk SDK Preview 0.13.0 standalone MSI test
+
+**Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
+menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
+It does not replace, migrate or read the published 0.12.1 configuration.
+
+- Installed application: C:\Program Files\Passkey Desk SDK Preview
+- Machine configuration: C:\ProgramData\PasskeyDesk-SDK-Preview\passkeydesk.toml
+- Personal settings and logs: %LOCALAPPDATA%\Passkey Desk SDK Preview
+- Preview policy registry: HKLM\SOFTWARE\Policies\PasskeyDeskSdkPreview
+- Legacy %APPDATA%\Yubico\yubienroll\yubienroll.toml is never imported automatically.
+
+The shared TOML directory is created with administrator/SYSTEM modification
+rights and read-only access for local users. Run SDK Preview elevated to edit.
+Preview administrative templates are intentionally not distributed. Use an
+independent Entra app registration for hardware pilots when possible.
+
+Browser sign-in uses MSAL with a static local success/error landing page and
+does not bypass authentication. Users close the browser tab manually.
+
+
 
 Use the 0.13.0 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 

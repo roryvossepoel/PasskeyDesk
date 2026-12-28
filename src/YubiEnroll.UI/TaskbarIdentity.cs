@@ -6,7 +6,7 @@ namespace YubiEnroll.UI;
 
 internal static class TaskbarIdentity
 {
-    internal static void Initialize() => SetCurrentProcessExplicitAppUserModelID("YubiEnroll.CommunityUI");
+    internal static void Initialize() => SetCurrentProcessExplicitAppUserModelID("PasskeyDesk.SDKPreview");
     internal static void Apply(Window window)
     {
         // The published executable owns the multi-resolution icon. Set both native window icons,

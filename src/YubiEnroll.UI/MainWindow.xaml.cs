@@ -58,7 +58,7 @@ public partial class MainWindow : Window
         }
         InitializeComponent();
         Closing += (_, args) => { if (!args.Cancel) SensitiveClipboard.Clear(); };
-        Title = $"Passkey Desk for YubiKeys — {App.CurrentVersion}";
+        Title = $"Passkey Desk SDK Preview — {App.CurrentVersion}";
         Closed += (_, _) => EndManagementSession();
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
