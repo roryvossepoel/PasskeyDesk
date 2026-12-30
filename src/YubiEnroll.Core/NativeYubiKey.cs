@@ -503,7 +503,14 @@ public static class NativeYubiKey
         {
             ct.ThrowIfCancellationRequested();
             CheckChallenge();
-            if (!addPasskey && profile.Reset == true) Reset(key, progress, ct, CheckChallenge);
+            // The exclusion list may only be compacted after a verified FIDO reset.
+            // A reset clears all previously created credentials on this exact key.
+            var resetConfirmed = false;
+            if (!addPasskey && profile.Reset == true)
+            {
+                Reset(key, progress, ct, CheckChallenge);
+                resetConfirmed = true; // Reset throws unless its CTAP response succeeded.
+            }
             ct.ThrowIfCancellationRequested();
 
             progress?.Report("Opening the YubiKey to apply the FIDO profile...");
@@ -514,6 +521,13 @@ public static class NativeYubiKey
             var newPin = preflight.Pin == FidoPinState.NotSet || (!addPasskey && profile.Reset == true);
             if (status.Pin != (newPin ? FidoPinState.NotSet : FidoPinState.Set) || status.Capabilities?.ForcePinChange == true)
                 throw new NativeKeyException("The selected YubiKey's PIN state changed. Review the key again.");
+            // Reevaluate the actual request using the current key's capabilities.
+            // Do this before setting the new PIN or changing any profile settings.
+            var requestPlan = NativeCredentialPreflight.Inspect(options, session.AuthenticatorInfo, profile, addPasskey);
+            if (!requestPlan.IsWithinLimits || (requestPlan.RequiresConfirmedReset && !resetConfirmed))
+                throw new NativeKeyException("Credential request exceeds the selected YubiKey's limits. " + requestPlan.Summary);
+            if (requestPlan.RequiresConfirmedReset)
+                progress?.Report("FIDO reset confirmed. Omitting exclusions that cannot exist on the freshly reset key.");
             session.KeyCollector = PinCollector(pin, progress, ct);
             ct.ThrowIfCancellationRequested();
             CheckChallenge();
@@ -534,7 +548,9 @@ public static class NativeYubiKey
                 });
             }
 
-            var parameters = BuildCredentialParameters(options);
+            // Preserve all Entra exclusions unless a FIDO reset was confirmed and
+            // the post-reset request was revalidated against this same key.
+            var parameters = BuildCredentialParameters(options, includeExclusions: !requestPlan.RequiresConfirmedReset);
             var rp = parameters.RelyingParty;
             if (requiresEnterprise) parameters.EnterpriseAttestation = EnterpriseAttestation.VendorFacilitated;
             AtStage("preparing WebAuthn extensions", () =>
@@ -698,7 +714,13 @@ public static class NativeYubiKey
     // constructor silently adds ES256; adding Entra algorithms afterwards duplicated
     // ES256 and could inject it even when the server did not offer it.
     // Public to permit hardware-free tests using the actual production builder.
-    public static MakeCredentialParameters BuildCredentialParameters(NativeEnrollmentOptions options)
+    public static MakeCredentialParameters BuildCredentialParameters(NativeEnrollmentOptions options) =>
+        BuildCredentialParameters(options, includeExclusions: true);
+
+    // Private to the core assembly. Call with false only after a verified reset
+    // of the same key, or in a read-only request-size projection.
+    internal static MakeCredentialParameters BuildCredentialParameters(
+        NativeEnrollmentOptions options, bool includeExclusions)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.Algorithms.Count == 0)
@@ -712,8 +734,9 @@ public static class NativeYubiKey
         parameters.AddOption("rk", true);
         foreach (var algorithm in options.Algorithms.Skip(1))
             parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)algorithm);
-        foreach (var excludedId in options.ExcludedCredentialIds)
-            parameters.ExcludeCredential(new CredentialId { Id = excludedId });
+        if (includeExclusions)
+            foreach (var excludedId in options.ExcludedCredentialIds)
+                parameters.ExcludeCredential(new CredentialId { Id = excludedId });
         return parameters;
     }
 

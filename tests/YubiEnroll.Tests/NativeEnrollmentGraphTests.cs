@@ -425,6 +425,38 @@ internal static class NativeEnrollmentGraphTests
         check(!blocked.IsWithinLimits && blocked.RequestBytes > blocked.AuthenticatorLimit,
             "Oversize CTAP requests are blocked before any reset or credential creation");
 
+        // Entra can send many exclusions for other registered physical keys.
+        // A known-empty key AFTER a confirmed FIDO reset has none of them, but
+        // unreset keys must retain all exclusions and fail closed.
+        var exclusionItems = string.Join(", ", Enumerable.Range(0, 26).Select(i =>
+            "{\"type\":\"public-key\",\"id\":\"" +
+            Convert.ToBase64String(Enumerable.Repeat((byte)(i + 1), 48).ToArray())
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_') + "\"}"));
+        var manyFixture = fixture.Replace(
+            "[{\"type\": \"public-key\", \"id\": \"-_8\"}]", "[" + exclusionItems + "]");
+        using (var manyHttp = new HttpClient(new Handler((_, _) =>
+            Task.FromResult(Reply(HttpStatusCode.OK, manyFixture)))))
+        {
+            var manyGraph = new NativeEnrollmentGraph(manyHttp, tenant, token, clock);
+            var manyOptions = await manyGraph.GetCreationOptionsAsync(person, Upn, default);
+            var limited = CreateAuthenticatorInfo(false, false, 1536, 8, 128);
+            var unreset = NativeCredentialPreflight.Inspect(manyOptions, limited,
+                new ProfileSetup("NoReset", Reset: false), false);
+            var addition = NativeCredentialPreflight.Inspect(manyOptions, limited,
+                new ProfileSetup("Add", Reset: true), true);
+            var predicted = NativeCredentialPreflight.Inspect(manyOptions, limited,
+                new ProfileSetup("Reset", Reset: true), false);
+            check(manyOptions.ExcludedCredentialIds.Count == 26 &&
+                !unreset.IsWithinLimits && !unreset.RequiresConfirmedReset &&
+                !addition.IsWithinLimits && !addition.RequiresConfirmedReset,
+                "26 exclusions over the hardware limit block non-reset and Add passkey enrollment");
+            check(predicted.IsWithinLimits && predicted.RequiresConfirmedReset &&
+                predicted.TransmittedExclusionCount == 0 && predicted.ExclusionCount == 26 &&
+                predicted.FullRequestBytes > 1536 && predicted.RequestBytes < 1536 &&
+                NativeYubiKey.BuildCredentialParameters(manyOptions).ExcludeList?.Count == 26,
+                "Only a confirmed-reset profile may use the smaller no-exclusions request; original exclusions stay available");
+        }
+
         var encoded = new Dictionary<string, byte[]>
         {
             ["hmac-secret"] = [0xf5], ["credProtect"] = [0x01], ["unrequested"] = [0x01]
@@ -488,10 +520,11 @@ internal static class NativeEnrollmentGraphTests
         }
     }
 
-    private static AuthenticatorInfo CreateAuthenticatorInfo(bool hmac, bool protect)
+    private static AuthenticatorInfo CreateAuthenticatorInfo(bool hmac, bool protect,
+        int maxMessage = 4096, int? maxExclusions = null, int? maxIdLength = null)
     {
         var writer = new CborWriter();
-        writer.WriteStartMap(5);
+        writer.WriteStartMap(5 + (maxExclusions.HasValue ? 1 : 0) + (maxIdLength.HasValue ? 1 : 0));
         writer.WriteInt32(1); writer.WriteStartArray(1); writer.WriteTextString("FIDO_2_0"); writer.WriteEndArray();
         writer.WriteInt32(2); writer.WriteStartArray((hmac ? 1 : 0) + (protect ? 1 : 0));
         if (hmac) writer.WriteTextString("hmac-secret");
@@ -499,7 +532,9 @@ internal static class NativeEnrollmentGraphTests
         writer.WriteEndArray();
         writer.WriteInt32(3); writer.WriteByteString(new byte[16]);
         writer.WriteInt32(4); writer.WriteStartMap(1); writer.WriteTextString("rk"); writer.WriteBoolean(true); writer.WriteEndMap();
-        writer.WriteInt32(5); writer.WriteInt32(4096);
+        writer.WriteInt32(5); writer.WriteInt32(maxMessage);
+        if (maxExclusions is int exclusions) { writer.WriteInt32(7); writer.WriteInt32(exclusions); }
+        if (maxIdLength is int length) { writer.WriteInt32(8); writer.WriteInt32(length); }
         writer.WriteEndMap();
         return new AuthenticatorInfo(writer.Encode());
     }

@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.12 standalone MSI test
+# Passkey Desk SDK Preview 0.13.13 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.12 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.13 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.12** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.13** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -96,3 +96,14 @@ At **Review**, use **Check CTAP request (read-only)**. This performs an authenti
 Normal enrollment repeats the same preflight **before any FIDO reset or PIN change**, and refuses oversized messages. Passing this check does not prove the USB HID transport will work. Version 0.13.11 still returned invalid HID length (0x6700) on real USB-C hardware; the precise cause is not yet demonstrated.
 
 To avoid repeat destructive attempts, run the read-only request check first. Production 0.12.1 remains unchanged.
+
+
+## Exclusion handling for verified FIDO reset (0.13.13)
+
+- Real hardware preflight with firmware 5.8.0 reported a 1938-byte CTAP creation request against a 1536-byte device maximum, with 26 Entra exclusion credential candidates against a maximum of 8. This explains why SDK Preview 0.13.12 blocked BEFORE reset.
+- Entra's complete exclusion candidates remain in memory. An oversized request is not blindly truncated.
+- Normal **non-reset enrollment** and **Add a passkey** continue to use all exclusions and fail closed on an excessive list. A future batched GetAssertion probe (as implemented by Chromium) may permit these flows without removing exclusions.
+- For an explicitly confirmed **reset profile**, if the full request does not fit, read-only preflight measures a *hypothetical* post-reset request without exclusions and reports both request lengths. The user must still confirm the destructive reset.
+- During actual enrollment, the full FIDO reset must succeed on the selected serial, and a fresh GetInfo must confirm the PIN is now unset. The request size and limits are checked again on that same key before any new PIN is set. Only then may the credential request omit the old Entra exclusions, which cannot remain on the newly reset key.
+- The original Entra exclusions are still checked against the new credential ID before any Graph POST. The Graph challenge, RP, user, public-key algorithms, attestation requirements and extensions are unchanged.
+- Synthetic tests cover 26 exclusions / 1536-byte limit / 8-entry limit, enforce blocking of unreset and Add a passkey modes, and permit the shorter request only for a confirmed reset plan. An end-to-end physical registration is still required; no release to production.
