@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.10 standalone MSI test
+# Passkey Desk SDK Preview 0.13.11 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.10 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.11 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.10** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.11** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -80,3 +80,11 @@ The native client maps the Entra creation options to CTAP using the [YubicoLabs 
 - CI additionally exercises **actual Yubico SDK CBOR encoding** of synthetic Entra creation options with a long challenge, WebAuthn extensions, algorithms and exclusions. No device writes are needed.
 - This is a diagnostic release and does not change registration or reset commands. Confirm the key's current FIDO state and avoid repeating a reset profile while investigating. Use an existing-PIN `Add a passkey` flow on a disposable test key where appropriate.
 - Production 0.12.1 remains unchanged. Real USB/NFC registration in the pilot tenant is still required.
+
+## CTAPHID response classification and Entra algorithm fidelity (0.13.11)
+
+- The hardware screenshot of 0.13.10 showed `Yubico.YubiKey.Fido2.Commands.MakeCredentialResponse.GetData` throwing `InvalidOperationException`, after an USB-C makeCredential/touch operation. The original CTAP status was not recorded. No Graph submission occurred.
+- Yubico SDK 1.18.2 computes `CtapStatus` from the low byte of `StatusWord`. An underlying CTAPHID_ERROR can be mapped to ISO 0x6700, 0x6A00, 0x6900 or 0x6F00. Those all end with 0x00 and may be treated as CTAP Ok before `GetData()` rejects the response. A synthetic SDK test reproduces this misclassification. An application error report now identifies the corresponding **known status class** when the SDK returns its exact fixed resource string. Unknown or localized messages remain undisclosed.
+- Previous application code used the Yubico SDK constructor which inserted default ES256 and then appended Entra's offered algorithms. This could duplicate ES256 or add an algorithm not offered by Entra. `BuildCredentialParameters` now uses the SDK's explicit-algorithm constructor, exactly once per unique Entra algorithm.
+- The real production request builder is exercised directly in synthetic tests, including a request that does **not** offer ES256, and no longer merely mimicked by a test-only duplicate. This fixes a definite input bug but has not yet been shown to fix the end-to-end hardware registration.
+- No changes to FIDO reset sequences, touch handling, PIN policy, Graph submission or production 0.12.1. Do not retry a destructive profile when a no-reset Add a passkey flow on a disposable already-PIN-configured key is available.

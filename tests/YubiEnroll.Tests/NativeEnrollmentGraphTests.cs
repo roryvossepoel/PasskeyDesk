@@ -395,19 +395,12 @@ internal static class NativeEnrollmentGraphTests
             check(plan.HmacSecret == hmac && plan.CredProtect == (protect ? 1 : 0),
                 "Reference level 1 supports old and new authenticator capability combinations");
             var info = CreateAuthenticatorInfo(hmac, protect);
-            var parameters = new MakeCredentialParameters(new RelyingParty(options.RelyingPartyId), new UserEntity(options.UserHandle))
-            {
-                ClientDataHash = options.ClientDataHash
-            };
+            // Exercise the exact production builder. The SDK's 2-argument
+            // constructor silently adds ES256 and must not be used for Entra.
+            var parameters = NativeYubiKey.BuildCredentialParameters(options);
             ext.ApplyToSdk(parameters, info);
-            // Mirror the production MakeCredential parameter construction, including
-            // Graph algorithms and excluded IDs. This is purely local CBOR encoding;
-            // it never opens a YubiKey or calls Graph to register anything.
-            parameters.AddOption("rk", true);
-            foreach (var algorithm in options.Algorithms)
-                parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)algorithm);
-            foreach (var excludedId in options.ExcludedCredentialIds)
-                parameters.ExcludeCredential(new CredentialId { Id = excludedId });
+            check(parameters.Algorithms.Select(x => (int)x.Item2).SequenceEqual(options.Algorithms),
+                "Yubico MakeCredential algorithms match Entra exactly, without duplicate ES256 or unrequested fallback");
             var encodedSdkRequest = parameters.CborEncode();
             check(options.ClientDataHash.Length == 32 && encodedSdkRequest.Length > 80 &&
                 new CborReader(encodedSdkRequest, CborConformanceMode.Ctap2Canonical).ReadStartMap() is > 4,
@@ -427,6 +420,21 @@ internal static class NativeEnrollmentGraphTests
             "An older CTAP2 authenticator may omit level-1 and optional HMAC outputs");
         check(await graph.RegisterAsync(options, credential with { ExtensionResults = results }, "Reference key", default) == "reference-method" && posts == 1,
             "Reference enrollment completes once using the Graph v1.0 POST");
+
+        // Entra may request an algorithm list without ES256. Our builder must
+        // not insert the SDK's default ES256 behind the server's back.
+        var eddsaOnly = fixture.Replace(
+            """{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -8}""",
+            """{"type": "public-key", "alg": -8}""");
+        using (var eddsaHttp = new HttpClient(new Handler((_, _) =>
+            Task.FromResult(Reply(HttpStatusCode.OK, eddsaOnly)))))
+        {
+            var eddsaGraph = new NativeEnrollmentGraph(eddsaHttp, tenant, token, clock);
+            var request = await eddsaGraph.GetCreationOptionsAsync(person, Upn, default);
+            var parameters = NativeYubiKey.BuildCredentialParameters(request);
+            check(parameters.Algorithms.Count == 1 && (int)parameters.Algorithms[0].Item2 == -8,
+                "Graph EdDSA-only request is not silently augmented with ES256");
+        }
 
         foreach (var (policy, level) in new[] { ("userVerificationOptionalWithCredentialIDList", 2), ("userVerificationRequired", 3) })
         {

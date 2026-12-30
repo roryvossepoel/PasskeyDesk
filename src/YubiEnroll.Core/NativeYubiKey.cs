@@ -528,13 +528,8 @@ public static class NativeYubiKey
                 });
             }
 
-            var rp = new RelyingParty(options.RelyingPartyId) { Name = options.RelyingPartyName };
-            var user = new UserEntity(options.UserHandle) { Name = options.UserName, DisplayName = options.UserDisplayName };
-            var parameters = new MakeCredentialParameters(rp, user) { ClientDataHash = options.ClientDataHash };
-            // Entra sign-in needs a discoverable credential. PIN verification below supplies UV.
-            parameters.AddOption("rk", true);
-            foreach (var alg in options.Algorithms) parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)alg);
-            foreach (var id in options.ExcludedCredentialIds) parameters.ExcludeCredential(new CredentialId { Id = id });
+            var parameters = BuildCredentialParameters(options);
+            var rp = parameters.RelyingParty;
             if (requiresEnterprise) parameters.EnterpriseAttestation = EnterpriseAttestation.VendorFacilitated;
             AtStage("preparing WebAuthn extensions", () =>
             {
@@ -693,6 +688,29 @@ public static class NativeYubiKey
         });
     }
 
+    // Construct exactly the algorithms offered by Microsoft Entra. The default SDK
+    // constructor silently adds ES256; adding Entra algorithms afterwards duplicated
+    // ES256 and could inject it even when the server did not offer it.
+    // Public to permit hardware-free tests using the actual production builder.
+    public static MakeCredentialParameters BuildCredentialParameters(NativeEnrollmentOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.Algorithms.Count == 0)
+            throw new ArgumentException("Microsoft Entra did not offer a FIDO2 credential algorithm.", nameof(options));
+        var rp = new RelyingParty(options.RelyingPartyId) { Name = options.RelyingPartyName };
+        var user = new UserEntity(options.UserHandle) { Name = options.UserName, DisplayName = options.UserDisplayName };
+        var parameters = new MakeCredentialParameters(rp, user, "public-key", (CoseAlgorithmIdentifier)options.Algorithms[0])
+        {
+            ClientDataHash = options.ClientDataHash
+        };
+        parameters.AddOption("rk", true);
+        foreach (var algorithm in options.Algorithms.Skip(1))
+            parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)algorithm);
+        foreach (var excludedId in options.ExcludedCredentialIds)
+            parameters.ExcludeCredential(new CredentialId { Id = excludedId });
+        return parameters;
+    }
+
     // Internal diagnostics contain only hard-coded operation labels, SDK exception types,
     // HRESULTs and protocol status codes. Never copy raw SDK exception messages, PINs,
     // challenges, authenticator responses or Graph payloads into a registration record.
@@ -706,7 +724,8 @@ public static class NativeYubiKey
             _ => $"{ex.GetType().Name}, HRESULT 0x{ex.HResult:X8}"
         };
         var origin = GetSafeSdkOrigin(ex);
-        return $"The YubiKey operation failed while {operation} ({code}; SDK origin: {origin}). Check its FIDO state before retrying.";
+        var hidStatus = DescribeKnownHidResponseError(ex, origin);
+        return $"The YubiKey operation failed while {operation} ({code}; SDK origin: {origin}{hidStatus}). Check its FIDO state before retrying.";
     }
 
     // Only fixed assembly and method identifiers are shown, never exception.Message,
@@ -724,6 +743,26 @@ public static class NativeYubiKey
             .Select(method => method!.DeclaringType!.FullName + "." + method.Name);
         var text = string.Join(" > ", origins);
         return text.Length == 0 ? "unavailable" : text.Length > 240 ? text[..240] : text;
+    }
+
+    // Yubico SDK 1.18.2 may treat a CTAPHID_ERROR mapped to ISO 0x6700,
+    // 0x6A00, 0x6900 or 0x6F00 as CTAP status Ok (only checks the low byte),
+    // then throw from MakeCredentialResponse.GetData because Status != Success.
+    // These fixed English StatusMessage values are sourced from the SDK's own
+    // ResponseStatusMessages resources. Never echo an arbitrary exception.Message.
+    private static string DescribeKnownHidResponseError(Exception ex, string origin)
+    {
+        if (ex is not InvalidOperationException ||
+            !origin.Contains("Yubico.YubiKey.Fido2.Commands.MakeCredentialResponse.GetData", StringComparison.Ordinal))
+            return "";
+        return ex.Message switch
+        {
+            "Wrong length." => "; HID response: invalid length (status class 0x6700)",
+            "Invalid parameters." => "; HID response: invalid parameter (status class 0x6A00)",
+            "Command not allowed." => "; HID response: command rejected (status class 0x6900)",
+            "The command failed to complete." => "; HID response: unspecified failure (status class 0x6F00)",
+            _ => "; HID response: rejected; exact status unavailable"
+        };
     }
 
     private static T AtStage<T>(string operation, Func<T> action)

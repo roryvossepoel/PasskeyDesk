@@ -1,5 +1,9 @@
 using System.Text.Json;
 using YubiEnroll.Core;
+using Yubico.Core.Iso7816;
+using Yubico.YubiKey;
+using Yubico.YubiKey.Fido2;
+using Yubico.YubiKey.Fido2.Commands;
 
 if (args.FirstOrDefault() == "--version")
 {
@@ -554,6 +558,30 @@ Check(safeHardwareError.Contains("reopening the NFC YubiKey") &&
     safeHardwareError.Contains("HRESULT 0x") && safeHardwareError.Contains("SDK origin:") &&
     !safeHardwareError.Contains("secret-pin") && !safeHardwareError.Contains("secret-token"),
     "SDK failure diagnostics identify the native step, exception type and HRESULT but omit raw secret-bearing exception text");
+// Synthetic SDK transport responses reproduce the exact observed GetData stack.
+foreach (var (sw, hidCode, label) in new (short, byte, string)[]
+{
+    (SWConstants.WrongLength, 0x03, "invalid length"),
+    (SWConstants.InvalidParameter, 0x02, "invalid parameter"),
+    (SWConstants.NoPreciseDiagnosis, 0x7f, "unspecified failure"),
+})
+{
+    var response = new MakeCredentialResponse(new ResponseApdu([hidCode], sw));
+    Check(response.CtapStatus == CtapStatus.Ok && response.Status != ResponseStatus.Success,
+        "Yubico 1.18.2 SDK can misclassify HID error as CTAP success: 0x" + ((ushort)sw).ToString("X4"));
+    try
+    {
+        _ = response.GetData();
+        throw new Exception("SDK response unexpectedly succeeded");
+    }
+    catch (InvalidOperationException ex)
+    {
+        var safe = NativeYubiKey.DescribeHardwareFailure("creating a FIDO2 passkey", ex);
+        Check(safe.Contains(label) && !safe.Contains("access_token") &&
+            safe.Contains("MakeCredentialResponse.GetData"),
+            "Yubico SDK transport rejection is now classified without raw payload: " + label);
+    }
+}
 Check(NfcCardPresence.DecodeReaderState(0x00310020), "Windows PC/SC PRESENT state recognized");
 Check(!NfcCardPresence.DecodeReaderState(0x00420010), "Windows PC/SC EMPTY confirms NFC removal");
 foreach (uint uncertain in new uint[] { 0u, 0x0004u, 0x0008u, 0x0030u })
