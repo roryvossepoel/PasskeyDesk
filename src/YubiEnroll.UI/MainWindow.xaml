@@ -140,6 +140,8 @@
        <TextBlock x:Name="ReviewTargetNotice" TextWrapping="Wrap"/>
       </StackPanel></Border>
       <TextBlock x:Name="RegistrationReviewNote" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0" FontSize="12"/>
+      <Button x:Name="CheckCredentialRequest" Content="Check CTAP request (read-only)" Click="CheckCredentialRequest_Click" HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Margin="0,12,0,0" MinHeight="34" AutomationProperties.Name="Check CTAP request without changing YubiKey"/>
+      <TextBlock x:Name="CredentialCheckResult" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0" FontSize="13"/>
      </StackPanel>
      <StackPanel x:Name="EnrollmentResult" Visibility="Collapsed" Margin="0,12,0,0">
       <Border x:Name="ReceiptOutcomeBox" CornerRadius="8" Margin="0,0,0,16" AutomationProperties.LiveSetting="Polite">

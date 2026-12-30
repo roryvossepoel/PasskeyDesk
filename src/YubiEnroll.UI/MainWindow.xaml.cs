@@ -402,6 +402,30 @@ public partial class MainWindow : Window
         return users;
     }
 
+    private async void CheckCredentialRequest_Click(object sender, RoutedEventArgs e) =>
+        await RunAsync(async () =>
+        {
+            if (_enrollStep != ReviewStep || !EnrollmentReady || !_reviewValid)
+                throw new InvalidOperationException("Review the selected key, tenant and user first.");
+            var provider = SelectedProvider;
+            var profile = _addPasskey ? null : SelectedProfile;
+            var target = _selectedKey?.Key ?? throw new InvalidOperationException("Choose a YubiKey.");
+            var user = SelectedUser;
+            if (!Guid.TryParse(user.Id, out var userId) || userId == Guid.Empty)
+                throw new InvalidOperationException("Select an Entra user with a verified object ID.");
+            var setup = _addPasskey
+                ? PasskeyAddition.Settings(_selectedKey?.Capabilities ?? throw new InvalidOperationException("Refresh the selected key."))
+                : DeskPolicy.ReadProfile(File.ReadAllText(_configPath), profile!.Name, _policy).Validate();
+            var connection = RequireEnrollmentConnection(provider);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            await CheckEnrollmentContextAsync(provider, profile);
+            var options = await connection.Registration.GetCreationOptionsAsync(userId, user.UserPrincipalName, timeout.Token);
+            var result = await NativeYubiKey.CheckCredentialRequestAsync(target, options, setup, _addPasskey, timeout.Token);
+            await CheckEnrollmentContextAsync(provider, profile);
+            CredentialCheckResult.Text = result.Summary;
+            Record("Read-only CTAP request check completed.", result.IsWithinLimits ? "Info" : "Warning", result.Summary);
+        }, "Read-only CTAP request check");
+
     private async void Enroll_Click(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         if (_enrollStep != ReviewStep || !EnrollmentReady || !_reviewValid) throw new InvalidOperationException("Review the target, tenant, user and profile first.");
@@ -477,6 +501,11 @@ public partial class MainWindow : Window
                     await CheckEnrollmentContextAsync(provider, profile);
                     options.ThrowIfUnavailable();
                     ct.ThrowIfCancellationRequested();
+                    progress.Report(stage = "Checking CTAP request size before changing the YubiKey");
+                    var preflight = await NativeYubiKey.CheckCredentialRequestAsync(target, options, setup, adding, ct);
+                    Record("CTAP request size checked before FIDO changes.", preflight.IsWithinLimits ? "Info" : "Warning", preflight.Summary);
+                    if (!preflight.IsWithinLimits)
+                        throw new InvalidOperationException("Registration blocked before FIDO reset. " + preflight.Summary);
 
                     registration = BeginRegistrationRecord(provider, user, target, setup, name, fresh.Pin, integrated: true);
                     if (batch == null) _receipt = new(target, provider, user, setup, name, adding);

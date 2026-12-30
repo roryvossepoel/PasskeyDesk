@@ -45,6 +45,12 @@ public static class NativeYubiKey
         bool addPasskey, Func<NativePinRequest, string?> requestPin, IProgress<string>? progress = null, CancellationToken ct = default) =>
         Task.Run(() => SafeRun(() => Register(key, profile, options, addPasskey, requestPin, progress, ct), ct), ct);
 
+    // Opens a verified key only to read getInfo. No FIDO reset, PIN or credential writes.
+    public static Task<NativeCredentialPreflight> CheckCredentialRequestAsync(
+        ResetKey key, NativeEnrollmentOptions options, ProfileSetup profile, bool addPasskey, CancellationToken ct = default) =>
+        Task.Run(() => WithKey(key,
+            selected => NativeCredentialPreflight.Inspect(options, selected.Session.AuthenticatorInfo, profile, addPasskey), ct), ct);
+
     private static KeyInventory Discover(CancellationToken ct)
     {
         var keys = new List<ResetKey>();

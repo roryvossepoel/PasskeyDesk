@@ -401,6 +401,10 @@ internal static class NativeEnrollmentGraphTests
             ext.ApplyToSdk(parameters, info);
             check(parameters.Algorithms.Select(x => (int)x.Item2).SequenceEqual(options.Algorithms),
                 "Yubico MakeCredential algorithms match Entra exactly, without duplicate ES256 or unrequested fallback");
+            var readOnly = NativeCredentialPreflight.Inspect(options, info, new ProfileSetup("Synthetic"), false);
+            check(readOnly.IsWithinLimits && readOnly.AuthenticatorLimit == 4096 &&
+                readOnly.ExclusionCount == options.ExcludedCredentialIds.Count && readOnly.RequestBytes > 0,
+                "Read-only preflight measures Entra CBOR against authenticator maximum without changing a key");
             var encodedSdkRequest = parameters.CborEncode();
             check(options.ClientDataHash.Length == 32 && encodedSdkRequest.Length > 80 &&
                 new CborReader(encodedSdkRequest, CborConformanceMode.Ctap2Canonical).ReadStartMap() is > 4,
@@ -409,6 +413,17 @@ internal static class NativeEnrollmentGraphTests
                 (parameters.Extensions?.ContainsKey("credProtect") == true) == protect,
                 "Actual SDK MakeCredential parameters contain only supported CTAP extensions");
         }
+
+        var tight = new CborWriter();
+        tight.WriteStartMap(3);
+        tight.WriteInt32(1); tight.WriteStartArray(1); tight.WriteTextString("FIDO_2_0"); tight.WriteEndArray();
+        tight.WriteInt32(3); tight.WriteByteString(new byte[16]);
+        tight.WriteInt32(5); tight.WriteInt32(64);
+        tight.WriteEndMap();
+        var blocked = NativeCredentialPreflight.Inspect(options, new AuthenticatorInfo(tight.Encode()),
+            new ProfileSetup("Synthetic"), false);
+        check(!blocked.IsWithinLimits && blocked.RequestBytes > blocked.AuthenticatorLimit,
+            "Oversize CTAP requests are blocked before any reset or credential creation");
 
         var encoded = new Dictionary<string, byte[]>
         {
@@ -476,7 +491,8 @@ internal static class NativeEnrollmentGraphTests
     private static AuthenticatorInfo CreateAuthenticatorInfo(bool hmac, bool protect)
     {
         var writer = new CborWriter();
-        writer.WriteStartMap(4);
+        writer.WriteStartMap(5);
+        writer.WriteInt32(5); writer.WriteInt32(4096);
         writer.WriteInt32(1); writer.WriteStartArray(1); writer.WriteTextString("FIDO_2_0"); writer.WriteEndArray();
         writer.WriteInt32(2); writer.WriteStartArray((hmac ? 1 : 0) + (protect ? 1 : 0));
         if (hmac) writer.WriteTextString("hmac-secret");

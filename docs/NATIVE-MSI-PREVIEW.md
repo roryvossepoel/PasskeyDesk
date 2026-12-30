@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.11 standalone MSI test
+# Passkey Desk SDK Preview 0.13.12 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.11 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.12 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.11** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.12** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -88,3 +88,11 @@ The native client maps the Entra creation options to CTAP using the [YubicoLabs 
 - Previous application code used the Yubico SDK constructor which inserted default ES256 and then appended Entra's offered algorithms. This could duplicate ES256 or add an algorithm not offered by Entra. `BuildCredentialParameters` now uses the SDK's explicit-algorithm constructor, exactly once per unique Entra algorithm.
 - The real production request builder is exercised directly in synthetic tests, including a request that does **not** offer ES256, and no longer merely mimicked by a test-only duplicate. This fixes a definite input bug but has not yet been shown to fix the end-to-end hardware registration.
 - No changes to FIDO reset sequences, touch handling, PIN policy, Graph submission or production 0.12.1. Do not retry a destructive profile when a no-reset Add a passkey flow on a disposable already-PIN-configured key is available.
+
+## Read-only CTAP request check (0.13.12)
+
+At **Review**, use **Check CTAP request (read-only)**. This performs an authenticated Graph `creationOptions` GET and reads the selected YubiKey's FIDO2 GetInfo properties. It encodes the request with the official Yubico SDK using an inert PIN-auth placeholder purely to measure it. It **does not reset FIDO, change a PIN, create a credential or POST registration to Entra**. The output shows only byte counts and limits. It never includes credentials, raw challenges, PINs or access tokens.
+
+Normal enrollment repeats the same preflight **before any FIDO reset or PIN change**, and refuses oversized messages. Passing this check does not prove the USB HID transport will work. Version 0.13.11 still returned invalid HID length (0x6700) on real USB-C hardware; the precise cause is not yet demonstrated.
+
+To avoid repeat destructive attempts, run the read-only request check first. Production 0.12.1 remains unchanged.
