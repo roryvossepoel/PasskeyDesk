@@ -196,9 +196,11 @@ public sealed class NativeEnrollmentGraph
                 var rejected = response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or
                     HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Conflict;
                 var reason = $"HTTP {(int)response.StatusCode}";
+                var diagnostic = await NativeGraphRejection.DescribeAsync(response, ct).ConfigureAwait(false);
                 throw rejected
-                    ? new NativeEnrollmentSubmissionException(false, $"Microsoft Entra rejected the registration ({reason}). Check the key before trying again.")
-                    : Unknown(reason);
+                    ? new NativeEnrollmentSubmissionException(false,
+                        $"Microsoft Entra rejected the registration ({reason}). {diagnostic} Check the locally created passkey before any retry.")
+                    : Unknown(reason + "; " + diagnostic);
             }
             using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false), Options);
             var root = json.RootElement;

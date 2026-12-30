@@ -488,6 +488,7 @@ public partial class MainWindow : Window
         var started = false;
         var stage = "Requesting Microsoft Entra registration options";
         var reachedEntraSubmission = false;
+        var localCredentialCreated = false;
         try
         {
             var result = await RunNativeOperationAsync(adding ? "Add a passkey" : "Register a YubiKey",
@@ -516,6 +517,7 @@ public partial class MainWindow : Window
 
                     var issued = await NativeYubiKey.RegisterAsync(target, setup, options, adding,
                         kind => Dispatcher.Invoke(() => RequestEnrollmentPin(target, kind, ct)), progress, ct);
+                    localCredentialCreated = true; // The YubiKey returned a verified local passkey.
 
                     reachedEntraSubmission = true;
                     progress.Report(stage = "Submitting the new passkey to Microsoft Entra");
@@ -544,11 +546,13 @@ public partial class MainWindow : Window
         catch (Exception ex) when (started)
         {
             var notice = DescribeNativeEnrollmentFailure(ex, reachedEntraSubmission);
+            if (localCredentialCreated)
+                notice += " A FIDO2 credential was created on the YubiKey, but Microsoft Entra has not confirmed it. Do not reset the key; inspect its local passkeys and the user's Entra methods before another attempt.";
             if (batch?.Current?.Status == IssueStatus.InProgress) batch.Complete(null, reason: notice);
             CompleteRegistrationRecord(registration, null);
             // Keep the failure step and underlying type/HRESULT without persisting
             // raw Graph responses, passkey contents, challenge data or PINs.
-            var diagnostic = $"Stage: {stage}\nReached Entra submission: {reachedEntraSubmission}\n" +
+            var diagnostic = $"Stage: {stage}\nReached Entra submission: {reachedEntraSubmission}\nLocal credential created: {localCredentialCreated}\n" +
                 $"Exception: {ex.GetType().FullName}\nHRESULT: 0x{ex.HResult:X8}\nReason: {notice}";
             Record($"Enrollment stopped at {stage} · tenant {provider.Name} · user {user.Id} · serial {target.Serial}.",
                 "Warning", diagnostic);

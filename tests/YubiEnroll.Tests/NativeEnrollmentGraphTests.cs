@@ -335,6 +335,50 @@ internal static class NativeEnrollmentGraphTests
 
         await TestReferenceExtensions(check, fixture, clock, tenant, person, token, credential);
 
+
+        // Microsoft Graph returned HTTP 400 after a locally created credential.
+        // Preserve only strictly validated error codes, fixed reason categories
+        // and a support request ID; never persist response.message verbatim.
+        const string graphError = """
+            {
+              "error": {
+                "code": "InvalidAttestationData",
+                "message": "Attestation certificate rejected for alex@example.test; token=eyJhbGciOiVerySecret",
+                "innerError": {
+                  "code": "InvalidAaguid",
+                  "request-id": "d2445634-abcd-4555-8000-0123456789ab"
+                }
+              }
+            }
+            """;
+        var diagnosticHttp = new HttpClient(new Handler((request, _) =>
+            Task.FromResult(Reply(request.Method == HttpMethod.Get
+                ? HttpStatusCode.OK : HttpStatusCode.BadRequest,
+                request.Method == HttpMethod.Get ? fixture : graphError))));
+        var diagnosticGraph = new NativeEnrollmentGraph(diagnosticHttp, tenant, token, clock);
+        var diagnosticOptions = await diagnosticGraph.GetCreationOptionsAsync(person, Upn, default);
+        var failure400 = await Reject<NativeEnrollmentSubmissionException>(
+            () => diagnosticGraph.RegisterAsync(diagnosticOptions, credential, "", default));
+        check(!failure400.OutcomeUnknown &&
+              failure400.Message.Contains("HTTP 400") &&
+              failure400.Message.Contains("InvalidAttestationData") &&
+              failure400.Message.Contains("InvalidAaguid") &&
+              failure400.Message.Contains("Authenticator attestation") &&
+              failure400.Message.Contains("d2445634-abcd-4555-8000-0123456789ab") &&
+              !failure400.Message.Contains("alex@example.test") &&
+              !failure400.Message.Contains("VerySecret"),
+              "Graph HTTP 400 reveals safe specific error code and category without raw message, token or account data");
+        await Reject<InvalidOperationException>(
+            () => diagnosticGraph.RegisterAsync(diagnosticOptions, credential, "", default));
+
+        var malformedResponse = Reply(HttpStatusCode.BadRequest, """
+            {"error":{"code":"Invalid<script>","message":"access_token=secret-pin"}}
+            """);
+        var malformedDetails = await NativeGraphRejection.DescribeAsync(malformedResponse, default);
+        check(!malformedDetails.Contains("Invalid<script>") &&
+              !malformedDetails.Contains("secret-pin"),
+              "Graph response parsing rejects unsafe error codes and never outputs raw response messages");
+
         foreach (var scenario in new[] { "rejected", "timeout", "server error", "missing ID", "unexpected success" })
         {
             var posts = 0;

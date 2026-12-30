@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.14 standalone MSI test
+# Passkey Desk SDK Preview 0.13.15 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.14 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.15 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.14** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.15** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -117,3 +117,13 @@ To avoid repeat destructive attempts, run the read-only request check first. Pro
 - The UI no longer presents a misleading cancellable action while direct ResetCommand is already in progress. Existing cancellation before submission and the explicit destructive confirmation are unaffected.
 - When the reset fails, the result reports the exact safe CTAP status (e.g. `ActionTimeout`, `NotAllowed`), its numeric code and ISO status word. No raw APDU payload, PIN or credential material is disclosed.
 - Unit tests cover USB quick/long touch guidance and simulated reset responses. Windows UI smoke tests retain and screenshot the pending touch prompt; CI requires `native-sdk-reset-touch.png`. A successful hardware reset and completed Entra registration are **not yet validated**. Production version 0.12.1 remains untouched.
+
+
+## Graph HTTP 400 diagnostics (0.13.15)
+
+- The hardware pilot of 0.13.14 completed reset, PIN configuration and FIDO2 MakeCredential with two expected touches, but Microsoft Graph POST rejected the new key with **HTTP 400**. The app discarded the Graph error JSON, exposing only the status code. The underlying cause cannot be reconstructed from the old generic log.
+- The response parser now reads a bounded 16 KiB Graph error body in memory, reports strict safe error/inner codes, an optional validated Graph request ID, and a **fixed reason category** such as policy, attestation, challenge, or credential validation. It does **not** show or save raw Graph error messages, request JSON, credentials, token values, email addresses or personal identifiers.
+- A failed Graph POST after local MakeCredential now explicitly states that a new credential **may remain on the physical key** and asks the operator to inspect its local state and the Entra user's methods before attempting a new ceremony.
+- Existing rejection semantics are retained: HTTP 400/403/409 are explicit rejections, not a basis for a replay of the same registration POST or a destructive FIDO reset. Timeout/server failures remain unknown outcomes.
+- CI tests a synthetic HTTP 400 containing an email and fake secret, checks that only safe identifiers and categories appear, and verifies that the Graph POST cannot be replayed. Production 0.12.1 and FIDO/USB/NFC registration code remain unchanged.
+- Entra v1.0 FIDO2 provisioning requires **Allow self-service setup** enabled in the Passkey (FIDO2) policy, per Microsoft Graph known issues. Check it as a policy prerequisite, but do not assume it explains this particular 400 without the error code. This release does not claim a successful hardware-to-Entra registration.
