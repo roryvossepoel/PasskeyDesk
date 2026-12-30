@@ -592,11 +592,11 @@ foreach (var (statusWord, statusName) in new (short, string)[]
     (0x6F30, "NotAllowed"), (0x6F27, "OperationDenied")
 })
 {
-    var failure = NativeYubiKey.DescribeFidoResetFailure(
+    var resetFailureInfo = NativeYubiKey.DescribeFidoResetFailure(
         new ResetResponse(new ResponseApdu(Array.Empty<byte>(), statusWord)));
-    Check(failure.Contains(statusName) &&
-        failure.Contains("status word: 0x" + statusWord.ToString("X4")) &&
-        !failure.Contains("PIN:") && !failure.Contains("access_token"),
+    Check(resetFailureInfo.Contains(statusName) &&
+        resetFailureInfo.Contains("status word: 0x" + statusWord.ToString("X4")) &&
+        !resetFailureInfo.Contains("PIN:") && !resetFailureInfo.Contains("access_token"),
         "Reset failure preserves safe exact CTAP status without credential data: " + statusName);
 }
 Check(NfcCardPresence.DecodeReaderState(0x00310020), "Windows PC/SC PRESENT state recognized");
