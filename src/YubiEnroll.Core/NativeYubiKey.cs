@@ -377,8 +377,9 @@ public static class NativeYubiKey
     {
         // The UI performs explicit destructive confirmation. Verify the supported operation
         // before asking for a reconnect, then require removal and reinsertion of the same key.
-        using (var before = Open(key))
-            if (before.Status().Capabilities?.ResetAllowed != true)
+        progress?.Report("Checking the selected YubiKey's FIDO reset capabilities...");
+        using (var before = AtStage("opening the YubiKey for FIDO reset preflight", () => Open(key)))
+            if (AtStage("reading FIDO reset capabilities", before.Status).Capabilities?.ResetAllowed != true)
                 throw new NativeKeyException("This YubiKey cannot reset FIDO2 over the selected connection.");
         // Use the reader's live PC/SC state instead of the SDK's potentially cached ATR.
         NfcCardPresence? observer = null;
@@ -393,13 +394,16 @@ public static class NativeYubiKey
 
         ct.ThrowIfCancellationRequested();
         // Open verifies serial, firmware and FIDO capability before sending ResetCommand.
-        using var after = Open(key);
+        progress?.Report("Reopening the selected YubiKey and verifying its identity...");
+        using var after = AtStage("reopening the NFC/USB YubiKey after reinsertion", () => Open(key));
         checkBeforeReset?.Invoke();
         ct.ThrowIfCancellationRequested();
         // No destructive retry, fallback to a different transport or whole-device reset.
-        var response = after.Session.Connection.SendCommand(new ResetCommand());
+        progress?.Report("Sending the FIDO reset command to the verified YubiKey...");
+        var response = AtStage("sending the FIDO reset command", () => after.Session.Connection.SendCommand(new ResetCommand()));
         if (response.Status != ResponseStatus.Success)
-            throw new NativeKeyException("FIDO2 reset was not confirmed. Check the key's PIN status before trying again.");
+            throw new NativeKeyException($"FIDO2 reset was not confirmed (response status: {response.Status}). Check the key's FIDO status before retrying.");
+        progress?.Report("FIDO reset confirmed. Preparing to configure the new passkey.");
     }
 
     // Read-only, testable transition observer. No key is opened or reset here.
@@ -461,9 +465,9 @@ public static class NativeYubiKey
         CheckChallenge();
         if (!addPasskey) EnrollmentTargetGuard.Require(key, Discover(ct));
         KeyStatus preflight;
-        using (var selected = Open(key))
+        using (var selected = AtStage("opening the YubiKey for enrollment preflight", () => Open(key)))
         {
-            preflight = selected.Status();
+            preflight = AtStage("reading FIDO2 status before enrollment", selected.Status);
             if (!addPasskey)
             {
                 var compatibility = ProfileCompatibility.Evaluate(profile, preflight.Capabilities, preflight.Pin);
@@ -496,8 +500,9 @@ public static class NativeYubiKey
             if (!addPasskey && profile.Reset == true) Reset(key, progress, ct, CheckChallenge);
             ct.ThrowIfCancellationRequested();
 
-            using var selected = Open(key);
-            var status = selected.Status();
+            progress?.Report("Opening the YubiKey to apply the FIDO profile...");
+            using var selected = AtStage("opening the YubiKey after FIDO reset", () => Open(key));
+            var status = AtStage("reading FIDO2 status after FIDO reset", selected.Status);
             var session = selected.Session;
             CheckRegistrationSupport(session.AuthenticatorInfo, options, requiresEnterprise, mayEnableEnterprise);
             var newPin = preflight.Pin == FidoPinState.NotSet || (!addPasskey && profile.Reset == true);
@@ -506,12 +511,21 @@ public static class NativeYubiKey
             session.KeyCollector = PinCollector(pin, progress, ct);
             ct.ThrowIfCancellationRequested();
             CheckChallenge();
-            if (newPin && !session.TrySetPin(pin))
-                throw new NativeKeyException("Could not set the FIDO2 PIN on the selected YubiKey.");
+            if (newPin)
+            {
+                progress?.Report("Setting the new FIDO2 PIN on the YubiKey...");
+                if (!AtStage("setting the new FIDO2 PIN", () => session.TrySetPin(pin)))
+                    throw new NativeKeyException("Could not set the FIDO2 PIN on the selected YubiKey.");
+            }
             if (!addPasskey)
             {
                 CheckChallenge();
-                ApplyBeforeCredential(session, profile, pin, ct);
+                progress?.Report("Applying the selected FIDO2 configuration profile...");
+                AtStage("applying the selected FIDO2 profile", () =>
+                {
+                    ApplyBeforeCredential(session, profile, pin, ct);
+                    return true;
+                });
             }
 
             var rp = new RelyingParty(options.RelyingPartyId) { Name = options.RelyingPartyName };
@@ -522,12 +536,20 @@ public static class NativeYubiKey
             foreach (var alg in options.Algorithms) parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)alg);
             foreach (var id in options.ExcludedCredentialIds) parameters.ExcludeCredential(new CredentialId { Id = id });
             if (requiresEnterprise) parameters.EnterpriseAttestation = EnterpriseAttestation.VendorFacilitated;
-            options.Extensions.ApplyToSdk(parameters, session.AuthenticatorInfo);
-            VerifyPin(session, pin, PinUvAuthTokenPermissions.MakeCredential, rp.Id);
+            AtStage("preparing WebAuthn extensions", () =>
+            {
+                options.Extensions.ApplyToSdk(parameters, session.AuthenticatorInfo);
+                return true;
+            });
+            AtStage("verifying the FIDO2 PIN for credential creation", () =>
+            {
+                VerifyPin(session, pin, PinUvAuthTokenPermissions.MakeCredential, rp.Id);
+                return true;
+            });
             progress?.Report(key.IsNfc ? "Keep the selected YubiKey on the NFC reader." : "Touch the selected YubiKey when it flashes.");
             CheckChallenge();
             ct.ThrowIfCancellationRequested();
-            var made = session.MakeCredential(parameters);
+            var made = AtStage("creating the FIDO2 passkey on the YubiKey", () => session.MakeCredential(parameters));
             if (requiresEnterprise && made.EnterpriseAttestation != true)
                 throw new NativeKeyException("The key did not return the required enterprise attestation. Check the selected key before retrying.");
             if (!made.AuthenticatorData.UserPresence || !made.AuthenticatorData.UserVerification ||
@@ -671,6 +693,28 @@ public static class NativeYubiKey
         });
     }
 
+    // Internal diagnostics contain only hard-coded operation labels, SDK exception types,
+    // HRESULTs and protocol status codes. Never copy raw SDK exception messages, PINs,
+    // challenges, authenticator responses or Graph payloads into a registration record.
+    public static string DescribeHardwareFailure(string operation, Exception ex)
+    {
+        var code = ex switch
+        {
+            Fido2Exception fido => $"CTAP status {fido.Status}",
+            Yubico.Core.Iso7816.ApduException apdu => $"APDU status 0x{apdu.SW:X4}",
+            System.ComponentModel.Win32Exception win32 => $"Windows native error {win32.NativeErrorCode}",
+            _ => $"{ex.GetType().Name}, HRESULT 0x{ex.HResult:X8}"
+        };
+        return $"The YubiKey operation failed while {operation} ({code}). Check its FIDO state before retrying.";
+    }
+
+    private static T AtStage<T>(string operation, Func<T> action)
+    {
+        try { return action(); }
+        catch (Exception ex) when (IsHardwareError(ex) && ex is not NativeKeyException)
+        { throw new NativeKeyException(DescribeHardwareFailure(operation, ex)); }
+    }
+
     private static T SafeRun<T>(Func<T> action, CancellationToken ct)
     {
         try { return action(); }
@@ -709,7 +753,7 @@ public static class NativeYubiKey
         catch (Exception ex) when (IsHardwareError(ex))
         {
             ct.ThrowIfCancellationRequested();
-            throw new NativeKeyException("The selected YubiKey operation could not be verified. Reconnect that key and check its current status.");
+            throw new NativeKeyException(DescribeHardwareFailure("running an unclassified SDK step", ex));
         }
     }
 

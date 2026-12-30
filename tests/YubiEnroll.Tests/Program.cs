@@ -547,6 +547,13 @@ Workflow055Tests.Run(Check);
 Workflow056Tests.Run(Check);
 EnrollmentBatchTests.Run(Check);
 await NfcTests.Run(Check);
+var safeHardwareError = NativeYubiKey.DescribeHardwareFailure("reopening the NFC YubiKey after reinsertion",
+    new InvalidOperationException("PIN: secret-pin; access_token: secret-token"));
+Check(safeHardwareError.Contains("reopening the NFC YubiKey") &&
+    safeHardwareError.Contains("InvalidOperationException") &&
+    safeHardwareError.Contains("HRESULT 0x") &&
+    !safeHardwareError.Contains("secret-pin") && !safeHardwareError.Contains("secret-token"),
+    "SDK failure diagnostics identify the native step, exception type and HRESULT but omit raw secret-bearing exception text");
 Check(NfcCardPresence.DecodeReaderState(0x00310020), "Windows PC/SC PRESENT state recognized");
 Check(!NfcCardPresence.DecodeReaderState(0x00420010), "Windows PC/SC EMPTY confirms NFC removal");
 foreach (uint uncertain in new uint[] { 0u, 0x0004u, 0x0008u, 0x0030u })
