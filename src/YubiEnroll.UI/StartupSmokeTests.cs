@@ -959,9 +959,9 @@ public partial class MainWindow
         var beforeGraph = DescribeNativeEnrollmentFailure(
             new NativeYubiKey.NativeKeyException("The key returned APDU 0x6D00."), false);
         var afterGraph = DescribeNativeEnrollmentFailure(
-            new NativeEnrollmentSubmissionException(false, "Microsoft Entra rejected the registration (HTTP 400)."), true);
+            new OperationCanceledException("Synthetic network cancellation"), true);
         Assert(beforeGraph.Contains("APDU 0x6D00") && beforeGraph.Contains("not reached") &&
-            afterGraph.Contains("HTTP 400") && afterGraph.Contains("not confirmed"),
+            afterGraph.Contains("timed out") && afterGraph.Contains("not confirmed"),
             "The registration summary distinguishes local FIDO failure from Microsoft Entra submission");
     }
 
