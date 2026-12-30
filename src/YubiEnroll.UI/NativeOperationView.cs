@@ -41,6 +41,15 @@ public partial class MainWindow
         };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         content.Children.Add(status);
+        var resetNotice = new TextBlock
+        {
+            Text = "Waiting for physical touch on the YubiKey. Keep the key connected until the reset responds.",
+            TextWrapping = TextWrapping.Wrap, FontSize = 15,
+            FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 5),
+            Visibility = Visibility.Collapsed
+        };
+        AutomationProperties.SetLiveSetting(resetNotice, AutomationLiveSetting.Assertive);
+        content.Children.Add(resetNotice);
         content.Children.Add(new ProgressBar { Height = 4, Margin = new Thickness(0, 14, 0, 18), IsIndeterminate = true });
         var cancel = new Button { Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Right };
         cancel.Click += (_, _) =>
@@ -52,8 +61,18 @@ public partial class MainWindow
         content.Children.Add(cancel);
         var progress = new Progress<string>(message =>
         {
-            if (ReferenceEquals(_nativeOperation, request) && !request.IsCancellationRequested)
-                status.Text = message;
+            if (!ReferenceEquals(_nativeOperation, request) || request.IsCancellationRequested)
+                return;
+            status.Text = message;
+            var awaitingPhysicalTouch =
+                message.StartsWith("TOUCH THE YUBIKEY NOW", StringComparison.Ordinal) ||
+                message.StartsWith("TOUCH AND HOLD THE YUBIKEY NOW", StringComparison.Ordinal) ||
+                message.StartsWith("KEEP THE YUBIKEY ON THE NFC READER", StringComparison.Ordinal);
+            resetNotice.Visibility = awaitingPhysicalTouch ? Visibility.Visible : Visibility.Collapsed;
+            // Direct ResetCommand is synchronous; CancellationToken cannot undo
+            // an already submitted hardware command. Prevent a false "Cancel".
+            cancel.IsEnabled = !awaitingPhysicalTouch;
+            cancel.Content = awaitingPhysicalTouch ? "Awaiting YubiKey" : "Cancel";
         });
 
         TerminalOverlay.Content = content;

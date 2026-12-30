@@ -582,6 +582,23 @@ foreach (var (sw, hidCode, label) in new (short, byte, string)[]
             "Yubico SDK transport rejection is now classified without raw payload: " + label);
     }
 }
+Check(NativeYubiKey.ResetTouchPrompt(false, false).StartsWith("TOUCH THE YUBIKEY NOW") &&
+    NativeYubiKey.ResetTouchPrompt(false, true).StartsWith("TOUCH AND HOLD THE YUBIKEY NOW") &&
+    NativeYubiKey.ResetTouchPrompt(true, false).StartsWith("KEEP THE YUBIKEY ON THE NFC READER"),
+    "USB and NFC reset operations show hardware-specific touch instructions without a modal confirmation");
+foreach (var (statusWord, statusName) in new (short, string)[]
+{
+    (0x6F3A, "ActionTimeout"), (0x6F2F, "UserActionTimeout"),
+    (0x6F30, "NotAllowed"), (0x6F27, "OperationDenied")
+})
+{
+    var failure = NativeYubiKey.DescribeFidoResetFailure(
+        new ResetResponse(new ResponseApdu(Array.Empty<byte>(), statusWord)));
+    Check(failure.Contains(statusName) &&
+        failure.Contains("status word: 0x" + statusWord.ToString("X4")) &&
+        !failure.Contains("PIN:") && !failure.Contains("access_token"),
+        "Reset failure preserves safe exact CTAP status without credential data: " + statusName);
+}
 Check(NfcCardPresence.DecodeReaderState(0x00310020), "Windows PC/SC PRESENT state recognized");
 Check(!NfcCardPresence.DecodeReaderState(0x00420010), "Windows PC/SC EMPTY confirms NFC removal");
 foreach (uint uncertain in new uint[] { 0u, 0x0004u, 0x0008u, 0x0030u })

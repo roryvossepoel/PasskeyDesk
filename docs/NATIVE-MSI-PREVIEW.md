@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.13 standalone MSI test
+# Passkey Desk SDK Preview 0.13.14 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.13 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.14 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.13** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.14** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -107,3 +107,13 @@ To avoid repeat destructive attempts, run the read-only request check first. Pro
 - During actual enrollment, the full FIDO reset must succeed on the selected serial, and a fresh GetInfo must confirm the PIN is now unset. The request size and limits are checked again on that same key before any new PIN is set. Only then may the credential request omit the old Entra exclusions, which cannot remain on the newly reset key.
 - The original Entra exclusions are still checked against the new credential ID before any Graph POST. The Graph challenge, RP, user, public-key algorithms, attestation requirements and extensions are unchanged.
 - Synthetic tests cover 26 exclusions / 1536-byte limit / 8-entry limit, enforce blocking of unreset and Add a passkey modes, and permit the shorter request only for a confirmed reset plan. An end-to-end physical registration is still required; no release to production.
+
+
+## Physical FIDO reset touch prompt and CTAP status (0.13.14)
+
+- On 0.13.13 hardware, the YubiKey continued blinking during the reset but the UI never explicitly asked the operator to touch it. The direct `ResetCommand` call blocks while waiting for physical presence and does not invoke `Fido2Session.KeyCollector`. This was a real missing UI instruction, unrelated to the Entra exclusion-list sizing fix.
+- Immediately before `SendCommand(new ResetCommand())`, the SDK preview now displays **TOUCH THE YUBIKEY NOW** for USB, or **TOUCH AND HOLD** if the firmware advertises `LongTouchForReset`. On NFC, it instructs the operator to keep the key steady in the reader.
+- The physical-confirmation message stays on the progress surface for the duration of a pending reset command. No extra modal confirmation, sleep, automatic reset retry or additional USB/NFC transport switch has been added.
+- The UI no longer presents a misleading cancellable action while direct ResetCommand is already in progress. Existing cancellation before submission and the explicit destructive confirmation are unaffected.
+- When the reset fails, the result reports the exact safe CTAP status (e.g. `ActionTimeout`, `NotAllowed`), its numeric code and ISO status word. No raw APDU payload, PIN or credential material is disclosed.
+- Unit tests cover USB quick/long touch guidance and simulated reset responses. Windows UI smoke tests retain and screenshot the pending touch prompt; CI requires `native-sdk-reset-touch.png`. A successful hardware reset and completed Entra registration are **not yet validated**. Production version 0.12.1 remains untouched.

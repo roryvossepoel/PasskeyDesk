@@ -956,6 +956,38 @@ public partial class MainWindow
         }
         Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
             "The SDK progress overlay closes cleanly after operation");
+        var resetDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resetView = RunNativeOperationAsync("Register a YubiKey", "Synthetic USB FIDO reset", "Awaiting reconnect…",
+            async (progress, ct) =>
+            {
+                progress.Report(NativeYubiKey.ResetTouchPrompt(false, false));
+                await resetDone.Task.WaitAsync(ct);
+                return true;
+            });
+        try
+        {
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            UpdateLayout();
+            Assert(TerminalOverlay.Content is StackPanel resetPanel &&
+                resetPanel.Children.OfType<TextBlock>().Any(t =>
+                    t.Text.StartsWith("TOUCH THE YUBIKEY NOW", StringComparison.Ordinal) && t.IsVisible) &&
+                resetPanel.Children.OfType<TextBlock>().Any(t =>
+                    t.Text.StartsWith("Waiting for physical touch", StringComparison.Ordinal) && t.IsVisible),
+                "The direct SDK FIDO reset displays the physical touch instruction throughout a pending command");
+            Assert(TerminalOverlay.Content is StackPanel resetControls &&
+                resetControls.Children.OfType<Button>().Any(b =>
+                    (string)b.Content == "Awaiting YubiKey" && !b.IsEnabled),
+                "The UI does not claim the direct reset can be cancelled after the command is sent");
+            CaptureWindow(this, "native-sdk-reset-touch.png");
+        }
+        finally
+        {
+            resetDone.TrySetResult(true);
+            Assert(await resetView, "Synthetic SDK FIDO reset touch phase finished");
+        }
+        Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
+            "The reset touch screen is closed after the reset operation");
+
         var beforeGraph = DescribeNativeEnrollmentFailure(
             new NativeYubiKey.NativeKeyException("The key returned APDU 0x6D00."), false);
         var afterGraph = DescribeNativeEnrollmentFailure(

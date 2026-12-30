@@ -404,12 +404,49 @@ public static class NativeYubiKey
         using var after = AtStage("reopening the NFC/USB YubiKey after reinsertion", () => Open(key));
         checkBeforeReset?.Invoke();
         ct.ThrowIfCancellationRequested();
-        // No destructive retry, fallback to a different transport or whole-device reset.
-        progress?.Report("Sending the FIDO reset command to the verified YubiKey...");
-        var response = AtStage("sending the FIDO reset command", () => after.Session.Connection.SendCommand(new ResetCommand()));
+        // ResetCommand blocks while the authenticator waits for physical presence.
+        // Unlike MakeCredential, direct SendCommand does NOT invoke KeyCollector.
+        // Show the physical touch instruction before entering the blocking call.
+        // Never introduce a modal prompt or delay inside the short reset window.
+        progress?.Report(ResetTouchPrompt(key.IsNfc, after.Session.AuthenticatorInfo.LongTouchForReset));
+        // No destructive retry, fallback to another transport or device reset.
+        var response = AtStage("sending the FIDO reset command and awaiting physical touch",
+            () => after.Session.Connection.SendCommand(new ResetCommand()));
         if (response.Status != ResponseStatus.Success)
-            throw new NativeKeyException($"FIDO2 reset was not confirmed (response status: {response.Status}). Check the key's FIDO status before retrying.");
-        progress?.Report("FIDO reset confirmed. Preparing to configure the new passkey.");
+            throw new NativeKeyException(DescribeFidoResetFailure(response));
+        progress?.Report("FIDO reset confirmed by the YubiKey. Preparing to configure the new passkey.");
+    }
+
+    // This is a physical action prompt, not an extra confirmation click.
+    // Yubico's direct ResetCommand does not invoke Fido2Session.KeyCollector.
+    public static string ResetTouchPrompt(bool isNfc, bool longTouchForReset) =>
+        isNfc
+            ? "KEEP THE YUBIKEY ON THE NFC READER — hold it steady while the FIDO reset is processed."
+            : longTouchForReset
+                ? "TOUCH AND HOLD THE YUBIKEY NOW — keep a finger on the flashing gold contact until confirmation. Do not unplug."
+                : "TOUCH THE YUBIKEY NOW — touch the flashing gold contact to confirm FIDO reset. Do not unplug.";
+
+    // ResetResponse exposes both the original CTAP status and ISO status word.
+    // Never echo raw APDU payloads, FIDO credentials, PINs or access tokens.
+    public static string DescribeFidoResetFailure(ResetResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        var status = response.CtapStatus;
+        var word = unchecked((ushort)response.StatusWord);
+        var reason = status switch
+        {
+            CtapStatus.ActionTimeout or CtapStatus.UserActionTimeout =>
+                "FIDO reset timed out while awaiting physical confirmation.",
+            CtapStatus.NotAllowed =>
+                "FIDO reset was refused. The post-reconnection reset window may have expired or reset may be prohibited.",
+            CtapStatus.OperationDenied =>
+                "FIDO reset was denied by the YubiKey.",
+            CtapStatus.KeepAliveCancel =>
+                "FIDO reset was cancelled before confirmation.",
+            _ => "FIDO reset was not confirmed by the YubiKey."
+        };
+        return $"{reason} CTAP status: {status} (0x{(byte)status:X2}); status word: 0x{word:X4}; SDK result: {response.Status}. " +
+            "Check the current FIDO PIN and credentials before any retry.";
     }
 
     // Read-only, testable transition observer. No key is opened or reset here.
