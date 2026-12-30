@@ -49,6 +49,7 @@ public partial class MainWindow
             }
             finally { startupPolicyView.Close(); }
             await TestKeyToolsAsync();
+            await TestSdkProgressOverlayAsync();
             await TestEmbeddedTerminalAsync(mockExecutable);
             await TestExternalOutcomeAsync(mockExecutable);
             await TestLoginCancellationAsync(mockExecutable);
@@ -920,6 +921,48 @@ public partial class MainWindow
         var bottom = action.TranslatePoint(new System.Windows.Point(0, action.ActualHeight), root);
         Assert(action.IsVisible && action.ActualHeight > 0 && bottom.Y <= root.ActualHeight,
             "Prepare action remains visible outside the scrolling form");
+    }
+
+    private async Task TestSdkProgressOverlayAsync()
+    {
+        // Reproduces the SDK operation screen without a real key or Graph write.
+        // The previous transparent ContentControl leaked the wizard headings through it.
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var operation = RunNativeOperationAsync("Register a YubiKey", "Synthetic NFC test", "Checking registration options…",
+            async (progress, ct) =>
+            {
+                progress.Report("Remove the YubiKey from the NFC reader.");
+                await finish.Task.WaitAsync(ct);
+                return true;
+            });
+        try
+        {
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            UpdateLayout();
+            var backdrop = TerminalOverlay.Template.FindName("OpaqueOperationBackdrop", TerminalOverlay) as Border;
+            Assert(TerminalOverlay.IsVisible &&
+                backdrop?.Background is System.Windows.Media.SolidColorBrush brush &&
+                brush.Color == System.Windows.Media.Colors.White,
+                "SDK progress overlays the underlying wizard with an opaque white backdrop");
+            Assert(TerminalOverlay.Content is StackPanel panel &&
+                panel.Children.OfType<TextBlock>().Any(t => t.Text.Contains("Remove the YubiKey")),
+                "SDK operation updates its visible NFC instructions");
+            CaptureWindow(this, "native-sdk-progress.png");
+        }
+        finally
+        {
+            finish.TrySetResult(true);
+            Assert(await operation, "Synthetic SDK progress operation completed");
+        }
+        Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
+            "The SDK progress overlay closes cleanly after operation");
+        var beforeGraph = DescribeNativeEnrollmentFailure(
+            new NativeYubiKey.NativeKeyException("The key returned APDU 0x6D00."), false);
+        var afterGraph = DescribeNativeEnrollmentFailure(
+            new NativeEnrollmentSubmissionException(false, "Microsoft Entra rejected the registration (HTTP 400)."), true);
+        Assert(beforeGraph.Contains("APDU 0x6D00") && beforeGraph.Contains("not reached") &&
+            afterGraph.Contains("HTTP 400") && afterGraph.Contains("not confirmed"),
+            "The registration summary distinguishes local FIDO failure from Microsoft Entra submission");
     }
 
     private async Task TestEmbeddedTerminalAsync(string mockExecutable)
