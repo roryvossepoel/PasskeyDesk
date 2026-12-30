@@ -696,5 +696,6 @@ public static class NativeYubiKey
         Yubico.Core.Iso7816.ApduException or System.Security.SecurityException ||
         ex.GetType().Assembly == typeof(YubiKeyDevice).Assembly || ex.GetType().Assembly == typeof(SmartCardDevice).Assembly;
 
-    // Messages are fixed by Passkey Desk and safe to show in the UI; raw SDK errors are never copied.\n    public sealed class NativeKeyException(string message) : InvalidOperationException(message);
+    // Messages are fixed by Passkey Desk and safe to show in the UI; raw SDK errors are never copied.
+    public sealed class NativeKeyException(string message) : InvalidOperationException(message);
 }
