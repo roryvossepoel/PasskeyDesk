@@ -492,7 +492,6 @@ internal static class NativeEnrollmentGraphTests
     {
         var writer = new CborWriter();
         writer.WriteStartMap(5);
-        writer.WriteInt32(5); writer.WriteInt32(4096);
         writer.WriteInt32(1); writer.WriteStartArray(1); writer.WriteTextString("FIDO_2_0"); writer.WriteEndArray();
         writer.WriteInt32(2); writer.WriteStartArray((hmac ? 1 : 0) + (protect ? 1 : 0));
         if (hmac) writer.WriteTextString("hmac-secret");
@@ -500,6 +499,7 @@ internal static class NativeEnrollmentGraphTests
         writer.WriteEndArray();
         writer.WriteInt32(3); writer.WriteByteString(new byte[16]);
         writer.WriteInt32(4); writer.WriteStartMap(1); writer.WriteTextString("rk"); writer.WriteBoolean(true); writer.WriteEndMap();
+        writer.WriteInt32(5); writer.WriteInt32(4096);
         writer.WriteEndMap();
         return new AuthenticatorInfo(writer.Encode());
     }
