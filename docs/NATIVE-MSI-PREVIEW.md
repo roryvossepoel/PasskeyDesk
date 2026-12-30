@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.6 standalone MSI test
+# Passkey Desk SDK Preview 0.13.7 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.6 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.7 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.6** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.7** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -46,6 +46,15 @@ The preview accepts valid padded Base64URL and standard Base64 challenge encodin
 
 If a test fails, record the connection type, reader model, key model and firmware, operation and displayed outcome. Omit tenant and user identifiers, key serial numbers, PINs and tokens when sharing results publicly.
 
-## Enrollment extension processing (0.13.6)
+## Enrollment extension processing (introduced in 0.13.6)
 
 The native client maps the Entra creation options to CTAP using the [YubicoLabs reference implementation](https://github.com/YubicoLabs/entraId-register-passkeys-on-behalf-of-users) and the official YubiKey .NET SDK, without a Python runtime or CLI. It honors the received HMAC and credential protection options rather than hard-coding the reference's policies. Level 1 remains compatible with older CTAP2 keys; enforced higher protection must be supported and confirmed in the authenticator output. The signed authenticator data is retained and the relevant decoded outputs are supplied to Graph v1.0. Unrecognized or malformed extension inputs are rejected by name before key changes, with no raw values logged. Existing challenge, exclusion, target and expiry safeguards remain in place. Real USB/NFC registration in the pilot tenant is still required.
+
+
+## Registration diagnosis and progress screen (0.13.7)
+
+- The native operation screen now paints an opaque white backdrop so that key removal, reinsertion and touch instructions do not overlap the underlying wizard. The live progress step is visually prominent.
+- A failed registration reports whether the **Microsoft Entra submission was reached**. If the operation failed before that step, the app did not send a registration POST, but the key's local FIDO state might still have changed. Check the key before any retry.
+- SDK errors from FIDO2 carry their CTAP status and NFC command errors carry their APDU status, without disclosing PINs, challenges or credentials. **Settings → Activity log** records the failure stage, exception type and HRESULT. The registration summary is the single error surface.
+- CI captures **native-sdk-progress.png**, validates the opaque background and updated NFC instruction, and tests the two different summary messages. These are synthetic Windows tests, **not** evidence that real USB or NFC registration works.
+- No changes were made to production 0.12.1. Real registration with a spare key remains mandatory before considering SDK Preview ready.
