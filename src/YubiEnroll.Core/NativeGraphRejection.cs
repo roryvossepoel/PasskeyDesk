@@ -115,6 +115,9 @@ public static class NativeGraphRejection
             return "Authenticator attestation, certificate or AAGUID validation.";
         if (Has(text, "challenge", "expired", "expiration", "nonce"))
             return "WebAuthn challenge or expiry validation.";
+        if (text.Contains("missing a fido2authenticationmethod entity", StringComparison.Ordinal) ||
+            text.Contains("missing a fido2authenticationmethod", StringComparison.Ordinal))
+            return "Graph did not recognize the POST body as a FIDO2 registration entity (possible OData discriminator issue).";
         if (Has(text, "self-service", "policy", "not enabled", "not allowed", "disabled"))
             return "Authentication method policy or enrollment eligibility.";
         if (Has(text, "already exists", "already registered", "duplicate credential"))
@@ -125,8 +128,13 @@ public static class NativeGraphRejection
             return "WebAuthn client data or credential validation.";
         if (Has(text, "verification", "uv required", "user presence"))
             return "Authenticator user verification or presence.";
-        if (Has(text, "authentication", "permission", "privilege", "role"))
-            return "Caller authentication, privileges or permissions.";
+        // Do not match the generic word "authentication": it appears inside
+        // Graph's own fido2AuthenticationMethod type and causes a false
+        // permissions diagnosis for a malformed payload response.
+        if (Has(text, "not authorized", "unauthorized", "insufficient permission",
+            "insufficient privilege", "permission denied", "access denied",
+            "missing permission", "requires authentication administrator"))
+            return "Caller authorization, privileges or permissions.";
         return "Graph rejected the registration; no specific reason category identified.";
     }
     private static bool Has(string message, params string[] terms) =>

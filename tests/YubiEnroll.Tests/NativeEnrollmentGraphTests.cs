@@ -379,6 +379,52 @@ internal static class NativeEnrollmentGraphTests
               !malformedDetails.Contains("secret-pin"),
               "Graph response parsing rejects unsafe error codes and never outputs raw response messages");
 
+
+        // Reproduces GitHub microsoftgraph/msgraph-beta-sdk-dotnet#941:
+        // the service rejected a POST carrying a top-level @odata.type with
+        // a generic "missing fido2AuthenticationMethod entity" HTTP 400.
+        // This is a fake Graph server, never a real credential POST.
+        const string knownParserRejection = """
+            {
+              "error": {
+                "code": "badRequest",
+                "message": "The request is missing a fido2AuthenticationMethod entity with a displayName and publicKeyCredential in the request body. All other properties will be ignored."
+              }
+            }
+            """;
+        var exactCategory = await NativeGraphRejection.DescribeAsync(
+            Reply(HttpStatusCode.BadRequest, knownParserRejection), default);
+        check(exactCategory.Contains("possible OData discriminator issue") &&
+              !exactCategory.Contains("Caller authentication") &&
+              !exactCategory.Contains("permissions"),
+            "Graph missing-entity badRequest is classified as a request shape mismatch, not caller permissions");
+        var compatibilityPosts = 0;
+        using (var compatibilityHttp = new HttpClient(new Handler(async (request, ct) =>
+        {
+            if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, fixture);
+            compatibilityPosts++;
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
+            var body = json.RootElement;
+            var pk = body.GetProperty("publicKeyCredential");
+            var response = pk.GetProperty("response");
+            check(!body.TryGetProperty("@odata.type", out _) &&
+                  body.GetProperty("displayName").GetString() == "Interop test key" &&
+                  pk.GetProperty("@odata.type").GetString() == "#microsoft.graph.webauthnPublicKeyCredential" &&
+                  response.GetProperty("@odata.type").GetString() == "#microsoft.graph.webauthnAuthenticatorAttestationResponse" &&
+                  pk.GetProperty("clientExtensionResults").GetProperty("@odata.type").GetString() ==
+                      "#microsoft.graph.webauthnAuthenticationExtensionsClientOutputs",
+                  "Graph POST omits only top-level OData type while preserving required nested credential structures");
+            return body.TryGetProperty("@odata.type", out _)
+                ? Reply(HttpStatusCode.BadRequest, knownParserRejection)
+                : Reply(HttpStatusCode.Created, """{"id":"interop-method"}""");
+        })))
+        {
+            var interopGraph = new NativeEnrollmentGraph(compatibilityHttp, tenant, token, clock);
+            var interopOptions = await interopGraph.GetCreationOptionsAsync(person, Upn, default);
+            var registered = await interopGraph.RegisterAsync(interopOptions, credential, "Interop test key", default);
+            check(registered == "interop-method" && compatibilityPosts == 1,
+                "Graph interoperability variant succeeds in simulated parser and performs exactly one POST");
+        }
         foreach (var scenario in new[] { "rejected", "timeout", "server error", "missing ID", "unexpected success" })
         {
             var posts = 0;

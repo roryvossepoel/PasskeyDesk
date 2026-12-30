@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.16 standalone MSI test
+# Passkey Desk SDK Preview 0.13.17 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.16 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.17 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.16** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.17** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -136,3 +136,15 @@ To avoid repeat destructive attempts, run the read-only request check first. Pro
 - SDK Preview now sends an explicit **TOUCH THE YUBIKEY NOW — SECOND TOUCH** prompt **before** invoking synchronous MakeCredential after a confirmed FIDO reset, and again from the TouchRequest callback. The prompt stays visible while waiting, clearly distinct from the earlier FIDO-reset touch. For non-reset **Add a passkey**, the prompt correctly says to touch once, not second touch. NFC still instructs the operator to hold the key against the reader.
 - No new UI confirmation click, artificial delay, repeated reset, altered PIN behavior, changed FIDO2 request or Graph submission. No destructive operation runs during tests. A MakeCredential touch timeout is now expressed as an actionable diagnostic.
 - Unit tests cover the USB, NFC, after-reset and no-reset prompts. Windows UI smoke tests screenshot a simulated pending second touch in `native-sdk-passkey-touch.png`, required by the CI workflow. Actual physical confirmation and successful Entra registration remain to be established. Production 0.12.1 remains unchanged.
+
+
+## Microsoft Graph FIDO2 POST interoperability test (0.13.17)
+
+- The hardware pilot of 0.13.16 confirmed the second touch, generated a local credential, then received HTTP 400, `badRequest`. The app's previous `Caller authentication, privileges or permissions` category was a heuristic, not evidence of missing Graph rights.
+- The previous diagnostic incorrectly matched the substring `authentication` in the literal type name `fido2AuthenticationMethod`, which can falsely classify a **missing entity** parsing error as a permission failure.
+- GitHub [microsoftgraph/msgraph-beta-sdk-dotnet#941](https://github.com/microsoftgraph/msgraph-beta-sdk-dotnet/issues/941) documents an older Graph FIDO2 POST issue where **a top-level `@odata.type` field triggered a `badRequest` saying the request had no FIDO2 entity**. The report's workaround was to omit this discriminator. The current Microsoft Graph v1.0 docs still show the discriminator; this difference is therefore an **interoperability hypothesis**, not a proven v1.0 fix.
+- This SDK Preview variant removes **only the root** `@odata.type` from the POST. It keeps the nested `webauthnPublicKeyCredential`, attestation response and extension output `@odata.type` fields unchanged, and keeps the original WebAuthn credential data, challenge, client origin, PIN and reset logic untouched.
+- The diagnostics now explicitly identify a **missing FIDO2 entity** error and do not label it as a privileges issue merely because the error contains the string `fido2AuthenticationMethod`.
+- CI mocks a Graph backend returning the exact known `badRequest` on top-level `@odata.type`, validates that the test-only request variant includes all required nested structures, and verifies **a single POST only**, never an automatic retry of a rejected registration.
+- This change does not prove that the current Graph v1.0 service accepts the modified payload. Before any new hardware test, check for locally created Microsoft credentials on the test YubiKey and the corresponding Entra user's passkey methods. Prefer **Add a passkey** using an existing PIN rather than a destructive `Profile1` reset.
+- Production 0.12.1 remains completely unchanged.

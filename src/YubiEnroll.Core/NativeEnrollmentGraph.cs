@@ -171,9 +171,13 @@ public sealed class NativeEnrollmentGraph
             },
             ["clientExtensionResults"] = options.Extensions.BuildGraphResults(credential.ExtensionResults)
         };
+        // Microsoft Graph has a reported fido2Methods POST parser issue where
+        // a top-level @odata.type discriminator produces a generic badRequest
+        // claiming the body lacks a fido2AuthenticationMethod entity.
+        // Our test-only SDK variant omits that one field, preserving the
+        // documented nested credential/attestation types. Never auto-replay.
         var payload = new Dictionary<string, object>
         {
-            ["@odata.type"] = "#microsoft.graph.fido2AuthenticationMethod",
             ["publicKeyCredential"] = publicKeyCredential
         };
         if (displayName.Length != 0) payload["displayName"] = displayName;
