@@ -41,15 +41,15 @@ public partial class MainWindow
         };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         content.Children.Add(status);
-        var resetNotice = new TextBlock
+        var touchNotice = new TextBlock
         {
-            Text = "Waiting for physical touch on the YubiKey. Keep the key connected until the reset responds.",
+            Text = "Waiting for physical touch on the YubiKey. Keep the key connected.",
             TextWrapping = TextWrapping.Wrap, FontSize = 15,
             FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 5),
             Visibility = Visibility.Collapsed
         };
-        AutomationProperties.SetLiveSetting(resetNotice, AutomationLiveSetting.Assertive);
-        content.Children.Add(resetNotice);
+        AutomationProperties.SetLiveSetting(touchNotice, AutomationLiveSetting.Assertive);
+        content.Children.Add(touchNotice);
         content.Children.Add(new ProgressBar { Height = 4, Margin = new Thickness(0, 14, 0, 18), IsIndeterminate = true });
         var cancel = new Button { Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Right };
         cancel.Click += (_, _) =>
@@ -68,9 +68,19 @@ public partial class MainWindow
                 message.StartsWith("TOUCH THE YUBIKEY NOW", StringComparison.Ordinal) ||
                 message.StartsWith("TOUCH AND HOLD THE YUBIKEY NOW", StringComparison.Ordinal) ||
                 message.StartsWith("KEEP THE YUBIKEY ON THE NFC READER", StringComparison.Ordinal);
-            resetNotice.Visibility = awaitingPhysicalTouch ? Visibility.Visible : Visibility.Collapsed;
-            // Direct ResetCommand is synchronous; CancellationToken cannot undo
-            // an already submitted hardware command. Prevent a false "Cancel".
+            var isCreatingPasskey = awaitingPhysicalTouch &&
+                message.Contains("create the passkey", StringComparison.OrdinalIgnoreCase);
+            var isSecondTouch = isCreatingPasskey &&
+                message.Contains("SECOND TOUCH", StringComparison.Ordinal);
+            touchNotice.Text = isCreatingPasskey
+                ? isSecondTouch
+                    ? "SECOND TOUCH · Confirm passkey creation by touching the flashing contact again. Keep the key connected."
+                    : "Confirm passkey creation by touching the flashing contact. Keep the key connected."
+                : "FIDO RESET · Touch the flashing contact to confirm the reset. Keep the key connected.";
+            touchNotice.Visibility = awaitingPhysicalTouch ? Visibility.Visible : Visibility.Collapsed;
+            // Direct ResetCommand and MakeCredential block while waiting for
+            // hardware; the cancellation token cannot reliably undo either
+            // already-submitted operation. Never promise instant cancellation.
             cancel.IsEnabled = !awaitingPhysicalTouch;
             cancel.Content = awaitingPhysicalTouch ? "Awaiting YubiKey" : "Cancel";
         });

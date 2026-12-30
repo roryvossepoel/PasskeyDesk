@@ -426,6 +426,17 @@ public static class NativeYubiKey
                 ? "TOUCH AND HOLD THE YUBIKEY NOW — keep a finger on the flashing gold contact until confirmation. Do not unplug."
                 : "TOUCH THE YUBIKEY NOW — touch the flashing gold contact to confirm FIDO reset. Do not unplug.";
 
+    // The creation touch is distinct from the earlier destructive FIDO reset
+    // touch. Add-passkey and profiles without reset have only this touch.
+    public static string MakeCredentialTouchPrompt(bool isNfc, bool afterConfirmedReset) =>
+        isNfc
+            ? afterConfirmedReset
+                ? "KEEP THE YUBIKEY ON THE NFC READER — SECOND TOUCH: hold it steadily against the reader to create the passkey."
+                : "KEEP THE YUBIKEY ON THE NFC READER — keep it steady to create the passkey."
+            : afterConfirmedReset
+                ? "TOUCH THE YUBIKEY NOW — SECOND TOUCH: touch the flashing gold contact AGAIN to create the passkey. Do not unplug."
+                : "TOUCH THE YUBIKEY NOW — touch the flashing gold contact to create the passkey. Do not unplug.";
+
     // ResetResponse exposes both the original CTAP status and ISO status word.
     // Never echo raw APDU payloads, FIDO credentials, PINs or access tokens.
     public static string DescribeFidoResetFailure(ResetResponse response)
@@ -600,7 +611,13 @@ public static class NativeYubiKey
                 VerifyPin(session, pin, PinUvAuthTokenPermissions.MakeCredential, rp.Id);
                 return true;
             });
-            progress?.Report(key.IsNfc ? "Keep the selected YubiKey on the NFC reader." : "Touch the selected YubiKey when it flashes.");
+            // MakeCredential is synchronous and the SDK KeyCollector's touch callback
+            // may arrive only after a device keep-alive. Show the actionable prompt
+            // BEFORE the blocking call, not only after the SDK's async callback.
+            // A confirmed reset has already required the first touch.
+            var credentialTouch = MakeCredentialTouchPrompt(key.IsNfc, resetConfirmed);
+            session.KeyCollector = PinCollector(pin, progress, ct, credentialTouch);
+            progress?.Report(credentialTouch);
             CheckChallenge();
             ct.ThrowIfCancellationRequested();
             var made = AtStage("creating the FIDO2 passkey on the YubiKey", () => session.MakeCredential(parameters));
@@ -704,13 +721,16 @@ public static class NativeYubiKey
         return writer.Encode();
     }
 
-    private static Func<KeyEntryData, bool> PinCollector(byte[] pin, IProgress<string>? progress, CancellationToken ct) => entry =>
+    // Called on a Yubico SDK worker thread. Must remain non-blocking: no modal
+    // windows, explicit clicks or delays while the authenticator expects touch.
+    private static Func<KeyEntryData, bool> PinCollector(byte[] pin, IProgress<string>? progress,
+        CancellationToken ct, string? touchPrompt = null) => entry =>
     {
         if (entry.Request == KeyEntryRequest.Release) return true;
         if (ct.IsCancellationRequested || entry.IsRetry) return false;
         if (entry.Request == KeyEntryRequest.TouchRequest)
         {
-            progress?.Report("Touch the selected YubiKey when prompted.");
+            progress?.Report(touchPrompt ?? "TOUCH THE YUBIKEY NOW — touch the flashing gold contact.");
             return true;
         }
         if (entry.Request != KeyEntryRequest.VerifyFido2Pin) return false;
@@ -834,6 +854,13 @@ public static class NativeYubiKey
     private static T AtStage<T>(string operation, Func<T> action)
     {
         try { return action(); }
+        catch (TimeoutException) when (operation == "creating the FIDO2 passkey on the YubiKey")
+        {
+            throw new NativeKeyException(
+                "FIDO2 passkey creation timed out while waiting for physical touch. " +
+                "Touch the flashing gold contact during the passkey creation step. " +
+                "Check the current local credentials before retrying.");
+        }
         catch (Exception ex) when (IsHardwareError(ex) && ex is not NativeKeyException)
         { throw new NativeKeyException(DescribeHardwareFailure(operation, ex)); }
     }

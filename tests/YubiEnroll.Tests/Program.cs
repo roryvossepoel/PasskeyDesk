@@ -582,6 +582,12 @@ foreach (var (sw, hidCode, label) in new (short, byte, string)[]
             "Yubico SDK transport rejection is now classified without raw payload: " + label);
     }
 }
+Check(NativeYubiKey.MakeCredentialTouchPrompt(false, true).StartsWith("TOUCH THE YUBIKEY NOW") &&
+    NativeYubiKey.MakeCredentialTouchPrompt(false, true).Contains("SECOND TOUCH") &&
+    NativeYubiKey.MakeCredentialTouchPrompt(false, false).Contains("create the passkey") &&
+    !NativeYubiKey.MakeCredentialTouchPrompt(false, false).Contains("SECOND TOUCH") &&
+    NativeYubiKey.MakeCredentialTouchPrompt(true, true).Contains("SECOND TOUCH"),
+    "MakeCredential shows a proactive second-touch prompt after reset without mislabeled first touches for Add passkey");
 Check(NativeYubiKey.ResetTouchPrompt(false, false).StartsWith("TOUCH THE YUBIKEY NOW") &&
     NativeYubiKey.ResetTouchPrompt(false, true).StartsWith("TOUCH AND HOLD THE YUBIKEY NOW") &&
     NativeYubiKey.ResetTouchPrompt(true, false).StartsWith("KEEP THE YUBIKEY ON THE NFC READER"),

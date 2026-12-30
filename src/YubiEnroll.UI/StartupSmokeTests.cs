@@ -988,6 +988,40 @@ public partial class MainWindow
         Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
             "The reset touch screen is closed after the reset operation");
 
+        var passkeyDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var passkeyView = RunNativeOperationAsync("Register a YubiKey", "Synthetic USB passkey creation",
+            "Preparing the new passkey...", async (progress, ct) =>
+            {
+                progress.Report(NativeYubiKey.MakeCredentialTouchPrompt(false, true));
+                await passkeyDone.Task.WaitAsync(ct);
+                return true;
+            });
+        try
+        {
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            UpdateLayout();
+            Assert(TerminalOverlay.Content is StackPanel passkeyPanel &&
+                passkeyPanel.Children.OfType<TextBlock>().Any(t =>
+                    t.Text.StartsWith("TOUCH THE YUBIKEY NOW", StringComparison.Ordinal) &&
+                    t.Text.Contains("SECOND TOUCH", StringComparison.Ordinal) && t.IsVisible) &&
+                passkeyPanel.Children.OfType<TextBlock>().Any(t =>
+                    t.Text.StartsWith("SECOND TOUCH · Confirm passkey creation", StringComparison.Ordinal) &&
+                    t.IsVisible),
+                "The second physical touch for MakeCredential is explicit before a blocked SDK call");
+            Assert(TerminalOverlay.Content is StackPanel passkeyControls &&
+                passkeyControls.Children.OfType<Button>().Any(b =>
+                    (string)b.Content == "Awaiting YubiKey" && !b.IsEnabled),
+                "The pending second touch stays visible without a misleading Cancel action");
+            CaptureWindow(this, "native-sdk-passkey-touch.png");
+        }
+        finally
+        {
+            passkeyDone.TrySetResult(true);
+            Assert(await passkeyView, "Synthetic second FIDO2 touch stage completed");
+        }
+        Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
+            "The second touch overlay closes on completion");
+
         var beforeGraph = DescribeNativeEnrollmentFailure(
             new NativeYubiKey.NativeKeyException("The key returned APDU 0x6D00."), false);
         var afterGraph = DescribeNativeEnrollmentFailure(
