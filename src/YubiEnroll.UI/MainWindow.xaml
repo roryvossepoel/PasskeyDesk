@@ -459,6 +459,14 @@
       </Grid></Grid></DockPanel></DockPanel>
    <ContentControl x:Name="HostedPage" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed"/>
   </Grid>
- </DockPanel><ContentControl x:Name="TerminalOverlay" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed" Background="White"/></Grid>
+ </DockPanel><ContentControl x:Name="TerminalOverlay" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed" Background="White">
+    <ContentControl.Template>
+     <ControlTemplate TargetType="ContentControl">
+      <Border x:Name="OpaqueOperationBackdrop" Background="{TemplateBinding Background}">
+       <ContentPresenter ContentSource="Content" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+      </Border>
+     </ControlTemplate>
+    </ContentControl.Template>
+   </ContentControl></Grid>
  </Grid>
 </Window>
