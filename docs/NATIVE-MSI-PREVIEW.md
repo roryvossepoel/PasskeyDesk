@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.18 standalone MSI test
+# Passkey Desk SDK Preview 0.13.19 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -12,21 +12,22 @@ It does not replace, migrate or read the published 0.12.1 configuration.
 
 The shared TOML directory is created with administrator/SYSTEM modification
 rights and read-only access for local users. Run SDK Preview elevated to edit.
-Preview administrative templates are intentionally not distributed. Use an
-independent Entra app registration for hardware pilots when possible.
+Preview administrative templates are intentionally not distributed. The same
+Entra app registration as the installed-prerequisite variant can be used when
+its delegated permissions and localhost callback are configured.
 
 Browser sign-in uses MSAL with a static local success/error landing page and
 does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.18 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.19 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.18** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.19** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
-- Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
+- Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Use the configured Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. An existing working YubiEnroll registration can be reused; creating another registration is not required. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
 ## Graph binary encoding
 
@@ -48,7 +49,7 @@ If a test fails, record the connection type, reader model, key model and firmwar
 
 ## Enrollment extension processing (introduced in 0.13.6)
 
-The native client maps the Entra creation options to CTAP using the [YubicoLabs reference implementation](https://github.com/YubicoLabs/entraId-register-passkeys-on-behalf-of-users) and the official YubiKey .NET SDK, without a Python runtime or CLI. It honors the received HMAC and credential protection options rather than hard-coding the reference's policies. Level 1 remains compatible with older CTAP2 keys; enforced higher protection must be supported and confirmed in the authenticator output. The signed authenticator data is retained and the relevant decoded outputs are supplied to Graph v1.0. Unrecognized or malformed extension inputs are rejected by name before key changes, with no raw values logged. Existing challenge, exclusion, target and expiry safeguards remain in place. Real USB/NFC registration in the pilot tenant is still required.
+The native client maps the Entra creation options to CTAP using the [YubicoLabs reference implementation](https://github.com/YubicoLabs/entraId-register-passkeys-on-behalf-of-users) and the official YubiKey .NET SDK, without a Python runtime or CLI. It honors the received HMAC and credential protection options rather than hard-coding the reference's policies. Level 1 remains compatible with older CTAP2 keys; enforced higher protection must be supported and confirmed in the authenticator output. The signed authenticator data is retained and the relevant decoded outputs are supplied to the Graph provisioning endpoint (beta starting with 0.13.19). Unrecognized or malformed extension inputs are rejected by name before key changes, with no raw values logged. Existing challenge, exclusion, target and expiry safeguards remain in place. Real USB/NFC registration in the pilot tenant is still required.
 
 
 ## Registration diagnosis and progress screen (0.13.7)
@@ -158,3 +159,17 @@ To avoid repeat destructive attempts, run the read-only request check first. Pro
 - No changes to the key, FIDO PIN, NFC reader, reset, MakeCredential, AAGUID, attestation bytes, challenge, client origin, Graph endpoint or token. No retry or replay of rejected POST requests.
 - CI tests a synthetic service that rejects annotated payloads with the exact known `badRequest` and accepts a sparse correctly shaped payload, including the original CBOR and client-data values. It also checks extension outputs and the single-POST rule. This does **not** establish that the live v1.0 service will accept the new request.
 - Before a further physical test, inspect the existing local `login.microsoftonline.com` passkeys on the spare YubiKey and the methods stored in Entra. Prefer **Add a passkey** with an existing valid PIN instead of another destructive reset. Stop after one test. Production 0.12.1 remains unchanged.
+
+
+## Released YubiEnroll contract alignment (0.13.19)
+
+The operator confirmed the installed-prerequisite variant still works with the same app registration. The official released **YubiEnroll 1.2.0** MSI was therefore inspected directly. This comparison is distinct from the earlier YubicoLabs sample and the historical Graph issue. See [the evidence and comparison](YUBIENROLL-1.2.0-COMPATIBILITY.md).
+
+- Both provisioning calls now use `/beta`, matching the released CLI. Other directory and management calls retain their existing endpoints. No automatic API-version fallback or repeated registration POST is introduced.
+- MSAL now requests the same two delegated Graph permissions explicitly and shows account selection. MSAL supplies `offline_access` itself. App registration, tenant validation and account binding are unchanged.
+- The POST always includes `displayName` and `clientExtensionResults`. The latter contains decoded authenticator extension results or `null`; it does not invent a `credProps` result. A buffered JSON body supplies an explicit content length.
+- The WebAuthn attestation wrapper preserves the authenticator's format, original authenticator data (including AAGUID), and full attestation statement. It no longer substitutes `none` or clears AAGUID for an administrative provisioning request.
+- A bounded, redacted Microsoft Graph error message is retained alongside the error code and request ID. It is labelled as the server message, not interpreted as a guessed permission or policy diagnosis.
+- Regression checks compare the outgoing contract and original attestation bytes against the observed released-CLI behavior. These checks do **not** simulate proof that Microsoft accepts a registration.
+
+**Validation limit:** this change corrects verified differences from the working CLI, but the cause of the last live HTTP 400 is still unproven because 0.13.18 discarded the actual server message. USB/NFC hardware and a real tenant are required to establish completed registration. Existing confirmed-reset, PIN, touch, target, expiry and no-replay rules remain in force. In particular, Add a passkey still stops if the user's exclusion list exceeds the authenticator's size limits; this change does not bypass that guard.

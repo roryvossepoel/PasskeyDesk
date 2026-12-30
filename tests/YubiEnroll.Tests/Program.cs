@@ -547,6 +547,7 @@ DeskPolicyTests.Run(Check);
 HandoverTests.Run(Check);
 await ManagementGraphTests.Run(Check);
 await NativeEnrollmentGraphTests.Run(Check);
+await NativeGraphRejectionTests.Run(Check);
 Workflow055Tests.Run(Check);
 Workflow056Tests.Run(Check);
 EnrollmentBatchTests.Run(Check);

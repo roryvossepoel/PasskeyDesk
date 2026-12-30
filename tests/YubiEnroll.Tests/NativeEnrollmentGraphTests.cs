@@ -50,7 +50,9 @@ internal static class NativeEnrollmentGraphTests
         var tenant = Guid.NewGuid();
         var token = (CancellationToken _) => Task.FromResult("mock");
         var fixture = Fixture(clock);
-        var endpoint = $"https://graph.microsoft.com/v1.0/users/{person:D}/authentication/fido2Methods";
+        // The released YubiEnroll 1.2.0 Entra client uses /beta for both requests.
+        // Assert that contract explicitly; an in-memory handler cannot establish live Graph acceptance.
+        var endpoint = $"https://graph.microsoft.com/beta/users/{person:D}/authentication/fido2Methods";
         var credential = new NativeEnrollmentCredential([0xfb], [0, 0xff]);
         var calls = new List<string>();
         byte[]? expectedHash = null;
@@ -60,11 +62,15 @@ internal static class NativeEnrollmentGraphTests
             check(req.Headers.Authorization?.Parameter == "mock", "Native enrollment uses the connected delegate token");
             if (req.Method == HttpMethod.Get)
             {
-                check(req.RequestUri!.AbsoluteUri == endpoint + "/creationOptions", "Native enrollment scopes challenge to the selected user object");
+                check(req.RequestUri!.AbsoluteUri == endpoint + "/creationOptions", "Creation options use the released YubiEnroll beta route and selected user object");
                 return Reply(HttpStatusCode.OK, fixture);
             }
-            check(req.Method == HttpMethod.Post && req.RequestUri!.AbsoluteUri == endpoint, "Only the reviewed user's FIDO2 methods are written");
-            using var json = JsonDocument.Parse(await req.Content!.ReadAsByteArrayAsync(ct));
+            check(req.Method == HttpMethod.Post && req.RequestUri!.AbsoluteUri == endpoint, "Registration uses the same beta route and reviewed user as creation options");
+            check(req.Content!.Headers.ContentType?.MediaType == "application/json", "Registration is sent as a JSON object");
+            var requestBytes = await req.Content!.ReadAsByteArrayAsync(ct);
+            check(req.Content.Headers.ContentLength == requestBytes.Length,
+                "Registration buffers one JSON body with the exact Content-Length used by the released CLI HTTP client");
+            using var json = JsonDocument.Parse(requestBytes);
             var root = json.RootElement;
             var key = root.GetProperty("publicKeyCredential");
             check(root.GetProperty("displayName").GetString() == "Office key" &&
@@ -72,8 +78,8 @@ internal static class NativeEnrollmentGraphTests
                 !root.TryGetProperty("@odata.type", out _) &&
                 !key.TryGetProperty("@odata.type", out _) &&
                 !key.GetProperty("response").TryGetProperty("@odata.type", out _) &&
-                !key.TryGetProperty("clientExtensionResults", out _),
-                "Graph receives minimal unannotated payload with optional empty extensions omitted");
+                key.GetProperty("clientExtensionResults").ValueKind == JsonValueKind.Null,
+                "Released CLI payload contract has no OData annotations and includes null when authenticator extensions are absent");
             var answer = key.GetProperty("response");
             var clientData = answer.GetProperty("clientDataJSON").GetString()!.Replace('-', '+').Replace('_', '/');
             var bytes = Convert.FromBase64String(clientData.PadRight((clientData.Length + 3) / 4 * 4, '='));
@@ -339,11 +345,13 @@ internal static class NativeEnrollmentGraphTests
         }
 
         await TestReferenceExtensions(check, fixture, clock, tenant, person, token, credential);
+        await TestCliExtensionContract(check, fixture, clock, tenant, person, token, credential);
+        await TestOriginalAttestation(check, fixture, clock, tenant, person, token);
 
 
         // Microsoft Graph returned HTTP 400 after a locally created credential.
-        // Preserve only strictly validated error codes, fixed reason categories
-        // and a support request ID; never persist response.message verbatim.
+        // Preserve the useful service diagnosis and request ID while redacting
+        // account identifiers and authentication values from the message.
         const string graphError = """
             {
               "error": {
@@ -368,11 +376,11 @@ internal static class NativeEnrollmentGraphTests
               failure400.Message.Contains("HTTP 400") &&
               failure400.Message.Contains("InvalidAttestationData") &&
               failure400.Message.Contains("InvalidAaguid") &&
-              failure400.Message.Contains("Authenticator attestation") &&
+              failure400.Message.Contains("Attestation certificate rejected") &&
               failure400.Message.Contains("d2445634-abcd-4555-8000-0123456789ab") &&
               !failure400.Message.Contains("alex@example.test") &&
               !failure400.Message.Contains("VerySecret"),
-              "Graph HTTP 400 reveals safe specific error code and category without raw message, token or account data");
+              "Graph HTTP 400 preserves the service diagnosis and request ID after redacting token and account data");
         await Reject<InvalidOperationException>(
             () => diagnosticGraph.RegisterAsync(diagnosticOptions, credential, "", default));
 
@@ -382,13 +390,11 @@ internal static class NativeEnrollmentGraphTests
         var malformedDetails = await NativeGraphRejection.DescribeAsync(malformedResponse, default);
         check(!malformedDetails.Contains("Invalid<script>") &&
               !malformedDetails.Contains("secret-pin"),
-              "Graph response parsing rejects unsafe error codes and never outputs raw response messages");
+              "Graph response parsing rejects unsafe error codes and redacts secret values");
 
 
-        // Reproduces GitHub microsoftgraph/msgraph-beta-sdk-dotnet#941:
-        // the service rejected a POST carrying a top-level @odata.type with
-        // a generic "missing fido2AuthenticationMethod entity" HTTP 400.
-        // This is a fake Graph server, never a real credential POST.
+        // Recorded error text is a parser-diagnostic fixture only. This test does
+        // not reproduce Microsoft's parser or prove what caused a live HTTP 400.
         const string knownParserRejection = """
             {
               "error": {
@@ -399,40 +405,51 @@ internal static class NativeEnrollmentGraphTests
             """;
         var exactCategory = await NativeGraphRejection.DescribeAsync(
             Reply(HttpStatusCode.BadRequest, knownParserRejection), default);
-        check(exactCategory.Contains("possible OData discriminator issue") &&
+        check(exactCategory.Contains("The request is missing a fido2AuthenticationMethod entity") &&
               !exactCategory.Contains("Caller authentication") &&
-              !exactCategory.Contains("permissions"),
-            "Graph missing-entity badRequest is classified as a request shape mismatch, not caller permissions");
-        var compatibilityPosts = 0;
+              !exactCategory.Contains("permissions") &&
+              !exactCategory.Contains("possible OData discriminator issue"),
+            "Graph missing-entity message remains intact without an invented cause or permissions diagnosis");
+        var contractPosts = 0;
         using (var compatibilityHttp = new HttpClient(new Handler(async (request, ct) =>
         {
-            if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, fixture);
-            compatibilityPosts++;
+            if (request.Method == HttpMethod.Get)
+            {
+                check(request.RequestUri!.AbsoluteUri == endpoint + "/creationOptions",
+                    "CLI serialization fixture obtains options from the beta endpoint");
+                return Reply(HttpStatusCode.OK, fixture);
+            }
+            contractPosts++;
+            check(request.Method == HttpMethod.Post && request.RequestUri!.AbsoluteUri == endpoint,
+                "CLI serialization fixture submits to the matching beta endpoint");
             using var json = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
             var body = json.RootElement;
             var pk = body.GetProperty("publicKeyCredential");
             var response = pk.GetProperty("response");
-            var isSparseAndUnannotated =
+            var matchesCliContract =
+                body.EnumerateObject().Select(p => p.Name).Order().SequenceEqual(new[] { "displayName", "publicKeyCredential" }) &&
+                pk.EnumerateObject().Select(p => p.Name).Order().SequenceEqual(new[] { "clientExtensionResults", "id", "response" }) &&
+                response.EnumerateObject().Select(p => p.Name).Order().SequenceEqual(new[] { "attestationObject", "clientDataJSON" }) &&
                 !body.TryGetProperty("@odata.type", out _) &&
                 body.GetProperty("displayName").GetString() == "Interop test key" &&
                 !pk.TryGetProperty("@odata.type", out _) &&
                 !response.TryGetProperty("@odata.type", out _) &&
-                !pk.TryGetProperty("clientExtensionResults", out _) &&
+                pk.GetProperty("clientExtensionResults").ValueKind == JsonValueKind.Null &&
                 pk.GetProperty("id").GetString() == "-w" &&
                 response.GetProperty("clientDataJSON").GetString() is { Length: > 0 } &&
                 response.GetProperty("attestationObject").GetString() == "AP8";
-            check(isSparseAndUnannotated,
-                "Graph sparse POST omits all OData annotations without changing the signed credential fields");
-            return isSparseAndUnannotated
-                ? Reply(HttpStatusCode.Created, """{"id":"interop-method"}""")
-                : Reply(HttpStatusCode.BadRequest, knownParserRejection);
+            check(matchesCliContract,
+                "Serialized field set matches released CLI: display name, credential ID, original response and null extensions");
+            // Return a fixed synthetic response. Deliberately do not simulate a
+            // server rule that accepts or rejects guessed request shapes.
+            return Reply(HttpStatusCode.Created, """{"id":"interop-method"}""");
         })))
         {
             var interopGraph = new NativeEnrollmentGraph(compatibilityHttp, tenant, token, clock);
             var interopOptions = await interopGraph.GetCreationOptionsAsync(person, Upn, default);
             var registered = await interopGraph.RegisterAsync(interopOptions, credential, "Interop test key", default);
-            check(registered == "interop-method" && compatibilityPosts == 1,
-                "Graph interoperability variant succeeds in simulated parser and performs exactly one POST");
+            check(registered == "interop-method" && contractPosts == 1,
+                "CLI serialization contract issues one POST and parses a synthetic 201 response");
         }
         // No fallback or automatic second POST: even an explicit validation 400
         // must never re-use the challenge or write a second local credential.
@@ -461,6 +478,132 @@ internal static class NativeEnrollmentGraphTests
         }
     }
 
+    private static async Task TestOriginalAttestation(Action<bool, string> check, string fixture, Clock clock,
+        Guid tenant, Guid person, Func<CancellationToken, Task<string>> token)
+    {
+        // This synthetic SDK response tests the adapter's byte preservation.
+        // It is not a hardware registration or a proof that Graph accepts it.
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var publicKey = key.ExportParameters(false);
+        var cose = new CborWriter();
+        cose.WriteStartMap(5);
+        cose.WriteInt32(1); cose.WriteInt32(2); // EC2
+        cose.WriteInt32(3); cose.WriteInt32(-7); // ES256
+        cose.WriteInt32(-1); cose.WriteInt32(1); // P-256
+        cose.WriteInt32(-2); cose.WriteByteString(publicKey.Q.X!);
+        cose.WriteInt32(-3); cose.WriteByteString(publicKey.Q.Y!);
+        cose.WriteEndMap();
+
+        var id = Enumerable.Range(1, 16).Select(i => (byte)i).ToArray();
+        var aaguid = Enumerable.Range(17, 16).Select(i => (byte)i).ToArray();
+        var authData = SHA256.HashData(Encoding.UTF8.GetBytes("login.microsoftonline.com"))
+            .Concat(new byte[] { 0x45, 0, 0, 0, 0 }) // UP, UV, AT and counter
+            .Concat(aaguid).Concat(new byte[] { 0, (byte)id.Length }).Concat(id).Concat(cose.Encode()).ToArray();
+        var statement = new CborWriter();
+        statement.WriteStartMap(2);
+        statement.WriteTextString("alg"); statement.WriteInt32(-7);
+        statement.WriteTextString("sig"); statement.WriteByteString(new byte[] { 0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01 });
+        statement.WriteEndMap();
+        var statementBytes = statement.Encode();
+        var ctap = new CborWriter();
+        ctap.WriteStartMap(3);
+        ctap.WriteInt32(1); ctap.WriteTextString("packed");
+        ctap.WriteInt32(2); ctap.WriteByteString(authData);
+        ctap.WriteInt32(3); ctap.WriteEncodedValue(statementBytes);
+        ctap.WriteEndMap();
+        var made = new MakeCredentialData(ctap.Encode());
+
+        foreach (var requestedAttestation in new[] { "direct", "none" })
+        {
+            var responseFixture = fixture.Replace("\"attestation\": \"direct\"", "\"attestation\": \"" + requestedAttestation + "\"");
+            var posts = 0;
+            using var http = new HttpClient(new Handler(async (request, ct) =>
+            {
+                if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, responseFixture);
+                posts++;
+                using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
+                var response = body.RootElement.GetProperty("publicKeyCredential").GetProperty("response");
+                var encoded = response.GetProperty("attestationObject").GetString()!;
+                var value = encoded.Replace('-', '+').Replace('_', '/');
+                var submitted = Convert.FromBase64String(value.PadRight((value.Length + 3) / 4 * 4, '='));
+                var cbor = new CborReader(submitted);
+                var count = cbor.ReadStartMap() ?? throw new InvalidOperationException("Expected definite attestation map.");
+                string? format = null;
+                byte[]? sentAuthData = null, sentStatement = null;
+                for (var i = 0; i < count; i++)
+                {
+                    switch (cbor.ReadTextString())
+                    {
+                        case "fmt": format = cbor.ReadTextString(); break;
+                        case "authData": sentAuthData = cbor.ReadByteString(); break;
+                        case "attStmt": sentStatement = cbor.ReadEncodedValue().ToArray(); break;
+                        default: throw new InvalidOperationException("Unexpected WebAuthn attestation field.");
+                    }
+                }
+                cbor.ReadEndMap();
+                check(count == 3 && cbor.BytesRemaining == 0 && format == "packed" &&
+                    sentAuthData?.SequenceEqual(authData) == true && sentStatement?.SequenceEqual(statementBytes) == true &&
+                    sentAuthData.AsSpan(37, 16).SequenceEqual(aaguid),
+                    "Released CLI attestation contract preserves original format, AAGUID, authenticator data and statement when preference is " + requestedAttestation);
+                return Reply(HttpStatusCode.Created, """{"id":"attestation-contract"}""");
+            }));
+            var graph = new NativeEnrollmentGraph(http, tenant, token, clock);
+            var options = await graph.GetCreationOptionsAsync(person, Upn, default);
+            check(options.Attestation == requestedAttestation, "Attestation preservation fixture retains the requested preference");
+            var encodedAttestation = NativeYubiKey.EncodeWebAuthnAttestation(made);
+            var credential = new NativeEnrollmentCredential(id, encodedAttestation);
+            check(await graph.RegisterAsync(options, credential, "Attestation fixture", default) == "attestation-contract" && posts == 1,
+                "Original authenticator attestation is serialized once without another ceremony");
+        }
+    }
+
+    private static async Task TestCliExtensionContract(Action<bool, string> check, string fixture, Clock clock,
+        Guid tenant, Guid person, Func<CancellationToken, Task<string>> token, NativeEnrollmentCredential credential)
+    {
+        const string metadata = "\"@odata.type\": \"#microsoft.graph.webauthnAuthenticationExtensionsClientInputs\"";
+        // The released CLI sends auth_data.extensions, including null or an
+        // empty map as returned. A requested credProps flag does not authorize
+        // inventing a client result that is absent from the authenticator output.
+        var responseFixture = fixture.Replace(metadata, metadata + ", \"credProps\": true");
+        foreach (var scenario in new[] { "absent", "empty map", "returned values" })
+        {
+            using var http = new HttpClient(new Handler(async (request, ct) =>
+            {
+                if (request.Method == HttpMethod.Get) return Reply(HttpStatusCode.OK, responseFixture);
+                using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
+                var output = body.RootElement.GetProperty("publicKeyCredential").GetProperty("clientExtensionResults");
+                if (scenario == "absent")
+                    check(output.ValueKind == JsonValueKind.Null,
+                        "CLI extension contract preserves absent authenticator outputs as explicit JSON null even when credProps was requested");
+                else
+                {
+                    check(output.ValueKind == JsonValueKind.Object && !output.TryGetProperty("credProps", out _) &&
+                        !output.TryGetProperty("@odata.type", out _),
+                        "CLI extension contract adds no client-generated credProps or OData metadata");
+                    if (scenario == "empty map")
+                        check(!output.EnumerateObject().Any(), "CLI extension contract preserves an actual empty authenticator map");
+                    else
+                        check(output.EnumerateObject().Count() == 2 &&
+                            !output.GetProperty("hmac-secret").GetBoolean() && output.GetProperty("credProtect").GetInt32() == 1,
+                            "Returned authenticator extension values retain their original names and values even when not requested");
+                }
+                return Reply(HttpStatusCode.Created, """{"id":"extension-contract"}""");
+            }));
+            var graph = new NativeEnrollmentGraph(http, tenant, token, clock);
+            var options = await graph.GetCreationOptionsAsync(person, Upn, default);
+            IReadOnlyDictionary<string, byte[]>? encoded = scenario switch
+            {
+                "empty map" => new Dictionary<string, byte[]>(),
+                "returned values" => new Dictionary<string, byte[]> { ["hmac-secret"] = [0xf4], ["credProtect"] = [0x01] },
+                _ => null
+            };
+            var results = options.Extensions.ReadResults(encoded);
+            check(options.Extensions.CredProps && results.HasAuthenticatorExtensions == (encoded != null),
+                "Extension provenance distinguishes a missing map from a returned empty map");
+            await graph.RegisterAsync(options, credential with { ExtensionResults = results }, "Extension fixture", default);
+        }
+    }
+
     private static async Task TestReferenceExtensions(Action<bool, string> check, string fixture, Clock clock,
         Guid tenant, Guid person, Func<CancellationToken, Task<string>> token, NativeEnrollmentCredential credential)
     {
@@ -479,7 +622,7 @@ internal static class NativeEnrollmentGraphTests
             using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(ct));
             var output = body.RootElement.GetProperty("publicKeyCredential").GetProperty("clientExtensionResults");
             check(output.GetProperty("hmac-secret").GetBoolean() && output.GetProperty("credProtect").GetInt32() == 1,
-                "The Graph POST carries verified YubicoLabs extension results, not just metadata");
+                "The Graph POST carries returned CTAP extension values as the released YubiEnroll client does");
             check(!output.TryGetProperty("unrequested", out _) &&
                 !output.TryGetProperty("@odata.type", out _),
                 "Verified extension outputs remain intact but do not include an OData annotation");
@@ -562,14 +705,14 @@ internal static class NativeEnrollmentGraphTests
 
         var encoded = new Dictionary<string, byte[]>
         {
-            ["hmac-secret"] = [0xf5], ["credProtect"] = [0x01], ["unrequested"] = [0x01]
+            ["hmac-secret"] = [0xf5], ["credProtect"] = [0x01]
         };
         var results = ext.ReadResults(encoded);
         check(results.HmacSecret == true && results.CredProtect == 1, "Authenticator CBOR booleans and integers are decoded");
         check(ext.ReadResults(null) == new NativeEnrollmentExtensionResults(null, null),
             "An older CTAP2 authenticator may omit level-1 and optional HMAC outputs");
         check(await graph.RegisterAsync(options, credential with { ExtensionResults = results }, "Reference key", default) == "reference-method" && posts == 1,
-            "Reference enrollment completes once using the Graph v1.0 POST");
+            "Reference serialization is submitted once and parses the synthetic success response");
 
         // Entra may request an algorithm list without ES256. Our builder must
         // not insert the SDK's default ES256 behind the server's back.
@@ -596,13 +739,15 @@ internal static class NativeEnrollmentGraphTests
             var supported = stricter.Resolve(true, true);
             var answer = stricter.ReadResults(new Dictionary<string, byte[]> { ["credProtect"] = [(byte)level] });
             check(supported.CredProtect == level && answer.CredProtect == level &&
-                stricter.BuildGraphResults(answer).ContainsKey("credProps"),
+                stricter.BuildGraphResults(answer)?.ContainsKey("credProtect") == true &&
+                stricter.BuildGraphResults(answer)?.ContainsKey("credProps") != true,
                 "Enforced " + policy + " requires and preserves the returned protection level");
         }
         foreach (var wrong in new byte[][] { [0x01], [0xf5, 0x00], [0xff], [] })
             await Reject<InvalidDataException>(() => Task.FromResult(ext.ReadResults(new Dictionary<string, byte[]> { ["hmac-secret"] = wrong })));
         foreach (var wrong in new byte[][] { [0x00], [0x04], [0xf5], [0x01, 0x00] })
             await Reject<InvalidDataException>(() => Task.FromResult(ext.ReadResults(new Dictionary<string, byte[]> { ["credProtect"] = wrong })));
+        await Reject<InvalidDataException>(() => Task.FromResult(ext.ReadResults(new Dictionary<string, byte[]> { ["unsupported-output"] = [0x01] })));
         check(true, "Malformed CBOR extension outputs fail before the POST");
 
         foreach (var (input, message) in new[]

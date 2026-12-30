@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -86,7 +85,7 @@ public sealed class NativeEnrollmentOptions
     }
 }
 
-/// <summary>Registers a key with Graph v1.0 using the delegated session selected at Connect.</summary>
+/// <summary>Registers a key through the same Graph beta contract as YubiEnroll 1.2.0.</summary>
 public sealed class NativeEnrollmentGraph
 {
     // Graph v1.0 examples use the first RP; Microsoft's RP entity documentation also uses the second.
@@ -159,35 +158,33 @@ public sealed class NativeEnrollmentGraph
 
         // Microsoft Graph expects the same client data bytes hashed for MakeCredential. The POST
         // contains the public credential and its attestation. The key's PIN stays on the client.
-        // Interoperability pilot: Graph's older reported "missing entity" 400
-        // was bypassed with a minimal unannotated POST. Removing only the root
-        // @odata.type in 0.13.17 did not help on real hardware. Match the sparse
-        // WebAuthn structure without ANY nested @odata.type annotations.
-        // Keep the original signed credential data and extension result values.
-        var publicKeyCredential = new Dictionary<string, object>
+        // Verified against the released YubiEnroll 1.2.0 Entra client, rather
+        // than the separate YubicoLabs sample: preserve the authenticator's
+        // outputs and include clientExtensionResults even when its value is null.
+        var publicKeyCredential = new Dictionary<string, object?>
         {
             ["id"] = Encode(credential.CredentialId),
             ["response"] = new Dictionary<string, string>
             {
                 ["clientDataJSON"] = Encode(options.ClientDataJson.Span),
                 ["attestationObject"] = Encode(credential.AttestationObject)
-            }
+            },
+            ["clientExtensionResults"] = options.Extensions.BuildGraphResults(credential.ExtensionResults)
         };
-        var extensions = options.Extensions.BuildGraphResults(credential.ExtensionResults);
-        extensions.Remove("@odata.type");
-        if (extensions.Count != 0)
-            publicKeyCredential["clientExtensionResults"] = extensions;
-        // DisplayName is optional according to Graph v1.0; the real enrollment
-        // wizard always supplies it. Do not retry if the service rejects the POST.
+        // YubiEnroll includes displayName, including an empty value. Do not
+        // retry either an API version or the same credential after a rejection.
         var payload = new Dictionary<string, object>
         {
+            ["displayName"] = displayName,
             ["publicKeyCredential"] = publicKeyCredential
         };
-        if (displayName.Length != 0) payload["displayName"] = displayName;
         // The last target check can read desktop selection state. Resume in the caller's context
         // and keep the check adjacent to dispatching the POST.
         using var request = Request(HttpMethod.Post, Methods(options.UserObjectId), await _silentToken(ct));
-        request.Content = JsonContent.Create(payload);
+        // requests.post(json=...) in YubiEnroll sends a buffered JSON body with
+        // Content-Length. Match that framing as well as the object structure.
+        request.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(payload));
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         ct.ThrowIfCancellationRequested();
         if (stillCurrent != null && !stillCurrent())
             throw new InvalidOperationException("The selected key or account changed. Entra registration was not submitted.");
@@ -314,7 +311,7 @@ public sealed class NativeEnrollmentGraph
     private static Uri Methods(Guid user)
     {
         if (user == Guid.Empty) throw new ArgumentException("Select a valid Entra user.", nameof(user));
-        return new($"https://graph.microsoft.com/v1.0/users/{user:D}/authentication/fido2Methods");
+        return new($"https://graph.microsoft.com/beta/users/{user:D}/authentication/fido2Methods");
     }
 
     private static HttpRequestMessage Request(HttpMethod method, Uri uri, string token) =>

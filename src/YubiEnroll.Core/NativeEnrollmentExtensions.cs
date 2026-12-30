@@ -36,7 +36,8 @@ namespace YubiEnroll.Core;
 // bulkRegistration/step2CreateAndActivateCredential.py (BSD-2-Clause, see THIRD-PARTY-NOTICES.md).
 // The server supplies the policy; do not copy the sample's hard-coded creation options.
 public sealed record NativeEnrollmentExtensionPlan(bool HmacSecret, int CredProtect);
-public sealed record NativeEnrollmentExtensionResults(bool? HmacSecret, int? CredProtect);
+public sealed record NativeEnrollmentExtensionResults(bool? HmacSecret, int? CredProtect,
+    bool HasAuthenticatorExtensions = false);
 
 public sealed record NativeEnrollmentExtensions(bool HmacCreateSecret, int CredentialProtectionPolicy,
     bool EnforceCredentialProtectionPolicy, bool CredProps)
@@ -117,13 +118,13 @@ public sealed record NativeEnrollmentExtensions(bool HmacCreateSecret, int Crede
         int? protect = null;
         try
         {
-            if (HmacCreateSecret && encoded != null && encoded.TryGetValue("hmac-secret", out var value))
+            if (encoded != null && encoded.TryGetValue("hmac-secret", out var value))
             {
                 var reader = new CborReader(value);
                 hmac = reader.ReadBoolean();
                 if (reader.BytesRemaining != 0) throw new InvalidDataException("Invalid hmac-secret registration output.");
             }
-            if (CredentialProtectionPolicy != 0 && encoded != null && encoded.TryGetValue("credProtect", out var protection))
+            if (encoded != null && encoded.TryGetValue("credProtect", out var protection))
             {
                 var reader = new CborReader(protection);
                 protect = reader.ReadInt32();
@@ -135,35 +136,32 @@ public sealed record NativeEnrollmentExtensions(bool HmacCreateSecret, int Crede
         {
             throw new InvalidDataException("The YubiKey returned malformed WebAuthn extension output.");
         }
-        var results = new NativeEnrollmentExtensionResults(hmac, protect);
+        if (encoded != null && encoded.Keys.Any(name => name is not ("hmac-secret" or "credProtect")))
+            throw new InvalidDataException("The YubiKey returned an unsupported registration extension output.");
+        var results = new NativeEnrollmentExtensionResults(hmac, protect, encoded != null);
         ValidateResults(results);
         return results;
     }
 
     private void ValidateResults(NativeEnrollmentExtensionResults? results)
     {
-        if (results?.HmacSecret != null && !HmacCreateSecret ||
-            results?.CredProtect != null && (CredentialProtectionPolicy == 0 || results.CredProtect is < 1 or > 3))
+        if (results?.CredProtect is < 1 or > 3)
             throw new InvalidDataException("Unexpected WebAuthn extension output.");
         if (EnforceCredentialProtectionPolicy && CredentialProtectionPolicy > 1 &&
             (results?.CredProtect is not int level || level < CredentialProtectionPolicy))
             throw new InvalidDataException("The YubiKey did not return the required credential protection policy.");
     }
 
-    // Match the native CTAP output names in the YubicoLabs Graph submission;
-    // credProps is client-generated and discoverability is explicitly requested
-    // through rk=true by the native enrollment engine.
-    public Dictionary<string, object> BuildGraphResults(NativeEnrollmentExtensionResults? results)
+    // The released YubiEnroll Entra client submits auth_data.extensions, not
+    // the browser/client extension results. In particular it never synthesizes
+    // credProps or an OData annotation and uses null if no CTAP map was returned.
+    public Dictionary<string, object>? BuildGraphResults(NativeEnrollmentExtensionResults? results)
     {
         ValidateResults(results);
-        var output = new Dictionary<string, object>
-        {
-            ["@odata.type"] = "#microsoft.graph.webauthnAuthenticationExtensionsClientOutputs"
-        };
+        var output = new Dictionary<string, object>();
         if (results?.HmacSecret is bool hmac) output["hmac-secret"] = hmac;
         if (results?.CredProtect is int policy) output["credProtect"] = policy;
-        if (CredProps) output["credProps"] = new Dictionary<string, bool> { ["rk"] = true };
-        return output;
+        return output.Count != 0 || results?.HasAuthenticatorExtensions == true ? output : null;
     }
 
     private static InvalidDataException Invalid(string reason) =>

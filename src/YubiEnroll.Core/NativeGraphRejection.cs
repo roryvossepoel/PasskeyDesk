@@ -1,21 +1,41 @@
-using System.Net;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace YubiEnroll.Core;
 
-// Graph's response body can contain user identifiers, credential values,
-// tokens or implementation details. Parse it in memory, show only a strictly
-// validated Graph error identifier and a fixed, non-sensitive reason category.
+// Retain the service's diagnostic instead of inferring a cause from keywords.
+// Only error.message is eligible for display, after redaction and length limits;
+// never copy the response body, headers or authentication material to the log.
 public static class NativeGraphRejection
 {
     private const int MaxErrorBodyBytes = 16 * 1024;
+    private const int MaxSourceMessageChars = 8192;
+    private const int MaxMessageChars = 1024;
+    private const string Redacted = "[redacted]";
+    private static readonly RegexOptions RedactionOptions = RegexOptions.CultureInvariant |
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking;
+    private static readonly TimeSpan RedactionTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly Regex BearerToken = new(
+        @"\bBearer\s+[A-Za-z0-9._~+/=\-]+", RedactionOptions, RedactionTimeout);
+    private static readonly Regex SensitiveAssignment = new(
+        """(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|token|client[_-]?secret|authorization|password|pin|pincode|clientDataJSON|attestationObject|credential(?:Id)?|rawId|challenge|userHandle|userId)\b["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]]+)""",
+        RedactionOptions, RedactionTimeout);
+    private static readonly Regex JwtToken = new(
+        @"\b[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+",
+        RedactionOptions, RedactionTimeout);
+    private static readonly Regex EmailAddress = new(
+        @"[\p{L}\p{N}.!#$%&'*+/=?^_`{|}~\-]+@[\p{L}\p{N}.\-]+",
+        RedactionOptions, RedactionTimeout);
+    private static readonly Regex EncodedValue = new(
+        @"[A-Za-z0-9_+/=\-]{48,}", RedactionOptions, RedactionTimeout);
 
     public static async Task<string> DescribeAsync(HttpResponseMessage response, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(response);
         var requestId = HeaderRequestId(response);
-        string? code = null, subcode = null, category = null;
+        string? code = null, subcode = null, message = null;
         if (response.Content is { Headers.ContentLength: null or <= MaxErrorBodyBytes } content)
         {
             try
@@ -37,7 +57,7 @@ public static class NativeGraphRejection
                     if (TryObject(root, "error", out var error))
                     {
                         code = Identifier(error, "code");
-                        category = Classify(SafeText(error, "message"));
+                        message = SafeMessage(error);
                         if (TryObject(error, "innerError", out var inner) ||
                             TryObject(error, "innererror", out inner))
                         {
@@ -54,11 +74,10 @@ public static class NativeGraphRejection
             }
         }
 
-        // No raw Graph message, response body or authentication data is emitted.
         var parts = new List<string>();
         if (code != null) parts.Add("Graph error code: " + code);
         if (subcode != null) parts.Add("inner code: " + subcode);
-        if (category != null) parts.Add("reason category: " + category);
+        if (message != null) parts.Add("Microsoft Graph message: " + message);
         if (requestId != null) parts.Add("Graph request ID: " + requestId);
         return parts.Count == 0 ? "No usable Graph error details were returned." : string.Join("; ", parts);
     }
@@ -98,45 +117,40 @@ public static class NativeGraphRejection
         return value;
     }
 
-    private static string SafeText(JsonElement owner, string name)
+    private static string? SafeMessage(JsonElement owner)
     {
         if (owner.ValueKind != JsonValueKind.Object ||
-            !owner.TryGetProperty(name, out var field) || field.ValueKind != JsonValueKind.String)
-            return "";
-        // Match keywords only. Never copy error.message into a log or UI surface.
-        return field.GetString() is { Length: <= 8192 } message ? message : "";
-    }
+            !owner.TryGetProperty("message", out var field) || field.ValueKind != JsonValueKind.String ||
+            field.GetString() is not { Length: > 0 and <= MaxSourceMessageChars } raw)
+            return null;
 
-    private static string? Classify(string message)
-    {
-        if (message.Length == 0) return null;
-        var text = message.ToLowerInvariant();
-        if (Has(text, "attestation", "certificate", "aaguid"))
-            return "Authenticator attestation, certificate or AAGUID validation.";
-        if (Has(text, "challenge", "expired", "expiration", "nonce"))
-            return "WebAuthn challenge or expiry validation.";
-        if (text.Contains("missing a fido2authenticationmethod entity", StringComparison.Ordinal) ||
-            text.Contains("missing a fido2authenticationmethod", StringComparison.Ordinal))
-            return "Graph did not recognize the POST body as a FIDO2 registration entity (possible OData discriminator issue).";
-        if (Has(text, "self-service", "policy", "not enabled", "not allowed", "disabled"))
-            return "Authentication method policy or enrollment eligibility.";
-        if (Has(text, "already exists", "already registered", "duplicate credential"))
-            return "Credential already exists or is duplicated.";
-        if (Has(text, "relying party", "rp id", "rpId", "origin"))
-            return "WebAuthn relying party or origin validation.";
-        if (Has(text, "clientdata", "client data", "webauthn", "credential data"))
-            return "WebAuthn client data or credential validation.";
-        if (Has(text, "verification", "uv required", "user presence"))
-            return "Authenticator user verification or presence.";
-        // Do not match the generic word "authentication": it appears inside
-        // Graph's own fido2AuthenticationMethod type and causes a false
-        // permissions diagnosis for a malformed payload response.
-        if (Has(text, "not authorized", "unauthorized", "insufficient permission",
-            "insufficient privilege", "permission denied", "access denied",
-            "missing permission", "requires authentication administrator"))
-            return "Caller authorization, privileges or permissions.";
-        return "Graph rejected the registration; no specific reason category identified.";
+        // Normalize control/format characters without joining adjacent token parts.
+        var normalized = new StringBuilder(raw.Length);
+        foreach (var character in raw)
+            normalized.Append(char.IsControl(character) || char.IsWhiteSpace(character) ||
+                char.GetUnicodeCategory(character) == UnicodeCategory.Format ? ' ' : character);
+
+        try
+        {
+            var message = BearerToken.Replace(normalized.ToString(), "Bearer " + Redacted);
+            message = SensitiveAssignment.Replace(message, match => match.Groups[1].Value + Redacted);
+            message = JwtToken.Replace(message, Redacted);
+            message = EmailAddress.Replace(message, Redacted);
+            message = EncodedValue.Replace(message, Redacted).Trim();
+            if (message.Length == 0) return null;
+            // Redact before truncating so a cutoff cannot expose a token prefix.
+            if (message.Length > MaxMessageChars)
+            {
+                var length = char.IsHighSurrogate(message[MaxMessageChars - 1])
+                    ? MaxMessageChars - 1 : MaxMessageChars;
+                message = message[..length] + "… [truncated]";
+            }
+            return message;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // A diagnostic must remain optional; never fall back to the raw text.
+            return "[message withheld: redaction could not complete]";
+        }
     }
-    private static bool Has(string message, params string[] terms) =>
-        terms.Any(term => message.Contains(term, StringComparison.OrdinalIgnoreCase));
 }

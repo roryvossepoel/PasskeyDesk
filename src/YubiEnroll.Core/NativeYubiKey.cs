@@ -638,7 +638,7 @@ public static class NativeYubiKey
             {
                 throw new NativeKeyException(ex.Message + " A passkey may already exist on the key; check before retrying.");
             }
-            var attestation = EncodeWebAuthnAttestation(made, options.Attestation == "none");
+            var attestation = EncodeWebAuthnAttestation(made);
             ct.ThrowIfCancellationRequested();
             if (!addPasskey && profile.ForcePinChange == true)
             {
@@ -702,21 +702,21 @@ public static class NativeYubiKey
         }
     }
 
-    private static byte[] EncodeWebAuthnAttestation(MakeCredentialData data, bool none)
+    public static byte[] EncodeWebAuthnAttestation(MakeCredentialData data)
     {
         // Graph expects WebAuthn's string-keyed attestation object, not the CTAP response map.
-        var authData = data.AuthenticatorData.EncodedAuthenticatorData.ToArray();
-        if (none && authData.Length >= 53)
-            Array.Clear(authData, 37, 16); // No attestation: omit the authenticator's identifying AAGUID.
+        // The released YubiEnroll 1.2.0 native client preserves these original
+        // fields even when creationOptions says attestation=none. This is an
+        // administrator provisioning flow, not a browser's privacy transformation.
+        ArgumentNullException.ThrowIfNull(data);
         var writer = new CborWriter();
         writer.WriteStartMap(3);
         writer.WriteTextString("fmt");
-        writer.WriteTextString(none ? "none" : data.Format);
+        writer.WriteTextString(data.Format);
         writer.WriteTextString("authData");
-        writer.WriteByteString(authData);
+        writer.WriteByteString(data.AuthenticatorData.EncodedAuthenticatorData.Span);
         writer.WriteTextString("attStmt");
-        if (none) { writer.WriteStartMap(0); writer.WriteEndMap(); }
-        else writer.WriteEncodedValue(data.EncodedAttestationStatement.Span);
+        writer.WriteEncodedValue(data.EncodedAttestationStatement.Span);
         writer.WriteEndMap();
         return writer.Encode();
     }

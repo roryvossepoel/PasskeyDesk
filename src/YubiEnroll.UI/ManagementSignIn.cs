@@ -9,7 +9,11 @@ namespace YubiEnroll.UI;
 // The interactive flow exists only at Connect. Each operation acquires a token silently for that same account.
 internal static class ManagementSignIn
 {
-    private static readonly string[] Scopes = ["https://graph.microsoft.com/.default"];
+    // Match YubiEnroll 1.2.0's delegated Graph permissions. MSAL adds the
+    // reserved offline_access/openid/profile scopes itself.
+    private static readonly string[] Scopes =
+        ["https://graph.microsoft.com/UserAuthenticationMethod.ReadWrite.All",
+         "https://graph.microsoft.com/User.ReadBasic.All"];
     private static readonly HttpClient Graph = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 
@@ -62,6 +66,7 @@ internal static class ManagementSignIn
             .WithAuthority($"https://login.microsoftonline.com/{tenantId:D}")
             .WithRedirectUri(LoopbackAddress(tenant.RedirectUri).AbsoluteUri).Build();
         var login = await client.AcquireTokenInteractive(Scopes)
+            .WithPrompt(Prompt.SelectAccount)
             .WithUseEmbeddedWebView(false)
             .WithSystemWebViewOptions(new SystemWebViewOptions
             {
