@@ -16,7 +16,14 @@ public partial class MainWindow
         if (timeout.HasValue) request.CancelAfter(timeout.Value);
         _nativeOperation = request;
 
-        var content = new StackPanel { Margin = new Thickness(28) };
+        // Keep the live SDK instructions separate from the underlying wizard.
+        // TerminalOverlay has an opaque control template in MainWindow.xaml.
+        var content = new StackPanel
+        {
+            Margin = new Thickness(28),
+            MaxWidth = 720,
+            VerticalAlignment = VerticalAlignment.Center
+        };
         content.Children.Add(new TextBlock
         {
             Text = title,
@@ -27,7 +34,11 @@ public partial class MainWindow
         {
             Text = context, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 20)
         });
-        var status = new TextBlock { Text = initialStatus, TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock
+        {
+            Text = initialStatus, TextWrapping = TextWrapping.Wrap, FontSize = 17,
+            FontWeight = FontWeights.SemiBold
+        };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         content.Children.Add(status);
         content.Children.Add(new ProgressBar { Height = 4, Margin = new Thickness(0, 14, 0, 18), IsIndeterminate = true });
