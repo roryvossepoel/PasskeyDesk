@@ -972,7 +972,7 @@ public partial class MainWindow
                 resetPanel.Children.OfType<TextBlock>().Any(t =>
                     t.Text.StartsWith("TOUCH THE YUBIKEY NOW", StringComparison.Ordinal) && t.IsVisible) &&
                 resetPanel.Children.OfType<TextBlock>().Any(t =>
-                    t.Text.StartsWith("Waiting for physical touch", StringComparison.Ordinal) && t.IsVisible),
+                    t.Text.StartsWith("FIDO RESET · Touch the flashing contact", StringComparison.Ordinal) && t.IsVisible),
                 "The direct SDK FIDO reset displays the physical touch instruction throughout a pending command");
             Assert(TerminalOverlay.Content is StackPanel resetControls &&
                 resetControls.Children.OfType<Button>().Any(b =>
