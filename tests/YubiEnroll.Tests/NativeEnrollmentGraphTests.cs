@@ -526,21 +526,30 @@ internal static class NativeEnrollmentGraphTests
                 var encoded = response.GetProperty("attestationObject").GetString()!;
                 var value = encoded.Replace('-', '+').Replace('_', '/');
                 var submitted = Convert.FromBase64String(value.PadRight((value.Length + 3) / 4 * 4, '='));
-                var cbor = new CborReader(submitted);
+                // WebAuthn requires CTAP2 canonical CBOR. Consume every field,
+                // including the nested attestation statement, under that mode.
+                // The default reader accepts out-of-order map keys and cannot
+                // detect the noncanonical wrapper produced by 0.13.19.
+                var cbor = new CborReader(submitted, CborConformanceMode.Ctap2Canonical);
                 var count = cbor.ReadStartMap() ?? throw new InvalidOperationException("Expected definite attestation map.");
+                var fieldNames = new List<string>();
                 string? format = null;
                 byte[]? sentAuthData = null, sentStatement = null;
                 for (var i = 0; i < count; i++)
                 {
-                    switch (cbor.ReadTextString())
+                    var field = cbor.ReadTextString();
+                    fieldNames.Add(field);
+                    switch (field)
                     {
                         case "fmt": format = cbor.ReadTextString(); break;
                         case "authData": sentAuthData = cbor.ReadByteString(); break;
-                        case "attStmt": sentStatement = cbor.ReadEncodedValue().ToArray(); break;
+                        case "attStmt": sentStatement = cbor.ReadEncodedValue(disableConformanceModeChecks: false).ToArray(); break;
                         default: throw new InvalidOperationException("Unexpected WebAuthn attestation field.");
                     }
                 }
                 cbor.ReadEndMap();
+                check(fieldNames.SequenceEqual(["fmt", "attStmt", "authData"]) && cbor.BytesRemaining == 0,
+                    "Complete attestation object uses CTAP2 canonical CBOR, including nested statement, when preference is " + requestedAttestation);
                 check(count == 3 && cbor.BytesRemaining == 0 && format == "packed" &&
                     sentAuthData?.SequenceEqual(authData) == true && sentStatement?.SequenceEqual(statementBytes) == true &&
                     sentAuthData.AsSpan(37, 16).SequenceEqual(aaguid),

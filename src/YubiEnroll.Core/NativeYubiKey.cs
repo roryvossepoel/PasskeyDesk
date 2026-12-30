@@ -709,14 +709,17 @@ public static class NativeYubiKey
         // fields even when creationOptions says attestation=none. This is an
         // administrator provisioning flow, not a browser's privacy transformation.
         ArgumentNullException.ThrowIfNull(data);
-        var writer = new CborWriter();
+        // WebAuthn requires CTAP2 canonical CBOR. Order the string keys by
+        // their encoded length, as in python-fido2: fmt, attStmt, authData.
+        // The signed authenticator data and attestation statement stay intact.
+        var writer = new CborWriter(CborConformanceMode.Ctap2Canonical);
         writer.WriteStartMap(3);
         writer.WriteTextString("fmt");
         writer.WriteTextString(data.Format);
-        writer.WriteTextString("authData");
-        writer.WriteByteString(data.AuthenticatorData.EncodedAuthenticatorData.Span);
         writer.WriteTextString("attStmt");
         writer.WriteEncodedValue(data.EncodedAttestationStatement.Span);
+        writer.WriteTextString("authData");
+        writer.WriteByteString(data.AuthenticatorData.EncodedAuthenticatorData.Span);
         writer.WriteEndMap();
         return writer.Encode();
     }

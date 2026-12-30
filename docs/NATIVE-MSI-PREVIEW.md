@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.19 standalone MSI test
+# Passkey Desk SDK Preview 0.13.20 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -21,11 +21,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.19 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.20 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.19** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.20** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Use the configured Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. An existing working YubiEnroll registration can be reused; creating another registration is not required. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -173,3 +173,17 @@ The operator confirmed the installed-prerequisite variant still works with the s
 - Regression checks compare the outgoing contract and original attestation bytes against the observed released-CLI behavior. These checks do **not** simulate proof that Microsoft accepts a registration.
 
 **Validation limit:** this change corrects verified differences from the working CLI, but the cause of the last live HTTP 400 is still unproven because 0.13.18 discarded the actual server message. USB/NFC hardware and a real tenant are required to establish completed registration. Existing confirmed-reset, PIN, touch, target, expiry and no-replay rules remain in force. In particular, Add a passkey still stops if the user's exclusion list exceeds the authenticator's size limits; this change does not bypass that guard.
+
+
+## CTAP2 canonical attestation encoding (0.13.20)
+
+The live 0.13.19 registration still failed with HTTP 400 and the server message `ADRS operation CreatePasskeyAsync failed with HTTP status code 400 (BadRequest)`. That message identifies an unsuccessful service operation but does not name a rejected field.
+
+A separate, reproducible protocol defect was then found in the outgoing attestation wrapper. The default .NET `CborWriter` uses `Strict` conformance. It accepts map keys in insertion order, so the wrapper emitted `fmt`, `authData`, `attStmt`. Both [WebAuthn Level 2 section 2.4](https://www.w3.org/TR/webauthn-2/#sctn-conformance-all) and [Level 3 section 2.4](https://www.w3.org/TR/2026/REC-webauthn-3-20260825/#sctn-conformance-all) require CTAP2 canonical CBOR. The released YubiEnroll client encodes the same outer map in the canonical order `fmt`, `attStmt`, `authData`.
+
+- The attestation wrapper now uses `CborConformanceMode.Ctap2Canonical` explicitly.
+- The original format, signed authenticator data and complete attestation statement remain unchanged. The change concerns the CBOR wrapper encoding.
+- Regression checks reject the former wrapper with an independent CTAP2 canonical reader and validate the encoded attestation in the actual Graph POST. The existing preservation checks continue to exercise both `direct` and `none` creation options.
+- Graph endpoints, token scopes, JSON properties, PIN configuration and key-reset behavior are unchanged from 0.13.19.
+
+**Validation limit:** a strict local parser reproduces the defect and accepts the corrected encoding. This establishes a protocol correction, not proof that Microsoft's observed HTTP 400 was caused only by that defect. Hardware-to-Entra registration remains the required acceptance test.

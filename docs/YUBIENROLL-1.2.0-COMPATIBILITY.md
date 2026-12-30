@@ -12,7 +12,7 @@ The operator confirmed the installed-prerequisite application still registers ke
 
 ## Observed contract and changes
 
-| Part | Released YubiEnroll 1.2.0 | SDK Preview 0.13.19 |
+| Part | Released YubiEnroll 1.2.0 | SDK Preview 0.13.20 |
 | --- | --- | --- |
 | Provisioning base | Graph base URL plus `/beta` | Same public-cloud beta provisioning route |
 | Creation options | `GET /users/{id}/authentication/fido2Methods/creationOptions` | Same endpoint, selected-user binding retained |
@@ -25,6 +25,7 @@ The operator confirmed the installed-prerequisite application still registers ke
 | Nonempty extensions | Raw CTAP map | Understood CTAP outputs `hmac-secret` and `credProtect`, validated and preserved; unsupported outputs stop instead of being silently dropped |
 | Client `credProps` | Requested locally but not copied into Graph payload | No synthetic `credProps` in Graph payload |
 | Attestation | Original format, authenticator data, full statement | Original values preserved, including when creation options say `none` |
+| Attestation CBOR encoding | CTAP2 canonical, with outer keys `fmt`, `attStmt`, `authData` | Explicit CTAP2 canonical writer; original authenticator data and statement bytes retained |
 | Client-data origin | `https://` plus RP ID | Same, within the accepted Entra RP IDs |
 | Client-data JSON | Type, canonical challenge, origin, crossOrigin false | Same fields; exactly the bytes hashed for MakeCredential are submitted |
 | HTTP body | Buffered JSON with content length | Buffered UTF-8 JSON with content length |
@@ -40,3 +41,10 @@ Automated tests assert the selected-user beta paths, body framing, envelope/null
 The previous parser threw away `error.message`, so the last live HTTP 400 cannot be assigned a verified cause from the existing screenshot or logs. SDK Preview now retains a bounded redacted server message with its error code and request ID, without classifying the message into a guessed permission or policy error.
 
 A real hardware-to-Entra registration is still required. There is no claim here that the API version, attestation conversion, or extensions alone caused the failure. Production 0.12.1 remains a separate working application.
+
+
+## Follow-up after the 0.13.19 hardware test
+
+The 0.13.19 hardware attempt still returned a generic ADRS `CreatePasskeyAsync` HTTP 400. Comparing decoded field values had missed the outer CBOR map ordering: `fmt`, `authData`, `attStmt` was not CTAP2 canonical. The default .NET writer and reader use `Strict`, which does not enforce canonical ordering. A reader configured with `CborConformanceMode.Ctap2Canonical` rejects the old wrapper.
+
+Version 0.13.20 explicitly uses CTAP2 canonical encoding. This satisfies [WebAuthn section 2.4](https://www.w3.org/TR/webauthn-2/#sctn-conformance-all) and matches the released Python client for the outer attestation map. The original authenticator data and attestation statement are preserved. The regression test now checks the encoded representation in addition to the decoded values. The remaining live acceptance limit above still applies.
