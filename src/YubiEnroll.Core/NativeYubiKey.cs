@@ -705,7 +705,25 @@ public static class NativeYubiKey
             System.ComponentModel.Win32Exception win32 => $"Windows native error {win32.NativeErrorCode}",
             _ => $"{ex.GetType().Name}, HRESULT 0x{ex.HResult:X8}"
         };
-        return $"The YubiKey operation failed while {operation} ({code}). Check its FIDO state before retrying.";
+        var origin = GetSafeSdkOrigin(ex);
+        return $"The YubiKey operation failed while {operation} ({code}; SDK origin: {origin}). Check its FIDO state before retrying.";
+    }
+
+    // Only fixed assembly and method identifiers are shown, never exception.Message,
+    // serialized parameters, file paths or captured authentication data.
+    private static string GetSafeSdkOrigin(Exception exception)
+    {
+        var frames = new StackTrace(exception, false).GetFrames();
+        if (frames is null) return "unavailable";
+        var origins = frames.Select(frame => frame.GetMethod())
+            .Where(method => method?.DeclaringType?.FullName is string name &&
+                (name.StartsWith("Yubico.", StringComparison.Ordinal) ||
+                 name.StartsWith("System.Formats.Cbor.", StringComparison.Ordinal) ||
+                 name.StartsWith("System.Security.Cryptography.", StringComparison.Ordinal)))
+            .Take(3)
+            .Select(method => method!.DeclaringType!.FullName + "." + method.Name);
+        var text = string.Join(" > ", origins);
+        return text.Length == 0 ? "unavailable" : text.Length > 240 ? text[..240] : text;
     }
 
     private static T AtStage<T>(string operation, Func<T> action)

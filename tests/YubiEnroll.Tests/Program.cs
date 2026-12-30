@@ -551,7 +551,7 @@ var safeHardwareError = NativeYubiKey.DescribeHardwareFailure("reopening the NFC
     new InvalidOperationException("PIN: secret-pin; access_token: secret-token"));
 Check(safeHardwareError.Contains("reopening the NFC YubiKey") &&
     safeHardwareError.Contains("InvalidOperationException") &&
-    safeHardwareError.Contains("HRESULT 0x") &&
+    safeHardwareError.Contains("HRESULT 0x") && safeHardwareError.Contains("SDK origin:") &&
     !safeHardwareError.Contains("secret-pin") && !safeHardwareError.Contains("secret-token"),
     "SDK failure diagnostics identify the native step, exception type and HRESULT but omit raw secret-bearing exception text");
 Check(NfcCardPresence.DecodeReaderState(0x00310020), "Windows PC/SC PRESENT state recognized");

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Formats.Cbor;
 using Yubico.YubiKey.Fido2;
+using Yubico.YubiKey.Fido2.Cose;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -399,6 +400,18 @@ internal static class NativeEnrollmentGraphTests
                 ClientDataHash = options.ClientDataHash
             };
             ext.ApplyToSdk(parameters, info);
+            // Mirror the production MakeCredential parameter construction, including
+            // Graph algorithms and excluded IDs. This is purely local CBOR encoding;
+            // it never opens a YubiKey or calls Graph to register anything.
+            parameters.AddOption("rk", true);
+            foreach (var algorithm in options.Algorithms)
+                parameters.AddAlgorithm("public-key", (CoseAlgorithmIdentifier)algorithm);
+            foreach (var excludedId in options.ExcludedCredentialIds)
+                parameters.ExcludeCredential(new CredentialId { Id = excludedId });
+            var encodedSdkRequest = parameters.CborEncode();
+            check(options.ClientDataHash.Length == 32 && encodedSdkRequest.Length > 80 &&
+                new CborReader(encodedSdkRequest, CborConformanceMode.Ctap2Canonical).ReadStartMap() is > 4,
+                "Realistic Entra options produce a complete CTAP makeCredential CBOR request in the Yubico SDK");
             check((parameters.Extensions?.ContainsKey("hmac-secret") == true) == hmac &&
                 (parameters.Extensions?.ContainsKey("credProtect") == true) == protect,
                 "Actual SDK MakeCredential parameters contain only supported CTAP extensions");
