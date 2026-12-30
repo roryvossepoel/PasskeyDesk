@@ -666,6 +666,16 @@ public static class NativeYubiKey
         {
             throw new NativeKeyException("The key returned APDU 0x6D00. Reconnect it or use USB and verify its current status before retrying.");
         }
+        catch (Fido2Exception ex)
+        {
+            // CTAP status is a defined numeric/enum code, not user data. Keep it when
+            // mapping the SDK error so hardware failures can be distinguished safely.
+            throw new NativeKeyException($"The YubiKey rejected the FIDO2 operation (CTAP status: {ex.Status}). Check the key and its PIN policy before retrying.");
+        }
+        catch (Yubico.Core.Iso7816.ApduException ex)
+        {
+            throw new NativeKeyException($"The YubiKey rejected the operation (APDU status: 0x{ex.SW:X4}). Check the NFC reader and key before retrying.");
+        }
         catch (UnauthorizedAccessException)
         {
             throw new NativeKeyException("Windows denied direct access to the selected YubiKey. Run Passkey Desk as administrator.");
@@ -686,5 +696,5 @@ public static class NativeYubiKey
         Yubico.Core.Iso7816.ApduException or System.Security.SecurityException ||
         ex.GetType().Assembly == typeof(YubiKeyDevice).Assembly || ex.GetType().Assembly == typeof(SmartCardDevice).Assembly;
 
-    private sealed class NativeKeyException(string message) : InvalidOperationException(message);
+    // Messages are fixed by Passkey Desk and safe to show in the UI; raw SDK errors are never copied.\n    public sealed class NativeKeyException(string message) : InvalidOperationException(message);
 }
