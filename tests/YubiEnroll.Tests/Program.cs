@@ -547,6 +547,31 @@ Workflow055Tests.Run(Check);
 Workflow056Tests.Run(Check);
 EnrollmentBatchTests.Run(Check);
 await NfcTests.Run(Check);
+Check(NfcCardPresence.DecodeReaderState(0x00310020), "Windows PC/SC PRESENT state recognized");
+Check(!NfcCardPresence.DecodeReaderState(0x00420010), "Windows PC/SC EMPTY confirms NFC removal");
+foreach (uint uncertain in new uint[] { 0u, 0x0004u, 0x0008u, 0x0030u })
+    Reject(() => NfcCardPresence.DecodeReaderState(uncertain), "Unknown/ambiguous NFC reader state fails closed: " + uncertain);
+var sequence = new Queue<bool>([true, false, false, true, true]);
+var prompts = new List<string>();
+NativeYubiKey.ObserveReinsertion(() => sequence.Dequeue(), true, prompts.Add, CancellationToken.None);
+Check(sequence.Count == 0 && prompts.Count == 3 && prompts[0].Contains("Keep it away") &&
+    prompts[1].Contains("Removal confirmed") && prompts[2].Contains("Reinsertion detected"),
+    "NFC prompts show replacement only after observed removal");
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    var messages = new List<string>();
+    try
+    {
+        NativeYubiKey.ObserveReinsertion(() => true, true, messages.Add, cancelled.Token);
+        throw new Exception("Cancelled NFC observation continued");
+    }
+    catch (OperationCanceledException)
+    {
+        Check(messages.Count == 1 && !messages.Any(x => x.Contains("Removal confirmed")),
+            "Missing removal cannot advance to reinsertion or reset");
+    }
+}
 Console.WriteLine($"{tests} checks passed.");
 return 0;
 

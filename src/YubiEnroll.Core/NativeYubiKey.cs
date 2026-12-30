@@ -380,22 +380,19 @@ public static class NativeYubiKey
         using (var before = Open(key))
             if (before.Status().Capabilities?.ResetAllowed != true)
                 throw new NativeKeyException("This YubiKey cannot reset FIDO2 over the selected connection.");
-        bool Present()
+        // Use the reader's live PC/SC state instead of the SDK's potentially cached ATR.
+        NfcCardPresence? observer = null;
+        try
         {
-            if (key.IsNfc)
-            {
-                var readers = PhysicalReaders().Where(r => r.Path == key.Reader).Take(2).ToArray();
-                if (readers.Length != 1) throw MissingKey();
-                return readers[0].Atr is not null;
-            }
-            return YubiKeyDevice.FindByTransport(Transport.HidFido).Any(d => Matches(key, d));
+            Func<bool> present;
+            if (key.IsNfc) { observer = new NfcCardPresence(key.Reader!); present = observer.IsPresent; }
+            else present = () => YubiKeyDevice.FindByTransport(Transport.HidFido).Any(d => Matches(key, d));
+            ObserveReinsertion(present, key.IsNfc, message => progress?.Report(message), ct);
         }
+        finally { observer?.Dispose(); }
 
-        progress?.Report(key.IsNfc ? "Remove the YubiKey from the NFC reader." : "Unplug the selected YubiKey.");
-        WaitFor(() => !Present(), ct);
-        progress?.Report(key.IsNfc ? "Place the same YubiKey on the same reader and keep it there." : "Reinsert the same YubiKey and touch it.");
-        WaitFor(Present, ct);
         ct.ThrowIfCancellationRequested();
+        // Open verifies serial, firmware and FIDO capability before sending ResetCommand.
         using var after = Open(key);
         checkBeforeReset?.Invoke();
         ct.ThrowIfCancellationRequested();
@@ -405,16 +402,41 @@ public static class NativeYubiKey
             throw new NativeKeyException("FIDO2 reset was not confirmed. Check the key's PIN status before trying again.");
     }
 
-    private static void WaitFor(Func<bool> condition, CancellationToken ct)
+    // Read-only, testable transition observer. No key is opened or reset here.
+    public static void ObserveReinsertion(Func<bool> present, bool nfc,
+        Action<string> announce, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(present);
+        ArgumentNullException.ThrowIfNull(announce);
+        if (!present()) throw new NativeKeyException("The selected YubiKey is already absent. Verify it first. No reset was sent.");
+        announce(nfc ? "Remove the YubiKey from the NFC reader. Keep it away until removal is confirmed."
+                     : "Unplug the selected YubiKey and keep it disconnected until asked.");
+        WaitForStable(() => !present(), ct, nfc
+            ? "The NFC reader did not confirm removal within 45 seconds. No FIDO reset was sent."
+            : "USB removal was not confirmed within 45 seconds. No FIDO reset was sent.");
+        announce(nfc ? "Removal confirmed. Now put the same YubiKey back on the NFC reader and keep it there."
+                     : "Removal confirmed. Reinsert the same YubiKey and touch it.");
+        WaitForStable(present, ct, nfc
+            ? "The NFC reader did not confirm reinsertion within 45 seconds. No FIDO reset was sent."
+            : "USB reinsertion was not confirmed within 45 seconds. No FIDO reset was sent.");
+        announce("Reinsertion detected. Verifying the same YubiKey before reset.");
+    }
+
+    private static void WaitForStable(Func<bool> condition, CancellationToken ct, string failureMessage)
     {
         var wait = Stopwatch.StartNew();
+        var stable = 0;
         while (wait.Elapsed < KeyReinsertionTimeout)
         {
             ct.ThrowIfCancellationRequested();
-            if (condition()) return;
+            if (condition())
+            {
+                if (++stable == 2) return; // Filter brief reader state flickers
+            }
+            else stable = 0;
             ct.WaitHandle.WaitOne(75);
         }
-        throw new NativeKeyException("The YubiKey was not removed or reinserted in time. No reset was sent.");
+        throw new NativeKeyException(failureMessage);
     }
 
     private static NativeRegistrationResult Register(ResetKey key, ProfileSetup profile, NativeEnrollmentOptions options,
