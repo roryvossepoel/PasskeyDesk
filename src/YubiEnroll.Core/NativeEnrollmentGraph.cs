@@ -159,23 +159,26 @@ public sealed class NativeEnrollmentGraph
 
         // Microsoft Graph expects the same client data bytes hashed for MakeCredential. The POST
         // contains the public credential and its attestation. The key's PIN stays on the client.
+        // Interoperability pilot: Graph's older reported "missing entity" 400
+        // was bypassed with a minimal unannotated POST. Removing only the root
+        // @odata.type in 0.13.17 did not help on real hardware. Match the sparse
+        // WebAuthn structure without ANY nested @odata.type annotations.
+        // Keep the original signed credential data and extension result values.
         var publicKeyCredential = new Dictionary<string, object>
         {
-            ["@odata.type"] = "#microsoft.graph.webauthnPublicKeyCredential",
             ["id"] = Encode(credential.CredentialId),
             ["response"] = new Dictionary<string, string>
             {
-                ["@odata.type"] = "#microsoft.graph.webauthnAuthenticatorAttestationResponse",
                 ["clientDataJSON"] = Encode(options.ClientDataJson.Span),
                 ["attestationObject"] = Encode(credential.AttestationObject)
-            },
-            ["clientExtensionResults"] = options.Extensions.BuildGraphResults(credential.ExtensionResults)
+            }
         };
-        // Microsoft Graph has a reported fido2Methods POST parser issue where
-        // a top-level @odata.type discriminator produces a generic badRequest
-        // claiming the body lacks a fido2AuthenticationMethod entity.
-        // Our test-only SDK variant omits that one field, preserving the
-        // documented nested credential/attestation types. Never auto-replay.
+        var extensions = options.Extensions.BuildGraphResults(credential.ExtensionResults);
+        extensions.Remove("@odata.type");
+        if (extensions.Count != 0)
+            publicKeyCredential["clientExtensionResults"] = extensions;
+        // DisplayName is optional according to Graph v1.0; the real enrollment
+        // wizard always supplies it. Do not retry if the service rejects the POST.
         var payload = new Dictionary<string, object>
         {
             ["publicKeyCredential"] = publicKeyCredential

@@ -68,7 +68,12 @@ internal static class NativeEnrollmentGraphTests
             var root = json.RootElement;
             var key = root.GetProperty("publicKeyCredential");
             check(root.GetProperty("displayName").GetString() == "Office key" &&
-                key.GetProperty("id").GetString() == "-w", "Graph receives the selected name and unpadded public credential ID");
+                key.GetProperty("id").GetString() == "-w" &&
+                !root.TryGetProperty("@odata.type", out _) &&
+                !key.TryGetProperty("@odata.type", out _) &&
+                !key.GetProperty("response").TryGetProperty("@odata.type", out _) &&
+                !key.TryGetProperty("clientExtensionResults", out _),
+                "Graph receives minimal unannotated payload with optional empty extensions omitted");
             var answer = key.GetProperty("response");
             var clientData = answer.GetProperty("clientDataJSON").GetString()!.Replace('-', '+').Replace('_', '/');
             var bytes = Convert.FromBase64String(clientData.PadRight((clientData.Length + 3) / 4 * 4, '='));
@@ -407,16 +412,20 @@ internal static class NativeEnrollmentGraphTests
             var body = json.RootElement;
             var pk = body.GetProperty("publicKeyCredential");
             var response = pk.GetProperty("response");
-            check(!body.TryGetProperty("@odata.type", out _) &&
-                  body.GetProperty("displayName").GetString() == "Interop test key" &&
-                  pk.GetProperty("@odata.type").GetString() == "#microsoft.graph.webauthnPublicKeyCredential" &&
-                  response.GetProperty("@odata.type").GetString() == "#microsoft.graph.webauthnAuthenticatorAttestationResponse" &&
-                  pk.GetProperty("clientExtensionResults").GetProperty("@odata.type").GetString() ==
-                      "#microsoft.graph.webauthnAuthenticationExtensionsClientOutputs",
-                  "Graph POST omits only top-level OData type while preserving required nested credential structures");
-            return body.TryGetProperty("@odata.type", out _)
-                ? Reply(HttpStatusCode.BadRequest, knownParserRejection)
-                : Reply(HttpStatusCode.Created, """{"id":"interop-method"}""");
+            var isSparseAndUnannotated =
+                !body.TryGetProperty("@odata.type", out _) &&
+                body.GetProperty("displayName").GetString() == "Interop test key" &&
+                !pk.TryGetProperty("@odata.type", out _) &&
+                !response.TryGetProperty("@odata.type", out _) &&
+                !pk.TryGetProperty("clientExtensionResults", out _) &&
+                pk.GetProperty("id").GetString() == "-w" &&
+                response.GetProperty("clientDataJSON").GetString() is { Length: > 0 } &&
+                response.GetProperty("attestationObject").GetString() == "AP8";
+            check(isSparseAndUnannotated,
+                "Graph sparse POST omits all OData annotations without changing the signed credential fields");
+            return isSparseAndUnannotated
+                ? Reply(HttpStatusCode.Created, """{"id":"interop-method"}""")
+                : Reply(HttpStatusCode.BadRequest, knownParserRejection);
         })))
         {
             var interopGraph = new NativeEnrollmentGraph(compatibilityHttp, tenant, token, clock);
@@ -425,6 +434,8 @@ internal static class NativeEnrollmentGraphTests
             check(registered == "interop-method" && compatibilityPosts == 1,
                 "Graph interoperability variant succeeds in simulated parser and performs exactly one POST");
         }
+        // No fallback or automatic second POST: even an explicit validation 400
+        // must never re-use the challenge or write a second local credential.
         foreach (var scenario in new[] { "rejected", "timeout", "server error", "missing ID", "unexpected success" })
         {
             var posts = 0;
@@ -469,7 +480,9 @@ internal static class NativeEnrollmentGraphTests
             var output = body.RootElement.GetProperty("publicKeyCredential").GetProperty("clientExtensionResults");
             check(output.GetProperty("hmac-secret").GetBoolean() && output.GetProperty("credProtect").GetInt32() == 1,
                 "The Graph POST carries verified YubicoLabs extension results, not just metadata");
-            check(!output.TryGetProperty("unrequested", out _), "Unrequested authenticator output is not forwarded");
+            check(!output.TryGetProperty("unrequested", out _) &&
+                !output.TryGetProperty("@odata.type", out _),
+                "Verified extension outputs remain intact but do not include an OData annotation");
             return Reply(HttpStatusCode.Created, """{"id":"reference-method"}""");
         }));
         var graph = new NativeEnrollmentGraph(http, tenant, token, clock);

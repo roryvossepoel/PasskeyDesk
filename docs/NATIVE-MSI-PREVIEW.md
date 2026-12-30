@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.17 standalone MSI test
+# Passkey Desk SDK Preview 0.13.18 standalone MSI test
 
 **Isolated pilot.** SDK Preview has its own MSI UpgradeCode, install directory, Start
 menu shortcut, taskbar identity, ProgramData TOML and per-user settings/logs.
@@ -20,11 +20,11 @@ does not bypass authentication. Users close the browser tab manually.
 
 
 
-Use the 0.13.17 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
+Use the 0.13.18 test MSI on Windows 11 x64. The MSI includes the .NET Desktop Runtime, Yubico SDK and Entra registration code. A clean test machine requires only the Passkey Desk MSI.
 
 ## Installation
 
-- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.17** and the included SDK and runtime.
+- On a clean machine, install the MSI and open Passkey Desk as an administrator. Under **Settings → Help & About**, verify version **0.13.18** and the included SDK and runtime.
 - On a machine with 0.12.1, **install the SDK Preview alongside** it. Confirm that both Start menu shortcuts and both entries in Installed apps remain present. The Preview starts with an empty tenant list and does **not** reuse production configuration. Set up a separate preview tenant/profile or deliberately import a vetted export. After uninstalling the Preview, verify that 0.12.1 and its configuration remain unchanged.
 - Use a public-cloud Entra test tenant and test accounts in scope of its Passkey (FIDO2) policy. The policy must allow self-service setup for the Graph provisioning API. Prefer a dedicated SDK Preview Entra app registration with the required delegated Graph permissions and the `http://localhost` desktop redirect URI. Do not remove redirect URIs from the production registration. The signing-in operator needs an Entra role that can manage authentication methods for the test user. [Microsoft Entra setup](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2)
 
@@ -148,3 +148,13 @@ To avoid repeat destructive attempts, run the read-only request check first. Pro
 - CI mocks a Graph backend returning the exact known `badRequest` on top-level `@odata.type`, validates that the test-only request variant includes all required nested structures, and verifies **a single POST only**, never an automatic retry of a rejected registration.
 - This change does not prove that the current Graph v1.0 service accepts the modified payload. Before any new hardware test, check for locally created Microsoft credentials on the test YubiKey and the corresponding Entra user's passkey methods. Prefer **Add a passkey** using an existing PIN rather than a destructive `Profile1` reset.
 - Production 0.12.1 remains completely unchanged.
+
+
+## Sparse Graph POST variant (0.13.18)
+
+- The 0.13.17 hardware test failed with the same Microsoft Graph HTTP 400 / `badRequest` / **missing fido2AuthenticationMethod entity** message for an independent second test account, despite removing the root `@odata.type`.
+- Our POST still included nested `@odata.type` annotations for `publicKeyCredential`, its attestation response and `clientExtensionResults`. An older Microsoft Graph beta SDK issue [#941](https://github.com/microsoftgraph/msgraph-beta-sdk-dotnet/issues/941) contains a minimal request that passed the initial entity-parsing error when those annotations were absent (it then failed later validation due to deliberately invalid sample credentials). The **current v1.0 documentation still shows annotations**, so this is strictly an interoperability test and not proof of a server-side fix.
+- This SDK Preview version removes **all** OData type annotations from the POST. It sends `displayName`, `publicKeyCredential.id`, `publicKeyCredential.response.clientDataJSON`, and `publicKeyCredential.response.attestationObject` with the exact same values as before. If there are actual WebAuthn client extension output values, it still includes `clientExtensionResults` with those values but without the annotation; if no extension output is present, it omits the empty object.
+- No changes to the key, FIDO PIN, NFC reader, reset, MakeCredential, AAGUID, attestation bytes, challenge, client origin, Graph endpoint or token. No retry or replay of rejected POST requests.
+- CI tests a synthetic service that rejects annotated payloads with the exact known `badRequest` and accepts a sparse correctly shaped payload, including the original CBOR and client-data values. It also checks extension outputs and the single-POST rule. This does **not** establish that the live v1.0 service will accept the new request.
+- Before a further physical test, inspect the existing local `login.microsoftonline.com` passkeys on the spare YubiKey and the methods stored in Entra. Prefer **Add a passkey** with an existing valid PIN instead of another destructive reset. Stop after one test. Production 0.12.1 remains unchanged.
