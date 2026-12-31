@@ -13,14 +13,14 @@ internal sealed record RegistrationOperationPresentation(
                 "Waiting for Microsoft Entra…", "cloud");
         if (message.StartsWith("Remove the YubiKey from the NFC reader", StringComparison.Ordinal))
             return new("Remove the YubiKey", "Take the YubiKey off the NFC reader.",
-                "Waiting for the YubiKey to be removed…", "remove");
+                "Waiting for the YubiKey to be removed…", "nfc-remove");
         if (message.StartsWith("Unplug the selected YubiKey", StringComparison.Ordinal))
             return new("Remove the YubiKey", "Unplug the selected YubiKey from the USB port.",
                 "Waiting for the YubiKey to be removed…", "remove");
         if (message.StartsWith("Removal confirmed. Now put the same YubiKey back on the NFC reader", StringComparison.Ordinal))
             return new("Place the YubiKey back on the reader",
                 "Place the same YubiKey on the NFC reader and keep it there.",
-                "Waiting for the same YubiKey…", "insert");
+                "Waiting for the same YubiKey…", "nfc-insert");
         if (message.StartsWith("Removal confirmed. Reinsert the same YubiKey", StringComparison.Ordinal))
             return new("Reconnect the YubiKey", "Plug the same YubiKey back into the USB port.",
                 "Waiting for the same YubiKey…", "insert");
@@ -39,16 +39,16 @@ internal sealed record RegistrationOperationPresentation(
                 return nfcTouch
                     ? new("Keep the YubiKey on the reader",
                         "Hold the YubiKey steadily on the NFC reader while the passkey is created.",
-                        "Waiting for passkey confirmation…", "touch", true)
+                        "Waiting for passkey confirmation…", "nfc-touch", true)
                     : new(secondTouch ? "Touch the YubiKey again" : "Touch the YubiKey",
                         secondTouch
                             ? "Touch the flashing contact again to create the new passkey."
                             : "Touch the flashing contact to create the new passkey.",
-                        "Waiting for passkey confirmation…", "touch", true);
+                        "Waiting for passkey confirmation…", secondTouch ? "touch-again" : "touch", true);
             return nfcTouch
                 ? new("Keep the YubiKey on the reader",
                     "Keep the YubiKey on the NFC reader to confirm the FIDO reset.",
-                    "Waiting for reset confirmation…", "touch", true)
+                    "Waiting for reset confirmation…", "nfc-touch", true)
                 : new("Touch the YubiKey",
                     message.StartsWith("TOUCH AND HOLD", StringComparison.Ordinal)
                         ? "Touch and hold the flashing contact to confirm the FIDO reset."
@@ -60,8 +60,10 @@ internal sealed record RegistrationOperationPresentation(
             return new("Registering with Microsoft Entra",
                 "The passkey has been created. Microsoft Entra is confirming the registration.",
                 "Finishing registration…", "cloud", true);
-        if (message.StartsWith("Setting the new FIDO2 PIN", StringComparison.Ordinal) ||
-            message.StartsWith("Applying the selected FIDO2 configuration profile", StringComparison.Ordinal) ||
+        if (message.StartsWith("Setting the new FIDO2 PIN", StringComparison.Ordinal))
+            return new("Setting the FIDO PIN", "Applying the PIN settings to the selected YubiKey.",
+                "Configuring the YubiKey…", "pin");
+        if (message.StartsWith("Applying the selected FIDO2 configuration profile", StringComparison.Ordinal) ||
             message.StartsWith("Opening the YubiKey to apply the FIDO profile", StringComparison.Ordinal) ||
             message.StartsWith("FIDO reset confirmed", StringComparison.Ordinal))
             return new("Configuring the YubiKey",
