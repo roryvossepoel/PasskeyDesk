@@ -75,7 +75,7 @@ On **Manage user passkeys**, choose **Check connected YubiKey…** to compare th
 
 ## Privacy
 
-Passkey Desk does not collect or send usage telemetry. [Data handling, logging defaults and update checks](docs/FAQ.md#what-data-does-passkey-desk-process-and-share)
+Passkey Desk does not collect or send usage telemetry. [Privacy policy](PRIVACY.md) · [Data handling, logging defaults and update checks](docs/FAQ.md#what-data-does-passkey-desk-process-and-share)
 
 ## Activity and registration logs
 

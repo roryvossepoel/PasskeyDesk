@@ -142,6 +142,8 @@ The **Activity log** shows actions and technical diagnostics. The **Registration
 
 ### What data does Passkey Desk process and share?
 
+See the [Passkey Desk privacy policy](../PRIVACY.md) for the full product-specific notice.
+
 - **Usage reporting.** Passkey Desk does not collect or send usage telemetry.
 - **Sign-in and enrollment.** Passkey Desk uses Microsoft Entra ID and Microsoft Graph to find recipients and manage their registrations in the selected tenant. YubiEnroll CLI performs enrollment. These operations use the account and key details needed for the task.
 - **Logs and exports.** Activity and registration logging start enabled with 30 days of retention. Saving generated PINs starts disabled. **Settings → App settings** and the optional log policy allow a shorter PIN retention period (default 7 days). Cleanup runs on opening or using the enabled log and removes old PINs independently of the records. The registration log distinguishes manual removal from retention cleanup. Existing preferences and policies still apply. [Storage locations](#where-does-passkey-desk-store-files-and-which-locations-can-i-change)
