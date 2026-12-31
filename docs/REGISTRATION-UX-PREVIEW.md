@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.23 — registration UI pilot
+# Passkey Desk SDK Preview 0.13.24 — registration UI pilot
 
 **Scope:** presentation-only improvement to the proven 0.13.20 native-SDK registration path. This pilot is based on `validation/native-msi` and remains on a separate `feature/registration-ux` branch. No merge or release has been performed.
 
@@ -40,6 +40,16 @@ For **Add a passkey**, steps 2–5 concerning reset/reinsertion are omitted. The
 - Cancellation is available before blocking operations; once a physical touch or Graph submission begins, the footer shows a status label **instead of a disabled button**.
 - NativeOperationView uses the same top-aligned WPF resources as the receipt. Registration completion still dismisses the overlay automatically and shows the existing registration receipt.
 - UI smoke tests cover the WPF top-aligned layout, fixed footer, USB/NFC prompts and the Entra confirmation stage. Live device validation remains required.
+
+## Approved vector icon set and cleaned registration card (0.13.24)
+
+- The action icons reproduce the approved Passkey Desk menu-inspired SVG drawings using **native, scalable WPF geometry** (not emoji, raster assets or WebView).
+- USB removal/reconnection, NFC removal/reinsertion/keep-on-reader, the first touch, the distinct second touch, PIN configuration and the full-color Microsoft Entra mark have dedicated icons. All share the same 88px pale-green tile except Entra, which uses a pale blue tile.
+- Device/recipient details appear **once**, below the page title. The duplicate device label in the action card has been removed.
+- The card shows the current instruction and **one full-width 6px indeterminate progress bar** with one status line. The automatic-continuation explanation and secondary/footer progress label have been removed.
+- The footer contains only Cancel where cancellation is still possible. During blocking touch/Graph submission the button is hidden, not disabled. Existing cancellation and outcome safeguards remain unchanged.
+- Entra browser callback success/error pages now use the approved **vertically centered card**, with the status icon next to the heading. This changes presentation only, not MSAL redirect/token behavior.
+- Graph/FIDO/CBOR/PIN/reset implementation is unchanged. Current Windows CI uses synthetic events; confirm real USB, NFC and Add a passkey after visual approval.
 
 ## Validation before merging
 
