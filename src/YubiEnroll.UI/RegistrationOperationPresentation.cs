@@ -8,6 +8,9 @@ internal sealed record RegistrationOperationPresentation(
 {
     internal static RegistrationOperationPresentation From(string message)
     {
+        if (message.StartsWith("Complete the sign-in in your browser.", StringComparison.Ordinal))
+            return new("Complete the sign-in", "Finish signing in to Microsoft Entra in your browser.",
+                "Waiting for Microsoft Entra…", "cloud");
         if (message.StartsWith("Remove the YubiKey from the NFC reader", StringComparison.Ordinal))
             return new("Remove the YubiKey", "Take the YubiKey off the NFC reader.",
                 "Waiting for the YubiKey to be removed…", "remove");

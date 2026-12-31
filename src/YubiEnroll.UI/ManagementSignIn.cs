@@ -18,39 +18,87 @@ internal static class ManagementSignIn
         { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 
     // Only MSAL serves this static, local response. Never inject account or token data.
+    // Static, self-contained MSAL browser completion pages. The SVG is the same
+    // Passkey Desk mark as Assets/App.svg; no scripts, external resources or user data.
     internal const string SignInSuccessHtml = """
         <!doctype html>
         <html lang="en"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
         <title>Sign-in complete | Passkey Desk SDK Preview</title>
         <style>
-          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; }
-          main { max-width:520px; padding:46px; margin:9vh auto; background:white; border-radius:16px; box-shadow:0 8px 36px #19324418; }
-          .brand { display:flex; align-items:center; gap:12px; margin-bottom:35px; font-size:19px; font-weight:650; color:#146574; }
-          .mark { width:40px; height:40px; border-radius:12px; background:#176f7e; display:grid; place-items:center; color:white; font-size:24px; }
-          .check { display:grid; place-items:center; background:#e6f4eb; color:#217342; border-radius:50%; width:58px; height:58px; font-size:31px; font-weight:bold; }
-          h1 { font-size:26px; font-weight:650; margin:22px 0 8px; }
-          p { line-height:1.65; color:#425764; }
-          .warning { border-top:1px solid #e4e9ec; margin-top:26px; padding-top:18px; font-size:13px; }
+          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; padding:24px; }
+          main { box-sizing:border-box; max-width:540px; padding:34px 38px; margin:8vh auto 0;
+                 background:white; border:1px solid #e6eaec; border-radius:14px; box-shadow:0 10px 28px #1932440d; }
+          .brand { display:flex; align-items:center; gap:12px; color:#0B536F; margin-bottom:30px; }
+          .logo { width:46px; height:46px; flex:none; }
+          .brand-name { display:block; font-size:19px; font-weight:650; }
+          .brand-subtitle { display:block; color:#52606B; font-size:12px; margin-top:1px; }
+          .status { width:50px; height:50px; border-radius:50%; display:grid; place-items:center;
+                    font-size:26px; font-weight:600; }
+          .success { background:#eaf4d6; color:#386314; }
+          .error { background:#fff1e8; color:#9b4b25; }
+          h1 { font-size:25px; line-height:1.25; color:#0B536F; font-weight:650; margin:18px 0 10px; }
+          p { font-size:15px; line-height:1.6; margin:0; color:#52606B; }
+          .notice { margin-top:25px; padding-top:16px; border-top:1px solid #e6eaec; font-size:12px; }
+          @media (max-width:560px) { main { padding:24px; margin:4vh auto 0; } }
         </style></head>
         <body><main>
-          <div class="brand"><div class="mark" aria-hidden="true">&#9670;</div>Passkey Desk <small>SDK Preview</small></div>
-          <div class="check" aria-hidden="true">&#10003;</div><h1>Sign-in complete</h1>
-          <p>Microsoft Entra sign-in has finished. Return to Passkey Desk SDK Preview to continue your work. You can close this browser tab.</p>
-          <p class="warning">For your security, do not share this page or the browser address bar.</p>
+          <div class="brand">
+            <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <g fill-rule="evenodd">
+                <path fill="#41898E" d="M12 3 H39 Q48 3 48 12 V16 H27 Q16 16 16 27 V47 H12 Q3 47 3 38 V12 Q3 3 12 3 Z"/>
+                <path fill="#0B536F" d="M28 18 H52 Q61 18 61 27 V52 Q61 61 52 61 H28 Q18 61 18 52 V28 Q18 18 28 18 Z"/>
+                <path fill="#A4D52A" d="M40 27 C44.4 27 48 30.6 48 35 C48 38.1 46.3 40.7 43.8 42 L46.1 50.2 Q46.4 51.5 45 51.5 H35 Q33.6 51.5 33.9 50.2 L36.2 42 C33.7 40.7 32 38.1 32 35 C32 30.6 35.6 27 40 27 Z"/>
+              </g>
+            </svg>
+            <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys · SDK Preview</span></div>
+          </div>
+          <div class="status success" aria-hidden="true">&#10003;</div>
+          <h1>Sign-in complete</h1>
+          <p>Microsoft Entra sign-in has finished. Return to Passkey Desk to continue your work. You can close this browser tab.</p>
+          <p class="notice">For your security, do not share this page or the browser address bar.</p>
         </main></body></html>
         """;
 
     internal const string SignInErrorHtml = """
-        <!doctype html><html lang="en"><head><meta charset="utf-8">
+        <!doctype html>
+        <html lang="en"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
         <title>Sign-in not completed | Passkey Desk SDK Preview</title>
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-        <style>body{font-family:Segoe UI,system-ui,sans-serif;background:#f3f6f7;color:#183240;padding:60px 20px}
-        main{background:white;border-radius:14px;max-width:520px;margin:auto;padding:35px}p{line-height:1.6}</style></head>
-        <body><main><h1>Sign-in not completed</h1>
-        <p>Return to Passkey Desk SDK Preview and check the sign-in result. You can close this browser tab.</p>
-        <p>For your security, do not share this page or the browser address bar.</p>
+        <style>
+          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; padding:24px; }
+          main { box-sizing:border-box; max-width:540px; padding:34px 38px; margin:8vh auto 0;
+                 background:white; border:1px solid #e6eaec; border-radius:14px; box-shadow:0 10px 28px #1932440d; }
+          .brand { display:flex; align-items:center; gap:12px; color:#0B536F; margin-bottom:30px; }
+          .logo { width:46px; height:46px; flex:none; }
+          .brand-name { display:block; font-size:19px; font-weight:650; }
+          .brand-subtitle { display:block; color:#52606B; font-size:12px; margin-top:1px; }
+          .status { width:50px; height:50px; border-radius:50%; display:grid; place-items:center;
+                    font-size:26px; font-weight:600; }
+          .success { background:#eaf4d6; color:#386314; }
+          .error { background:#fff1e8; color:#9b4b25; }
+          h1 { font-size:25px; line-height:1.25; color:#0B536F; font-weight:650; margin:18px 0 10px; }
+          p { font-size:15px; line-height:1.6; margin:0; color:#52606B; }
+          .notice { margin-top:25px; padding-top:16px; border-top:1px solid #e6eaec; font-size:12px; }
+          @media (max-width:560px) { main { padding:24px; margin:4vh auto 0; } }
+        </style></head>
+        <body><main>
+          <div class="brand">
+            <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <g fill-rule="evenodd">
+                <path fill="#41898E" d="M12 3 H39 Q48 3 48 12 V16 H27 Q16 16 16 27 V47 H12 Q3 47 3 38 V12 Q3 3 12 3 Z"/>
+                <path fill="#0B536F" d="M28 18 H52 Q61 18 61 27 V52 Q61 61 52 61 H28 Q18 61 18 52 V28 Q18 18 28 18 Z"/>
+                <path fill="#A4D52A" d="M40 27 C44.4 27 48 30.6 48 35 C48 38.1 46.3 40.7 43.8 42 L46.1 50.2 Q46.4 51.5 45 51.5 H35 Q33.6 51.5 33.9 50.2 L36.2 42 C33.7 40.7 32 38.1 32 35 C32 30.6 35.6 27 40 27 Z"/>
+              </g>
+            </svg>
+            <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys · SDK Preview</span></div>
+          </div>
+          <div class="status error" aria-hidden="true">!</div>
+          <h1>Sign-in not completed</h1>
+          <p>The Microsoft Entra sign-in could not be completed. Return to Passkey Desk and check the sign-in result. You can close this browser tab.</p>
+          <p class="notice">For your security, do not share this page or the browser address bar.</p>
         </main></body></html>
         """;
 

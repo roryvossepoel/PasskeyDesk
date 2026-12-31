@@ -23,6 +23,17 @@ public partial class MainWindow
                 !ManagementSignIn.SignInSuccessHtml.Contains("<script", StringComparison.OrdinalIgnoreCase) &&
                 !ManagementSignIn.SignInSuccessHtml.Contains("http://", StringComparison.OrdinalIgnoreCase),
                 "Browser callback uses a self-contained, script-free preview confirmation page");
+            Assert(ManagementSignIn.SignInSuccessHtml.Contains("M12 3 H39") &&
+                ManagementSignIn.SignInSuccessHtml.Contains("#A4D52A") &&
+                ManagementSignIn.SignInErrorHtml.Contains("M12 3 H39") &&
+                ManagementSignIn.SignInErrorHtml.Contains("default-src 'none'") &&
+                !ManagementSignIn.SignInErrorHtml.Contains("<script", StringComparison.OrdinalIgnoreCase),
+                "Browser completion and error screens use the real, script-free Passkey Desk brand");
+            var loginPrompt = RegistrationOperationPresentation.From("Complete the sign-in in your browser.");
+            Assert(loginPrompt.Heading == "Complete the sign-in" &&
+                loginPrompt.Description.Contains("Microsoft Entra") &&
+                loginPrompt.Icon == "cloud",
+                "Microsoft Entra sign-in no longer shows misleading key preparation guidance");
             await TestStartupRequirementsAsync(mockExecutable);
             var startupPolicyView = new MainWindow(smokeTest: true);
             try

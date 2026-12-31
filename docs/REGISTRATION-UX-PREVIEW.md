@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.21 — registration UI pilot
+# Passkey Desk SDK Preview 0.13.22 — registration UI pilot
 
 **Scope:** presentation-only improvement to the proven 0.13.20 native-SDK registration path. This pilot is based on `validation/native-msi` and remains on a separate `feature/registration-ux` branch. No merge or release has been performed.
 
@@ -25,6 +25,12 @@ For **Add a passkey**, steps 2–5 concerning reset/reinsertion are omitted. The
 - `NativeOperationView.cs` renders a single icon, heading, explanation and subtle indeterminate progress bar. No second wizard, long checklist or extra approval click is introduced.
 - Cancellation is disabled while physical touch or an in-flight Entra POST is pending, because these operations cannot guarantee rollback. All existing timeout and non-retry safeguards remain.
 - Windows UI smoke tests cover the opaque overlay, NFC removal/reinsertion, FIDO reset touch, second MakeCredential touch, and the Entra confirmation state before showing the receipt. Tests are synthetic and do not replace real USB/NFC acceptance testing.
+
+## Microsoft Entra sign-in polish (0.13.22)
+
+- The sign-in operation displays "Complete the sign-in" instead of the misleading "Preparing your YubiKey" instruction.
+- The MSAL browser success and error landing pages use the same actual Passkey Desk SVG mark as the WPF app, with matching spacing and colors.
+- The static callback HTML contains no scripts or external resources; token handling, redirect URI and authentication behavior remain unchanged.
 
 ## Validation before merging
 

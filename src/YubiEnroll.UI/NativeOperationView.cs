@@ -30,7 +30,8 @@ public partial class MainWindow
 
         content.Children.Add(new TextBlock
         {
-            Text = title is "Register a YubiKey" or "Add a passkey" ? "REGISTRATION IN PROGRESS" : "OPERATION IN PROGRESS",
+            Text = title == "Connect to Microsoft Entra" ? "MICROSOFT ENTRA SIGN-IN" :
+                   title is "Register a YubiKey" or "Add a passkey" ? "REGISTRATION IN PROGRESS" : "OPERATION IN PROGRESS",
             Foreground = (Brush)FindResource("Heading"),
             FontSize = 12,
             Margin = new Thickness(0, 0, 0, 10)
