@@ -980,8 +980,11 @@ public partial class MainWindow
                 panel.Children[1] is ScrollViewer scroll &&
                 scroll.Content is StackPanel page &&
                 page.Children.OfType<Grid>().Any() &&
-                page.Children.OfType<Border>().Count() == 1,
-                "Operation uses the same top-aligned wizard, single card and separate footer as Registration summary");
+                page.Children.OfType<Border>().Count() == 1 &&
+                All<ProgressBar>(panel).Count() == 1 &&
+                All<ProgressBar>(panel).Single().Height == 6,
+                
+                "Operation uses the receipt layout, exactly one six-pixel progress bar and a separate footer");
             Assert(Label("Remove the YubiKey") && Label("Take the YubiKey off the NFC reader.") &&
                 Label("Action required") && Label("SET UP A YUBIKEY"),
                 "NFC removal renders as an action card under the existing wizard heading");
@@ -999,6 +1002,19 @@ public partial class MainWindow
         }
         Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
             "The integrated overlay closes cleanly after operation");
+        Assert(RegistrationOperationPresentation.From("Remove the YubiKey from the NFC reader.").Icon == "nfc-remove" &&
+            RegistrationOperationPresentation.From("Unplug the selected YubiKey and keep it disconnected until asked.").Icon == "remove" &&
+            RegistrationOperationPresentation.From("Removal confirmed. Now put the same YubiKey back on the NFC reader and keep it there.").Icon == "nfc-insert" &&
+            RegistrationOperationPresentation.From("Removal confirmed. Reinsert the same YubiKey and touch it.").Icon == "insert" &&
+            RegistrationOperationPresentation.From(NativeYubiKey.MakeCredentialTouchPrompt(false, true)).Icon == "touch-again" &&
+            RegistrationOperationPresentation.From(NativeYubiKey.MakeCredentialTouchPrompt(true, true)).Icon == "nfc-touch" &&
+            RegistrationOperationPresentation.From("Setting the new FIDO2 PIN on the YubiKey...").Icon == "pin" &&
+            RegistrationOperationPresentation.From("Submitting the new passkey to Microsoft Entra").Icon == "cloud",
+            "Every registration action maps to the approved, device-specific vector icon");
+        foreach (var iconName in new[] { "remove", "insert", "touch", "touch-again",
+                     "nfc-remove", "nfc-insert", "nfc-touch", "pin", "key", "cloud" })
+            Assert(RegistrationActionIcons.Create(iconName).Child is Canvas,
+                "Approved action icon is rendered using local scalable WPF geometry: " + iconName);
 
         var resetDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var resetView = RunNativeOperationAsync("Register a YubiKey", "Synthetic USB FIDO reset", "Awaiting reconnect…",
@@ -1016,7 +1032,7 @@ public partial class MainWindow
                 Label("Touch the flashing contact to confirm the FIDO reset."),
                 "First USB touch has its own inline card instruction");
             Assert(All<Button>(ActivePanel()).All(b => !b.IsVisible || !Equals(b.Content, "Cancel")) &&
-                Label("Operation in progress"),
+                Label("Action required"),
                 "A pending FIDO touch shows a footer status, not a misleading disabled Cancel button");
             CaptureWindow(this, "native-sdk-reset-touch.png");
         }
@@ -1047,7 +1063,7 @@ public partial class MainWindow
                 Label("Touch the flashing contact again to create the new passkey."),
                 "Second USB touch remains clearly distinct from FIDO reset in the card");
             Assert(All<Button>(ActivePanel()).All(b => !b.IsVisible || !Equals(b.Content, "Cancel")) &&
-                Label("Operation in progress"),
+                Label("Action required"),
                 "Physical touch cannot promise an immediate cancellation");
             CaptureWindow(this, "native-sdk-passkey-touch.png");
 
@@ -1055,7 +1071,7 @@ public partial class MainWindow
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             Assert(Label("Registering with Microsoft Entra") &&
                 Label("The passkey has been created. Microsoft Entra is confirming the registration.") &&
-                Label("Operation in progress"),
+                Label("In progress"),
                 "After second touch show Entra confirmation in the same card, without claiming success");
             CaptureWindow(this, "native-sdk-entra-confirmation.png");
         }
