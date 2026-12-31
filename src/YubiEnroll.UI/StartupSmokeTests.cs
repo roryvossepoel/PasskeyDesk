@@ -29,6 +29,13 @@ public partial class MainWindow
                 ManagementSignIn.SignInErrorHtml.Contains("default-src 'none'") &&
                 !ManagementSignIn.SignInErrorHtml.Contains("<script", StringComparison.OrdinalIgnoreCase),
                 "Browser completion and error screens use the real, script-free Passkey Desk brand");
+            Assert(ManagementSignIn.SignInSuccessHtml.Contains("display:grid; place-items:center;") &&
+                ManagementSignIn.SignInErrorHtml.Contains("display:grid; place-items:center;") &&
+                ManagementSignIn.SignInSuccessHtml.Contains("class=\"result\"") &&
+                ManagementSignIn.SignInErrorHtml.Contains("class=\"result\"") &&
+                ManagementSignIn.SignInSuccessHtml.Contains("class=\"details\"") &&
+                ManagementSignIn.SignInErrorHtml.Contains("class=\"details\""),
+                "Entra callback cards are centered and the icon is aligned beside the heading");
             var loginPrompt = RegistrationOperationPresentation.From("Complete the sign-in in your browser.");
             Assert(loginPrompt.Heading == "Complete the sign-in" &&
                 loginPrompt.Description.Contains("Microsoft Entra") &&
