@@ -60,7 +60,7 @@ internal sealed record RegistrationOperationPresentation(
         if (message.StartsWith("Setting the new FIDO2 PIN", StringComparison.Ordinal) ||
             message.StartsWith("Applying the selected FIDO2 configuration profile", StringComparison.Ordinal) ||
             message.StartsWith("Opening the YubiKey to apply the FIDO profile", StringComparison.Ordinal) ||
-            message.StartsWith("FIDO reset confirmed.", StringComparison.Ordinal))
+            message.StartsWith("FIDO reset confirmed", StringComparison.Ordinal))
             return new("Configuring the YubiKey",
                 "Applying the PIN and security settings to the selected YubiKey.",
                 "Configuring the YubiKey…", "key");
