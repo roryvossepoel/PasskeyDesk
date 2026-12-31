@@ -936,7 +936,24 @@ public partial class MainWindow
 
     private async Task TestSdkProgressOverlayAsync()
     {
-        // Test the real WPF overlay with synthetic stage messages. No key or Graph write.
+        // Tests the real, top-aligned WPF wizard presentation with synthetic
+        // progress messages. No actual YubiKey or Graph requests are performed.
+        static IEnumerable<T> All<T>(DependencyObject root) where T : DependencyObject
+        {
+            if (root is T match) yield return match;
+            foreach (var child in LogicalTreeHelper.GetChildren(root))
+                if (child is DependencyObject element)
+                    foreach (var descendant in All<T>(element))
+                        yield return descendant;
+        }
+
+        DockPanel ActivePanel() =>
+            TerminalOverlay.Content as DockPanel ??
+            throw new Exception("Native operation should use the integrated DockPanel wizard layout.");
+
+        bool Label(string value) => All<TextBlock>(ActivePanel())
+            .Any(text => text.IsVisible && text.Text == value);
+
         var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         IProgress<string>? liveProgress = null;
         var operation = RunNativeOperationAsync("Register a YubiKey", "Synthetic NFC test", "Checking registration options…",
@@ -952,29 +969,36 @@ public partial class MainWindow
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             UpdateLayout();
             var backdrop = TerminalOverlay.Template.FindName("OpaqueOperationBackdrop", TerminalOverlay) as Border;
+            var panel = ActivePanel();
             Assert(TerminalOverlay.IsVisible &&
                 backdrop?.Background is System.Windows.Media.SolidColorBrush brush &&
                 brush.Color == System.Windows.Media.Colors.White,
-                "SDK progress overlays the underlying wizard with an opaque white backdrop");
-            Assert(TerminalOverlay.Content is StackPanel panel &&
-                panel.Children.OfType<TextBlock>().Any(t => t.Text == "Remove the YubiKey" && t.IsVisible) &&
-                panel.Children.OfType<TextBlock>().Any(t => t.Text.Contains("NFC reader", StringComparison.Ordinal) && t.IsVisible),
-                "NFC removal has one clear instruction without duplicated technical status text");
+                "The operation still fully covers the underlying wizard content");
+            Assert(panel.Children.Count == 2 &&
+                panel.Children[0] is Border footer &&
+                DockPanel.GetDock(footer) == Dock.Bottom &&
+                panel.Children[1] is ScrollViewer scroll &&
+                scroll.Content is StackPanel page &&
+                page.Children.OfType<Grid>().Any() &&
+                page.Children.OfType<Border>().Count() == 1,
+                "Operation uses the same top-aligned wizard, single card and separate footer as Registration summary");
+            Assert(Label("Remove the YubiKey") && Label("Take the YubiKey off the NFC reader.") &&
+                Label("Action required") && Label("SET UP A YUBIKEY"),
+                "NFC removal renders as an action card under the existing wizard heading");
             CaptureWindow(this, "native-sdk-progress.png");
 
             liveProgress?.Report("Removal confirmed. Now put the same YubiKey back on the NFC reader and keep it there.");
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-            Assert(TerminalOverlay.Content is StackPanel reconnectPanel &&
-                reconnectPanel.Children.OfType<TextBlock>().Any(t => t.Text == "Place the YubiKey back on the reader" && t.IsVisible),
-                "NFC reinsertion has its own user-friendly instruction");
+            Assert(Label("Place the YubiKey back on the reader"),
+                "NFC reinsertion renders in the same card without an extra navigation step");
         }
         finally
         {
             finish.TrySetResult(true);
-            Assert(await operation, "Synthetic SDK progress operation completed");
+            Assert(await operation, "Synthetic NFC operation completed");
         }
         Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
-            "The SDK progress overlay closes cleanly after operation");
+            "The integrated overlay closes cleanly after operation");
 
         var resetDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var resetView = RunNativeOperationAsync("Register a YubiKey", "Synthetic USB FIDO reset", "Awaiting reconnect…",
@@ -988,22 +1012,18 @@ public partial class MainWindow
         {
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             UpdateLayout();
-            Assert(TerminalOverlay.Content is StackPanel resetPanel &&
-                resetPanel.Children.OfType<TextBlock>().Any(t =>
-                    t.Text == "Touch the YubiKey" && t.IsVisible) &&
-                resetPanel.Children.OfType<TextBlock>().Any(t =>
-                    t.Text.Contains("confirm the FIDO reset", StringComparison.Ordinal) && t.IsVisible),
-                "Direct SDK FIDO reset has a single clear touch instruction");
-            Assert(TerminalOverlay.Content is StackPanel resetControls &&
-                resetControls.Children.OfType<Button>().Any(b =>
-                    (string)b.Content == "Awaiting YubiKey" && !b.IsEnabled),
-                "The UI does not claim that a blocking hardware touch can be cancelled");
+            Assert(Label("Touch the YubiKey") &&
+                Label("Touch the flashing contact to confirm the FIDO reset."),
+                "First USB touch has its own inline card instruction");
+            Assert(All<Button>(ActivePanel()).All(b => !b.IsVisible || !Equals(b.Content, "Cancel")) &&
+                Label("Operation in progress"),
+                "A pending FIDO touch shows a footer status, not a misleading disabled Cancel button");
             CaptureWindow(this, "native-sdk-reset-touch.png");
         }
         finally
         {
             resetDone.TrySetResult(true);
-            Assert(await resetView, "Synthetic SDK FIDO reset touch phase finished");
+            Assert(await resetView, "Synthetic USB FIDO reset touch phase finished");
         }
         Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
             "The reset touch screen is closed after the reset operation");
@@ -1023,36 +1043,30 @@ public partial class MainWindow
         {
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             UpdateLayout();
-            Assert(TerminalOverlay.Content is StackPanel passkeyPanel &&
-                passkeyPanel.Children.OfType<TextBlock>().Any(t =>
-                    t.Text == "Touch the YubiKey again" && t.IsVisible) &&
-                passkeyPanel.Children.OfType<TextBlock>().Any(t =>
-                    t.Text.Contains("again to create the new passkey", StringComparison.Ordinal) && t.IsVisible),
-                "Second touch for MakeCredential remains explicit before the blocking SDK call");
-            Assert(TerminalOverlay.Content is StackPanel passkeyControls &&
-                passkeyControls.Children.OfType<Button>().Any(b =>
-                    (string)b.Content == "Awaiting YubiKey" && !b.IsEnabled),
-                "A pending second touch offers no misleading cancellation");
+            Assert(Label("Touch the YubiKey again") &&
+                Label("Touch the flashing contact again to create the new passkey."),
+                "Second USB touch remains clearly distinct from FIDO reset in the card");
+            Assert(All<Button>(ActivePanel()).All(b => !b.IsVisible || !Equals(b.Content, "Cancel")) &&
+                Label("Operation in progress"),
+                "Physical touch cannot promise an immediate cancellation");
             CaptureWindow(this, "native-sdk-passkey-touch.png");
 
             passkeyDone.TrySetResult(true);
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-            Assert(TerminalOverlay.Content is StackPanel graphPanel &&
-                graphPanel.Children.OfType<TextBlock>().Any(t =>
-                    t.Text == "Registering with Microsoft Entra" && t.IsVisible) &&
-                graphPanel.Children.OfType<Button>().Any(b =>
-                    (string)b.Content == "Finishing registration" && !b.IsEnabled),
-                "After the second touch, Entra registration is visibly pending rather than claiming success");
+            Assert(Label("Registering with Microsoft Entra") &&
+                Label("The passkey has been created. Microsoft Entra is confirming the registration.") &&
+                Label("Operation in progress"),
+                "After second touch show Entra confirmation in the same card, without claiming success");
             CaptureWindow(this, "native-sdk-entra-confirmation.png");
         }
         finally
         {
             passkeyDone.TrySetResult(true);
             graphDone.TrySetResult(true);
-            Assert(await passkeyView, "Synthetic second touch and Entra confirmation phases finished");
+            Assert(await passkeyView, "Synthetic passkey creation and Entra confirmation phases finished");
         }
         Assert(!TerminalOverlay.IsVisible && TerminalOverlay.Content == null,
-            "The operation UI closes on confirmation so the existing registration summary can appear");
+            "After Entra confirmation the overlay closes to reveal the original receipt");
 
         var beforeGraph = DescribeNativeEnrollmentFailure(
             new NativeYubiKey.NativeKeyException("The key returned APDU 0x6D00."), false);
