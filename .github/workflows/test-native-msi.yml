@@ -78,6 +78,8 @@ jobs:
             if (Test-Path -LiteralPath $touchImage) { Copy-Item -LiteralPath $touchImage -Destination artifacts/msi-test }
             $passkeyImage = Join-Path $staging 'visual-checks/native-sdk-passkey-touch.png'
             if (Test-Path -LiteralPath $passkeyImage) { Copy-Item -LiteralPath $passkeyImage -Destination artifacts/msi-test }
+            $entraImage = Join-Path $staging 'visual-checks/native-sdk-entra-confirmation.png'
+            if (Test-Path -LiteralPath $entraImage) { Copy-Item -LiteralPath $entraImage -Destination artifacts/msi-test }
           }
       - name: Record the installer checksum
         shell: pwsh
