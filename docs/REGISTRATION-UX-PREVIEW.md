@@ -1,4 +1,4 @@
-# Passkey Desk SDK Preview 0.13.22 — registration UI pilot
+# Passkey Desk SDK Preview 0.13.23 — registration UI pilot
 
 **Scope:** presentation-only improvement to the proven 0.13.20 native-SDK registration path. This pilot is based on `validation/native-msi` and remains on a separate `feature/registration-ux` branch. No merge or release has been performed.
 
@@ -31,6 +31,15 @@ For **Add a passkey**, steps 2–5 concerning reset/reinsertion are omitted. The
 - The sign-in operation displays "Complete the sign-in" instead of the misleading "Preparing your YubiKey" instruction.
 - The MSAL browser success and error landing pages use the same actual Passkey Desk SVG mark as the WPF app, with matching spacing and colors.
 - The static callback HTML contains no scripts or external resources; token handling, redirect URI and authentication behavior remain unchanged.
+
+## Integrated wizard layout (0.13.23)
+
+- The approved design reuses the established **Registration summary** composition: existing Key / Profile / Tenant / User / Review stepper at the top, aligned title and subtitle, one compact action card, and the same fixed WizardActionBar at the bottom.
+- A single 70px illustration appears **to the left** of the instruction, never floating alone in the center of the page.
+- Each card has one contextual heading, one short instruction and a restrained waiting indicator in the card footer. No new wizard or manual confirmation button is added.
+- Cancellation is available before blocking operations; once a physical touch or Graph submission begins, the footer shows a status label **instead of a disabled button**.
+- NativeOperationView uses the same top-aligned WPF resources as the receipt. Registration completion still dismisses the overlay automatically and shows the existing registration receipt.
+- UI smoke tests cover the WPF top-aligned layout, fixed footer, USB/NFC prompts and the Entra confirmation stage. Live device validation remains required.
 
 ## Validation before merging
 
