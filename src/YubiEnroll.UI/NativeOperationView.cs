@@ -11,9 +11,8 @@ public partial class MainWindow
 {
     private CancellationTokenSource? _nativeOperation;
 
-    // Presentation-only progress UI. The hardware / Graph registration code is unchanged.
-    // In particular, touch instructions are displayed before the SDK's blocking calls,
-    // the cancellation token cannot reverse a reset, and Graph POST is never retried.
+    // The operation occupies the same top-aligned wizard area as Registration summary.
+    // The actual SDK/FIDO/Graph flow remains untouched; this is only presentation.
     private async Task<T> RunNativeOperationAsync<T>(string title, string context, string initialStatus,
         Func<IProgress<string>, CancellationToken, Task<T>> run, TimeSpan? timeout = null)
     {
@@ -21,36 +20,163 @@ public partial class MainWindow
         if (timeout.HasValue) request.CancelAfter(timeout.Value);
         _nativeOperation = request;
 
-        var content = new StackPanel
-        {
-            Margin = new Thickness(40, 30, 40, 30),
-            MaxWidth = 720,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        var isEnrollment = title is "Register a YubiKey" or "Add a passkey";
+        var isSignIn = title == "Connect to Microsoft Entra";
+        var isReset = title == "Clear passkeys & PIN";
 
-        content.Children.Add(new TextBlock
+        // Match the exact WPF layout of the existing wizard: a top-aligned
+        // scrollable content area plus a separate action bar at the window bottom.
+        var root = new DockPanel { LastChildFill = true, Background = Brushes.White };
+        var footer = new Border { Style = (Style)FindResource("WizardActionBar") };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        var footerLayout = new Grid();
+        footerLayout.ColumnDefinitions.Add(new ColumnDefinition());
+        footerLayout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var footerHint = new TextBlock
         {
-            Text = title == "Connect to Microsoft Entra" ? "MICROSOFT ENTRA SIGN-IN" :
-                   title is "Register a YubiKey" or "Add a passkey" ? "REGISTRATION IN PROGRESS" : "OPERATION IN PROGRESS",
-            Foreground = (Brush)FindResource("Heading"),
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 10)
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = title == "Register a YubiKey" ? "Setting up your YubiKey" :
-                   title == "Add a passkey" ? "Adding a passkey" : title,
-            Style = (Style)FindResource("PageTitle")
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = context,
+            Text = "Keep the YubiKey connected unless instructed otherwise.",
+            FontSize = 13,
             Foreground = (Brush)FindResource("Muted"),
             TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        footerLayout.Children.Add(footerHint);
+        var footerRight = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var working = new TextBlock
+        {
+            Text = "Operation in progress",
+            Foreground = (Brush)FindResource("Muted"),
             FontSize = 13,
-            Margin = new Thickness(0, 9, 0, 29)
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed
+        };
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            Style = (Style)FindResource("QuietButton"),
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        cancel.Click += (_, _) =>
+        {
+            cancel.IsEnabled = false;
+            footerHint.Text = "Stopping…";
+            request.Cancel();
+        };
+        footerRight.Children.Add(working);
+        footerRight.Children.Add(cancel);
+        Grid.SetColumn(footerRight, 1);
+        footerLayout.Children.Add(footerRight);
+        footer.Child = footerLayout;
+        root.Children.Add(footer);
+
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+        var page = new StackPanel
+        {
+            Margin = new Thickness(40, 32, 40, 32),
+            MaxWidth = 900,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var progressSteps = new Grid { Style = (Style)FindResource("WizardSteps") };
+        // A new-key registration starts after the user's Review confirmation,
+        // so all preceding wizard choices remain checked, just like the receipt.
+        if (isEnrollment)
+            RenderProgress(progressSteps, EnrollmentStepLabels, EnrollmentStepLabels.Length);
+        else if (isReset)
+            RenderProgress(progressSteps, ["Key", "Confirm", "Result"], Math.Min(_resetStep, 2));
+        else if (isSignIn)
+            RenderProgress(progressSteps, EnrollmentStepLabels, Math.Min(_enrollStep, ReviewStep));
+        if (isEnrollment || isReset || isSignIn)
+            page.Children.Add(progressSteps);
+
+        page.Children.Add(new TextBlock
+        {
+            Text = title switch
+            {
+                "Register a YubiKey" => "SET UP A YUBIKEY",
+                "Add a passkey" => "ADD A PASSKEY",
+                "Connect to Microsoft Entra" => "CONNECT TO A TENANT",
+                "Clear passkeys & PIN" => "CLEAR PASSKEYS & PIN",
+                _ => "PASSKEY DESK"
+            },
+            Style = (Style)FindResource("WizardEyebrow")
+        });
+        page.Children.Add(new TextBlock
+        {
+            Text = title switch
+            {
+                "Register a YubiKey" => "Setting up your YubiKey",
+                "Add a passkey" => "Adding a passkey",
+                "Clear passkeys & PIN" => "Clearing passkeys & PIN",
+                _ => title
+            },
+            Style = (Style)FindResource("PageTitle")
+        });
+        page.Children.Add(new TextBlock
+        {
+            Text = context.ReplaceLineEndings(" · "),
+            FontSize = 15,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("Muted"),
+            Margin = new Thickness(0, 13, 0, 18)
         });
 
+        // A single compact action card, aligned exactly with the existing receipt.
+        var card = new Border
+        {
+            Style = (Style)FindResource("Card"),
+            Padding = new Thickness(18, 18, 18, 17)
+        };
+        var cardBody = new StackPanel();
+        var cardHeading = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+        cardHeading.ColumnDefinitions.Add(new ColumnDefinition());
+        cardHeading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var headline = new StackPanel { Orientation = Orientation.Horizontal };
+        var statusDot = new Border
+        {
+            Background = (Brush)FindResource("Accent"),
+            Width = 7, Height = 7,
+            CornerRadius = new CornerRadius(4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        headline.Children.Add(statusDot);
+        var stageLabel = new TextBlock
+        {
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("Heading")
+        };
+        headline.Children.Add(stageLabel);
+        cardHeading.Children.Add(headline);
+        var keyMeta = new TextBlock
+        {
+            Text = context.Split('\n').LastOrDefault() ?? "",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("Muted"),
+            TextAlignment = TextAlignment.Right,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 320,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        if (!context.Contains('\n')) keyMeta.Visibility = Visibility.Collapsed;
+        Grid.SetColumn(keyMeta, 1);
+        cardHeading.Children.Add(keyMeta);
+        cardBody.Children.Add(cardHeading);
+        cardBody.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(237, 240, 240)), Height = 1 });
+
+        var actionRow = new Grid { Margin = new Thickness(8, 26, 8, 27) };
+        actionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+        actionRow.ColumnDefinitions.Add(new ColumnDefinition());
         var glyph = new Path
         {
             Data = IconGeometry("key"),
@@ -60,93 +186,107 @@ public partial class MainWindow
             StrokeEndLineCap = PenLineCap.Round,
             StrokeLineJoin = PenLineJoin.Round,
             Stretch = Stretch.Uniform,
-            Width = 44,
-            Height = 44,
+            Width = 40, Height = 40,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        content.Children.Add(new Border
+        actionRow.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(241, 247, 230)),
-            CornerRadius = new CornerRadius(18),
-            Width = 78,
-            Height = 78,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Child = glyph,
-            Margin = new Thickness(0, 8, 0, 23)
+            Background = new SolidColorBrush(Color.FromRgb(240, 247, 229)),
+            CornerRadius = new CornerRadius(15),
+            Width = 70, Height = 70,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = glyph
         });
-
+        var actionText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var instruction = new TextBlock
         {
-            Text = "Checking registration",
-            FontSize = 23,
+            FontSize = 22,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("Heading"),
-            TextAlignment = TextAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 10)
+            Margin = new Thickness(0, 0, 0, 8)
         };
         AutomationProperties.SetLiveSetting(instruction, AutomationLiveSetting.Polite);
-        content.Children.Add(instruction);
-
+        actionText.Children.Add(instruction);
         var detail = new TextBlock
         {
             FontSize = 15,
-            TextAlignment = TextAlignment.Center,
             Foreground = (Brush)FindResource("Muted"),
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 25)
+            TextWrapping = TextWrapping.Wrap
         };
-        content.Children.Add(detail);
-        content.Children.Add(new ProgressBar
+        actionText.Children.Add(detail);
+        Grid.SetColumn(actionText, 1);
+        actionRow.Children.Add(actionText);
+        cardBody.Children.Add(actionRow);
+        cardBody.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(237, 240, 240)), Height = 1 });
+
+        var cardBottom = new Grid { Margin = new Thickness(8, 16, 8, 0) };
+        cardBottom.ColumnDefinitions.Add(new ColumnDefinition());
+        cardBottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var automatic = new TextBlock
         {
-            Height = 3,
-            Width = 210,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("Muted"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Text = "Keep this window open while setup continues."
+        };
+        cardBottom.Children.Add(automatic);
+        var waitingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0) };
+        waitingRow.Children.Add(new ProgressBar
+        {
+            Height = 3, Width = 34,
             IsIndeterminate = true,
             Foreground = (Brush)FindResource("Accent"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 12)
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 9, 0)
         });
         var waiting = new TextBlock
         {
+            FontSize = 12,
             Foreground = (Brush)FindResource("Muted"),
-            FontSize = 13,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap
+            VerticalAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetLiveSetting(waiting, AutomationLiveSetting.Polite);
-        content.Children.Add(waiting);
-
-        var cancel = new Button
-        {
-            Content = "Cancel",
-            Style = (Style)FindResource("QuietButton"),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 28, 0, 0)
-        };
-        cancel.Click += (_, _) =>
-        {
-            cancel.IsEnabled = false;
-            waiting.Text = "Stopping…";
-            request.Cancel();
-        };
-        content.Children.Add(cancel);
+        waitingRow.Children.Add(waiting);
+        Grid.SetColumn(waitingRow, 1);
+        cardBottom.Children.Add(waitingRow);
+        cardBody.Children.Add(cardBottom);
+        card.Child = cardBody;
+        page.Children.Add(card);
+        scroll.Content = page;
+        root.Children.Add(scroll);
 
         void Show(string message)
         {
-            var step = RegistrationOperationPresentation.From(message);
-            instruction.Text = step.Heading;
-            detail.Text = step.Description;
-            waiting.Text = step.Waiting;
-            glyph.Data = IconGeometry(step.Icon);
+            var stage = RegistrationOperationPresentation.From(message);
+            instruction.Text = stage.Heading;
+            detail.Text = stage.Description;
+            waiting.Text = stage.Waiting;
+            glyph.Data = IconGeometry(stage.Icon);
+            var physicalAction = stage.Icon is "remove" or "insert" or "touch";
+            stageLabel.Text = physicalAction ? "Action required" : "Registration in progress";
+            statusDot.Background = physicalAction
+                ? (Brush)FindResource("Accent")
+                : new SolidColorBrush(Color.FromRgb(173, 194, 203));
+            automatic.Text = physicalAction
+                ? "The application continues automatically when this action is detected."
+                : "Keep this window open while setup continues.";
+            footerHint.Text = stage.InteractionLocked
+                ? "Wait for the current security-key operation to finish."
+                : stage.Icon is "remove" or "insert"
+                    ? "The app detects removal and reconnection automatically."
+                    : isSignIn
+                        ? "Return to Passkey Desk after signing in."
+                        : "Keep the YubiKey connected unless instructed otherwise.";
             AutomationProperties.SetLiveSetting(instruction,
-                step.InteractionLocked ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
-            // During a blocking physical touch or in-flight Graph submission,
-            // cancelling cannot guarantee that the operation was rolled back.
-            cancel.IsEnabled = !step.InteractionLocked;
-            cancel.Content = step.InteractionLocked
-                ? (step.Icon == "cloud" ? "Finishing registration" : "Awaiting YubiKey")
-                : "Cancel";
+                stage.InteractionLocked ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
+            // Do not display a disabled Cancel button that looks like a broken control.
+            // Cancellation is unavailable while a blocking touch or Graph POST is in flight.
+            cancel.Visibility = stage.InteractionLocked ? Visibility.Collapsed : Visibility.Visible;
+            working.Visibility = stage.InteractionLocked ? Visibility.Visible : Visibility.Collapsed;
         }
 
         Show(initialStatus);
@@ -156,9 +296,9 @@ public partial class MainWindow
                 Show(message);
         });
 
-        TerminalOverlay.Content = content;
+        TerminalOverlay.Content = root;
         TerminalOverlay.Visibility = Visibility.Visible;
-        cancel.Focus();
+        if (cancel.IsVisible) cancel.Focus();
         try { return await run(progress, request.Token); }
         finally
         {
