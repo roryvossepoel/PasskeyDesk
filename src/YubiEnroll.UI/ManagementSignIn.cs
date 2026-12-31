@@ -27,21 +27,25 @@ internal static class ManagementSignIn
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
         <title>Sign-in complete | Passkey Desk SDK Preview</title>
         <style>
-          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; padding:24px; }
-          main { box-sizing:border-box; max-width:540px; padding:34px 38px; margin:8vh auto 0;
-                 background:white; border:1px solid #e6eaec; border-radius:14px; box-shadow:0 10px 28px #1932440d; }
-          .brand { display:flex; align-items:center; gap:12px; color:#0B536F; margin-bottom:30px; }
+          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; min-height:100vh;
+                 box-sizing:border-box; padding:24px; display:grid; place-items:center; }
+          main { box-sizing:border-box; width:100%; max-width:560px; padding:35px 39px 27px; margin:0;
+                 background:white; border:1px solid #e1e7e9; border-radius:14px; box-shadow:0 12px 32px #223a4211; }
+          .brand { display:flex; align-items:center; gap:12px; color:#0B536F; border-bottom:1px solid #e4e9eb;
+                   padding-bottom:24px; margin-bottom:26px; }
           .logo { width:46px; height:46px; flex:none; }
           .brand-name { display:block; font-size:19px; font-weight:650; }
           .brand-subtitle { display:block; color:#52606B; font-size:12px; margin-top:1px; }
-          .status { width:50px; height:50px; border-radius:50%; display:grid; place-items:center;
-                    font-size:26px; font-weight:600; }
+          .result { display:flex; align-items:center; gap:14px; }
+          .status { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; flex:none;
+                    font-size:26px; font-weight:650; }
           .success { background:#eaf4d6; color:#386314; }
           .error { background:#fff1e8; color:#9b4b25; }
-          h1 { font-size:25px; line-height:1.25; color:#0B536F; font-weight:650; margin:18px 0 10px; }
+          h1 { font-size:25px; line-height:1.25; color:#0B536F; font-weight:650; margin:0; }
           p { font-size:15px; line-height:1.6; margin:0; color:#52606B; }
-          .notice { margin-top:25px; padding-top:16px; border-top:1px solid #e6eaec; font-size:12px; }
-          @media (max-width:560px) { main { padding:24px; margin:4vh auto 0; } }
+          .details { margin-top:18px; }
+          .notice { margin-top:23px; padding-top:16px; border-top:1px solid #e4e9eb; font-size:12px; }
+          @media (max-width:560px) { main { padding:27px 24px; } h1 { font-size:22px; } }
         </style></head>
         <body><main>
           <div class="brand">
@@ -54,9 +58,9 @@ internal static class ManagementSignIn
             </svg>
             <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys · SDK Preview</span></div>
           </div>
-          <div class="status success" aria-hidden="true">&#10003;</div>
-          <h1>Sign-in complete</h1>
-          <p>Microsoft Entra sign-in has finished. Return to Passkey Desk to continue your work. You can close this browser tab.</p>
+          <div class="result"><div class="status success" aria-hidden="true">&#10003;</div>
+            <h1>Sign-in complete</h1></div>
+          <p class="details">Microsoft Entra sign-in has finished. Return to Passkey Desk to continue your work. You can close this browser tab.</p>
           <p class="notice">For your security, do not share this page or the browser address bar.</p>
         </main></body></html>
         """;
@@ -68,21 +72,25 @@ internal static class ManagementSignIn
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
         <title>Sign-in not completed | Passkey Desk SDK Preview</title>
         <style>
-          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; padding:24px; }
-          main { box-sizing:border-box; max-width:540px; padding:34px 38px; margin:8vh auto 0;
-                 background:white; border:1px solid #e6eaec; border-radius:14px; box-shadow:0 10px 28px #1932440d; }
-          .brand { display:flex; align-items:center; gap:12px; color:#0B536F; margin-bottom:30px; }
+          body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; min-height:100vh;
+                 box-sizing:border-box; padding:24px; display:grid; place-items:center; }
+          main { box-sizing:border-box; width:100%; max-width:560px; padding:35px 39px 27px; margin:0;
+                 background:white; border:1px solid #e1e7e9; border-radius:14px; box-shadow:0 12px 32px #223a4211; }
+          .brand { display:flex; align-items:center; gap:12px; color:#0B536F; border-bottom:1px solid #e4e9eb;
+                   padding-bottom:24px; margin-bottom:26px; }
           .logo { width:46px; height:46px; flex:none; }
           .brand-name { display:block; font-size:19px; font-weight:650; }
           .brand-subtitle { display:block; color:#52606B; font-size:12px; margin-top:1px; }
-          .status { width:50px; height:50px; border-radius:50%; display:grid; place-items:center;
-                    font-size:26px; font-weight:600; }
+          .result { display:flex; align-items:center; gap:14px; }
+          .status { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; flex:none;
+                    font-size:26px; font-weight:650; }
           .success { background:#eaf4d6; color:#386314; }
           .error { background:#fff1e8; color:#9b4b25; }
-          h1 { font-size:25px; line-height:1.25; color:#0B536F; font-weight:650; margin:18px 0 10px; }
+          h1 { font-size:25px; line-height:1.25; color:#0B536F; font-weight:650; margin:0; }
           p { font-size:15px; line-height:1.6; margin:0; color:#52606B; }
-          .notice { margin-top:25px; padding-top:16px; border-top:1px solid #e6eaec; font-size:12px; }
-          @media (max-width:560px) { main { padding:24px; margin:4vh auto 0; } }
+          .details { margin-top:18px; }
+          .notice { margin-top:23px; padding-top:16px; border-top:1px solid #e4e9eb; font-size:12px; }
+          @media (max-width:560px) { main { padding:27px 24px; } h1 { font-size:22px; } }
         </style></head>
         <body><main>
           <div class="brand">
@@ -95,9 +103,9 @@ internal static class ManagementSignIn
             </svg>
             <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys · SDK Preview</span></div>
           </div>
-          <div class="status error" aria-hidden="true">!</div>
-          <h1>Sign-in not completed</h1>
-          <p>The Microsoft Entra sign-in could not be completed. Return to Passkey Desk and check the sign-in result. You can close this browser tab.</p>
+          <div class="result"><div class="status error" aria-hidden="true">!</div>
+            <h1>Sign-in not completed</h1></div>
+          <p class="details">The Microsoft Entra sign-in could not be completed. Return to Passkey Desk and check the sign-in result. You can close this browser tab.</p>
           <p class="notice">For your security, do not share this page or the browser address bar.</p>
         </main></body></html>
         """;
