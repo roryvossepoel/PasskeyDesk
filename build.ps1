@@ -23,6 +23,9 @@ try {
         "-p:RuntimeFrameworkVersion=$runtimeVersion" '-p:PublishSingleFile=false' '-p:PublishTrimmed=false' `
         '-p:DebugType=None' '-p:DebugSymbols=false' -o "$out/app"
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination "$out/app"
+    # Include the established production ADMX/ADML and examples with the SDK build.
+    Copy-Item -Path "$PSScriptRoot/policy" -Destination "$out/app/policy" -Recurse -Force
+    if (!(Test-Path -LiteralPath "$out/app/policy/PasskeyDesk.admx")) { throw 'Missing production administrative template.' }
     foreach ($name in @('PasskeyDesk.exe', 'hostfxr.dll', 'coreclr.dll', 'PresentationFramework.dll',
         'Yubico.YubiKey.dll', 'Yubico.Core.dll', 'Yubico.NativeShims.dll', 'e_sqlite3.dll')) {
         if (!(Test-Path -LiteralPath "$out/app/$name" -PathType Leaf)) { throw "Missing application payload: $name" }
@@ -51,11 +54,11 @@ try {
     if ($SigningCertificateThumbprint) {
         & "$PSScriptRoot/scripts/Sign-App.ps1" -AppDirectory "$out/app" -CertificateThumbprint $SigningCertificateThumbprint -TimestampServer $TimestampServer
     }
-    # Do not distribute production ADMX/ADML with the SDK preview.
+    # The production MSI upgrades the installed 0.12.1 product family.
     if ($IncludeMsi) {
         & "$PSScriptRoot/installer/New-SetupArtwork.ps1" -Destination "$out/installer-assets"
         Invoke-Dotnet build installer/PasskeyDesk.wixproj -c Release "-p:OutputPath=$out/installer"
     } else {
-        Compress-Archive -Path "$out/app/*" -DestinationPath "$out/PasskeyDesk-SDK-Preview-$version-$Runtime.zip" -Force
+        Compress-Archive -Path "$out/app/*" -DestinationPath "$out/PasskeyDesk-for-YubiKeys-$version-$Runtime.zip" -Force
     }
 } finally { Pop-Location }

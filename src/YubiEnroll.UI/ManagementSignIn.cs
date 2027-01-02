@@ -25,7 +25,7 @@ internal static class ManagementSignIn
         <html lang="en"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
-        <title>Sign-in complete | Passkey Desk SDK Preview</title>
+        <title>Sign-in complete | Passkey Desk</title>
         <style>
           body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; min-height:100vh;
                  box-sizing:border-box; padding:24px; display:grid; place-items:center; }
@@ -56,7 +56,7 @@ internal static class ManagementSignIn
                 <path fill="#A4D52A" d="M40 27 C44.4 27 48 30.6 48 35 C48 38.1 46.3 40.7 43.8 42 L46.1 50.2 Q46.4 51.5 45 51.5 H35 Q33.6 51.5 33.9 50.2 L36.2 42 C33.7 40.7 32 38.1 32 35 C32 30.6 35.6 27 40 27 Z"/>
               </g>
             </svg>
-            <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys · SDK Preview</span></div>
+            <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys</span></div>
           </div>
           <div class="result"><div class="status success" aria-hidden="true">&#10003;</div>
             <h1>Sign-in complete</h1></div>
@@ -70,7 +70,7 @@ internal static class ManagementSignIn
         <html lang="en"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
-        <title>Sign-in not completed | Passkey Desk SDK Preview</title>
+        <title>Sign-in not completed | Passkey Desk</title>
         <style>
           body { background:#f3f6f7; color:#183240; font-family:Segoe UI,system-ui,sans-serif; margin:0; min-height:100vh;
                  box-sizing:border-box; padding:24px; display:grid; place-items:center; }
@@ -101,7 +101,7 @@ internal static class ManagementSignIn
                 <path fill="#A4D52A" d="M40 27 C44.4 27 48 30.6 48 35 C48 38.1 46.3 40.7 43.8 42 L46.1 50.2 Q46.4 51.5 45 51.5 H35 Q33.6 51.5 33.9 50.2 L36.2 42 C33.7 40.7 32 38.1 32 35 C32 30.6 35.6 27 40 27 Z"/>
               </g>
             </svg>
-            <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys · SDK Preview</span></div>
+            <div><span class="brand-name">Passkey Desk</span><span class="brand-subtitle">for YubiKeys</span></div>
           </div>
           <div class="result"><div class="status error" aria-hidden="true">!</div>
             <h1>Sign-in not completed</h1></div>

@@ -10,6 +10,34 @@ if (args.FirstOrDefault() == "--version")
     Console.WriteLine("Mock YubiEnroll 0.0.0 (CI only)");
     return 0;
 }
+// Run from the production MSI upgrade test with synthetic registry fixtures.
+// Validates the SAME production ADMX values and startup policy sync path that
+// operators already deploy in Intune. Never connects to a real tenant/key.
+if (args is ["--verify-production-admx", var policyFile])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+    using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(
+        Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+    using var root = machine.OpenSubKey(DeskPolicy.RegistryPath);
+    var livePolicy = DeskPolicy.ReadRegistry(root, Path.GetTempPath(), Path.GetTempPath())
+        ?? throw new InvalidOperationException("The legacy production ADMX policy was not discovered.");
+    if (!livePolicy.ManagesTenants || !livePolicy.ManagesProfiles)
+        throw new InvalidOperationException("Installed production ADMX tenant/profile configuration was not recognized.");
+    if (LegacyConfigMigration.Inspect(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            policyFile, livePolicy).Status != LegacyConfigMigration.Disposition.FullyPolicyManaged)
+        throw new InvalidOperationException("Fully managed ADMX unexpectedly requires a per-user TOML import.");
+    var outcome = DeskPolicy.Synchronize(livePolicy, () => policyFile);
+    if (outcome != PolicySyncResult.TomlCreated)
+        throw new InvalidOperationException("Production ADMX could not generate the shared tenant/profile TOML.");
+    var parsed = ConfigReader.Read(policyFile);
+    if (parsed.Providers.Count != 1 || parsed.Profiles.Count != 1 ||
+        parsed.Providers[0].Name != "CI Managed" || parsed.Profiles[0].Name != "CI Profile" ||
+        !File.ReadAllText(policyFile).Contains("66666666-7777-8888-9999-aaaaaaaaaaaa"))
+        throw new InvalidOperationException("Production ADMX tenant, profile or Client ID changed during upgrade.");
+    Console.WriteLine("PASS: existing 0.12.1 ADMX restored tenant/profile configuration without legacy per-user migration.");
+    return 0;
+}
+
 if (args.FirstOrDefault() == "--exit-probe") return 7;
 if (args.FirstOrDefault() == "--nfc-error-probe")
 {
@@ -227,16 +255,18 @@ force_pin_change = true
 reset = false
 min_pin_length = 8
 """;
-var previewConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-    "PasskeyDesk-SDK-Preview", "passkeydesk.toml");
-Check(Path.GetFullPath(ConfigReader.FindPath()).Equals(Path.GetFullPath(previewConfigPath), StringComparison.OrdinalIgnoreCase),
-    "SDK Preview uses independent machine-wide ProgramData configuration");
+var productionConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+    "PasskeyDesk", "passkeydesk.toml");
+Check(Path.GetFullPath(ConfigReader.FindPath()).Equals(Path.GetFullPath(productionConfigPath), StringComparison.OrdinalIgnoreCase),
+    "Production upgrade uses the shared ProgramData PasskeyDesk configuration");
 var isolatedPath = ConfigReader.FindPath(Path.Combine(Path.GetTempPath(), "passkeydesk-path-test"));
-Check(isolatedPath.EndsWith(Path.Combine("PasskeyDesk-SDK-Preview", "passkeydesk.toml"), StringComparison.OrdinalIgnoreCase),
+Check(isolatedPath.EndsWith(Path.Combine("PasskeyDesk", "passkeydesk.toml"), StringComparison.OrdinalIgnoreCase),
     "Synthetic configuration is isolated from real machine configuration");
-Check(RegistrationJournal.DefaultSettingsPath.Contains("Passkey Desk SDK Preview") &&
-    AppPreferences.DefaultBase.Contains("Passkey Desk SDK Preview"),
-    "Preview user preferences and logs are separate from production");
+Check(RegistrationJournal.DefaultSettingsPath.Contains("Passkey Desk") &&
+    !RegistrationJournal.DefaultSettingsPath.Contains("SDK Preview") &&
+    AppPreferences.DefaultBase.Contains("Passkey Desk") &&
+    !AppPreferences.DefaultBase.Contains("SDK Preview"),
+    "Production user settings and logs preserve the established Passkey Desk identity");
 var config = ConfigReader.Parse(configText);
 Check(config.Providers.Single().Name == "Demo tenant", "Quoted TOML provider name");
 Check(config.Profiles.Count == 2, "Full TOML parser accepts inline comments and profile names with spaces");
@@ -552,6 +582,7 @@ Workflow055Tests.Run(Check);
 Workflow056Tests.Run(Check);
 EnrollmentBatchTests.Run(Check);
 await NfcTests.Run(Check);
+LegacyConfigMigrationTests.Run(Check);
 var safeHardwareError = NativeYubiKey.DescribeHardwareFailure("reopening the NFC YubiKey after reinsertion",
     new InvalidOperationException("PIN: secret-pin; access_token: secret-token"));
 Check(safeHardwareError.Contains("reopening the NFC YubiKey") &&
