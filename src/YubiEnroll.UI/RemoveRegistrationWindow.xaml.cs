@@ -28,6 +28,10 @@ public partial class RemoveRegistrationWindow : Window
     {
         if (ConfirmPin == null) return;
         var both = RemoveLocal.IsChecked == true;
+        RemovalHeading.Text = both
+            ? "Remove from Entra and this YubiKey?"
+            : "Remove this registration from Entra?";
+        Title = both ? "Remove from Entra and YubiKey" : "Remove registration";
         LocalConfirmation.Visibility = both ? Visibility.Visible : Visibility.Collapsed;
         RemovalNotice.Text = both
             ? "The app will verify the passkey, remove the Entra registration, then remove the matching passkey from this key. Other passkeys and the PIN stay unchanged."
