@@ -552,6 +552,7 @@ Workflow055Tests.Run(Check);
 Workflow056Tests.Run(Check);
 EnrollmentBatchTests.Run(Check);
 await NfcTests.Run(Check);
+LegacyConfigMigrationTests.Run(Check);
 var safeHardwareError = NativeYubiKey.DescribeHardwareFailure("reopening the NFC YubiKey after reinsertion",
     new InvalidOperationException("PIN: secret-pin; access_token: secret-token"));
 Check(safeHardwareError.Contains("reopening the NFC YubiKey") &&
