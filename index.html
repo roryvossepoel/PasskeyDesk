@@ -53,6 +53,8 @@
     .section-heading h2 { font-size: clamp(30px, 3.9vw, 48px); line-height: 1.15; letter-spacing: -.045em; margin: 14px 0 16px; font-weight: 750; }
     .section-heading p { max-width: 660px; color: var(--muted); font-size: 17px; line-height: 1.75; margin: 0; }
     section.section { padding: 96px 0; }
+    /* Restore dark body text below the dark hero, including the white feature cards. */
+    .value-strip, section.section, .download-section { color: var(--ink); }
 
     /* Header and hero */
     .hero-shell { position: relative; overflow: hidden; color: #eef9f8; background: radial-gradient(800px 540px at 96% 28%, rgba(52, 141, 146, .24), transparent 70%), linear-gradient(128deg, #052b37 0%, #083f4d 76%, #0a4856 100%); }
