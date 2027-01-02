@@ -16,6 +16,11 @@ public partial class MainWindow
     {
         ShowPage(StartupPage);
         Navigation.IsEnabled = SettingsButton.IsEnabled = false;
+        // A legacy user TOML may contain unmanaged tenant/profile settings.
+        // Offer an explicit, one-time import BEFORE policy synchronization,
+        // so any managed sections are then restored from the existing ADMX.
+        // Fully managed installations never prompt or inspect user AppData.
+        await OfferLegacyConfigurationImportAsync();
         try { await ApplyStartupPolicyAsync(_policy, () => ConfigReader.FindPath()); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -26,6 +31,48 @@ public partial class MainWindow
         await InitializeAsync();
         await CheckRequirementsAsync();
         _startupChecksComplete = true;
+    }
+
+    private async Task OfferLegacyConfigurationImportAsync()
+    {
+        if (_smokeTest) return;
+        try
+        {
+            var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var proposed = await Task.Run(() => LegacyConfigMigration.Inspect(
+                roaming, ConfigReader.FindPath(), _policy));
+            if (proposed.Status != LegacyConfigMigration.Disposition.ReadyForApproval) return;
+            var account = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+            var reply = MessageBox.Show(this,
+                $"Existing YubiEnroll settings were found for Windows account {account}:\n\n" +
+                $"{proposed.SourcePath}\n\n" +
+                $"Import {proposed.TenantCount} tenant(s) and {proposed.ProfileCount} FIDO profile(s) " +
+                $"into the shared Passkey Desk configuration?\n\n{proposed.TargetPath}\n\n" +
+                "This shared configuration can be read by other Windows users of this device. " +
+                "The old file will remain unchanged. Existing organization-managed policies " +
+                "always take precedence.\n\n" +
+                "Select No if these are not the settings you want to migrate.",
+                "Passkey Desk · Import existing settings",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (reply != MessageBoxResult.Yes) return;
+            await Task.Run(() => LegacyConfigMigration.Import(proposed));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+            InvalidDataException or ArgumentException or InvalidOperationException or
+            System.Security.SecurityException)
+        {
+            // Do not block ordinary app startup or replace a managed TOML if
+            // old per-user data cannot be imported. Never show file contents,
+            // tokens, credentials or raw TOML parser details.
+            MessageBox.Show(this,
+                "The previous configuration could not be imported safely. " +
+                "No old settings were changed.\n\n" +
+                "Open Settings to review tenants and profiles, or import a " +
+                "validated configuration from the intended Windows user. " +
+                "An existing centrally managed policy is still applied.",
+                "Passkey Desk · Configuration not imported",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     // Refreshing the startup report never reapplies policy.
