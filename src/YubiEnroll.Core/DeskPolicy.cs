@@ -11,7 +11,7 @@ public enum PolicySyncResult { Unmanaged, AppSettingsOnly, TomlCreated, TomlUpda
 // A machine policy snapshot, read once at startup. No registry or file access on the CLI side.
 public sealed class DeskPolicy
 {
-    public const string RegistryPath = @"SOFTWARE\Policies\PasskeyDeskSdkPreview";
+    public const string RegistryPath = @"SOFTWARE\Policies\PasskeyDesk";
     public const int TenantSlots = 10;
     public const int ProfileSlots = 10;
     public ActivityPreferences? Activity { get; }
