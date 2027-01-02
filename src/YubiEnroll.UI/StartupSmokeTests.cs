@@ -422,8 +422,10 @@ public partial class MainWindow
                         !VisualDescendants<Button>(removalReview).Any(b => Equals(b.Content, "Copy ID")),
                         "Removal review identifies exactly the selected registration, tenant and user");
                     Assert(removalReview.CancelAction.IsDefault && removalReview.CancelAction.IsCancel &&
-                        !removalReview.RemoveAction.IsDefault && !removalReview.Details.IsExpanded,
-                        "Removal requires an explicit action; Cancel is the default");
+                        !removalReview.RemoveAction.IsDefault && !removalReview.Details.IsExpanded &&
+                        removalReview.RemovalHeading.Text == "Remove this registration from Entra?" &&
+                        removalReview.Title == "Remove registration",
+                        "Entra-only removal names the selected target and requires an explicit action");
                     CaptureWindow(removalReview, "remove-registration.png");
                 }
                 finally { removalReview.Close(); }
@@ -433,10 +435,19 @@ public partial class MainWindow
             var both = new RemoveRegistrationWindow(this, SelectedProvider, managedUser, office.Credential, office.DateLine, new ResetKey("12345678", "YubiKey 5"));
             Assert(both.RemoveLocal.IsChecked == false && both.RemoveAction.IsEnabled, "An exact match still defaults to Entra only");
             both.RemoveLocal.IsChecked = true;
-            Assert(!both.RemoveAction.IsEnabled, "Combined removal requires a new PIN confirmation");
+            Assert(!both.RemoveAction.IsEnabled &&
+                both.RemovalHeading.Text == "Remove from Entra and this YubiKey?" &&
+                both.Title == "Remove from Entra and YubiKey" &&
+                Equals(both.RemoveAction.Content, "Remove from both"),
+                "Combined removal names both targets and requires a new PIN confirmation");
             both.ConfirmPin.Password = "test-only";
+            Assert(both.RemoveAction.IsEnabled, "PIN entry enables combined removal");
             both.RemoveLocal.IsChecked = false;
-            Assert(both.ConfirmPin.Password.Length == 0, "Switching back to Entra only discards the PIN");
+            Assert(both.ConfirmPin.Password.Length == 0 &&
+                both.RemovalHeading.Text == "Remove this registration from Entra?" &&
+                both.Title == "Remove registration" &&
+                Equals(both.RemoveAction.Content, "Remove"),
+                "Switching back to Entra-only discards PIN and restores the correct dialog title");
             both.Close();
             var dismiss = Dispatcher.InvokeAsync(() =>
             {
