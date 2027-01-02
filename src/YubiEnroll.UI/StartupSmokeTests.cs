@@ -782,7 +782,10 @@ public partial class MainWindow
             return Task.FromResult<bool?>(key == failedKey && !cancellation.IsCancellationRequested);
         }
         await FinishResetAsync(failedKey, null, true, "", ReadSameKey);
-        Assert(probes == 0 && ResetResultText.Text.Contains("cancelled"), "Cancellation before launch skips the PIN probe");
+        Assert(probes == 0 && ResetResultText.Text.Contains("cancelled") &&
+            ResetResultSuccessGlyph.Visibility == Visibility.Collapsed &&
+            ResetResultReviewGlyph.Visibility == Visibility.Visible,
+            "Cancellation before launch skips the PIN probe and never shows a success icon");
         await FinishResetAsync(failedKey, 1, true, InteractiveFailure.NfcResetError, ReadSameKey);
         Assert(probes == 1 && ResetResultText.Text.Contains("0x6D00") && ResetResultText.Text.Contains("USB") &&
             ResetPinCheck.Text.Contains("still set") && ResetReadButton.IsEnabled, "NFC failure automatically checks the same key and reader once");
@@ -800,8 +803,14 @@ public partial class MainWindow
         Assert(ResetPinCheck.Text.Contains("not set"), "A late status cannot replace the result for another key");
         ApplyInventory(new[] { target }, 0); UpdateLayout();
         Assert(_resetStep == 2 && ResetResult.IsVisible && !ResetReview.IsVisible && !ResetTargetButton.IsVisible && Equals(ResetBack.Content, "Back to Home")
-            && ResetResultTarget.Text.Contains(admin.Key.Serial) && ResetResultText.Text.Contains("successful"),
-            "The reset receipt is final and retains the original target when the NFC key goes away");
+            && ResetResultTarget.Text.Contains(admin.Key.Serial) && ResetResultText.Text.Contains("successful") &&
+            ResetResultSuccessGlyph.Visibility == Visibility.Visible &&
+            ResetResultReviewGlyph.Visibility == Visibility.Collapsed &&
+            ResetResultText.Parent is StackPanel receiptCopy &&
+            Grid.GetColumn(receiptCopy) == 1 &&
+            ReferenceEquals(ResetResultTarget.Parent, receiptCopy) &&
+            ResetPinCheck.Parent is StackPanel,
+            "Successful FIDO reset receipt has a correct success icon and aligned title, device and PIN details");
         ApplyInventory(new[] { target, admin }, 0); CaptureWindow(this, "reset-result.png");
         ResetNext_Click(this, e);
         Assert(_resetStep == 0 && _selectedKey == null && !ResetNext.IsEnabled, "Reset another key requires a fresh explicit selection");
