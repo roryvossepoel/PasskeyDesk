@@ -13,7 +13,7 @@ public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool 
     bool EmbeddedTerminal = true, bool AllowHandoverMessages = false, bool AutomaticUpdateChecks = true, int? PinRetentionDays = null)
 {
     public static string SettingsFile => Path.Combine(Path.GetDirectoryName(RegistrationJournal.DefaultSettingsPath)!, "settings.json");
-    public static string DefaultBase => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Passkey Desk SDK Preview");
+    public static string DefaultBase => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Passkey Desk");
     public static void EnsureLogDirectory(string directory)
     {
         if (!OperatingSystem.IsWindows() ||
@@ -24,7 +24,7 @@ public sealed record AppPreferences(LogStorage Storage, bool SaveActivity, bool 
             return;
         }
 
-        // Isolate local preview logs, which may contain generated PINs, from production logs.
+        // Protect local logs, which may contain generated PINs, from other Windows accounts.
         var info = new DirectoryInfo(directory);
         if (info.Exists) return;
         using var identity = WindowsIdentity.GetCurrent();
