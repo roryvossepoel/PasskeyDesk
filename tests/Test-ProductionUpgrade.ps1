@@ -77,8 +77,10 @@ require_ea = false
     $profileKey = Join-Path $policyRoot 'YubiEnroll\Profiles'
     New-Item -Path $tenantKey -Force | Out-Null
     New-Item -Path $profileKey -Force | Out-Null
-    New-ItemProperty -Path $tenantKey -Name TenantsJson -PropertyType String -Value '[]' -Force | Out-Null
-    New-ItemProperty -Path $profileKey -Name ProfilesJson -PropertyType String -Value '[]' -Force | Out-Null
+    $tenantJson = '[{"name":"CI Managed","tenantId":"11111111-2222-3333-4444-555555555555","clientId":"66666666-7777-8888-9999-aaaaaaaaaaaa","redirectUri":"http://localhost/yubienroll-redirect"}]'
+    $profileJson = '[{"name":"CI Profile","reset":true,"minPinLength":6,"randomPin":true,"randomPinLength":6,"forcePinChange":true,"alwaysUv":false,"requireEa":false}]'
+    New-ItemProperty -Path $tenantKey -Name TenantsJson -PropertyType String -Value $tenantJson -Force | Out-Null
+    New-ItemProperty -Path $profileKey -Name ProfilesJson -PropertyType String -Value $profileJson -Force | Out-Null
     foreach ($path in @($oldConfig,$oldPrefs)) {
         $fixtureHashes[$path] = (Get-FileHash -LiteralPath $path).Hash
     }
@@ -91,8 +93,8 @@ function Assert-Fixtures {
             throw "In-place upgrade modified legacy per-user configuration: $path"
         }
     }
-    if ((Get-ItemProperty (Join-Path $policyRoot 'YubiEnroll\Tenants')).TenantsJson -ne '[]' -or
-        (Get-ItemProperty (Join-Path $policyRoot 'YubiEnroll\Profiles')).ProfilesJson -ne '[]') {
+    if (!(Get-ItemProperty (Join-Path $policyRoot 'YubiEnroll\Tenants')).TenantsJson.Contains('"CI Managed"') -or
+        !(Get-ItemProperty (Join-Path $policyRoot 'YubiEnroll\Profiles')).ProfilesJson.Contains('"CI Profile"')) {
         throw 'In-place upgrade changed the existing ADMX registry values.'
     }
 }
@@ -150,6 +152,11 @@ try {
     $newWasInstalled = $true
     Assert-InstalledPayload
     Assert-Fixtures
+    if ($PreviousPackage) {
+        $admxResult = Join-Path $DiagnosticsDirectory 'restored-admx-policy.toml'
+        dotnet run --project (Join-Path $PSScriptRoot 'YubiEnroll.Tests') -c Release -- --verify-production-admx $admxResult
+        if ($LASTEXITCODE -ne 0) { throw 'Existing production ADMX failed to reconstruct managed config after upgrade.' }
+    }
     if ($PreviousPackage -and (Get-FileHash -LiteralPath (Join-Path $installDir 'PasskeyDesk.exe')).Hash -eq $oldHash) {
         throw 'The installed executable was not replaced by the SDK production candidate.'
     }
