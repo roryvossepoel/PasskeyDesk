@@ -401,7 +401,8 @@ public static class NativeYubiKey
         ct.ThrowIfCancellationRequested();
         // Open verifies serial, firmware and FIDO capability before sending ResetCommand.
         progress?.Report("Reopening the selected YubiKey and verifying its identity...");
-        using var after = AtStage("reopening the NFC/USB YubiKey after reinsertion", () => Open(key));
+        using var after = AtStage("reopening the NFC/USB YubiKey after reinsertion",
+            () => NfcReadOnlyReopen.TryOpen(key.IsNfc, () => Open(key), ct));
         checkBeforeReset?.Invoke();
         ct.ThrowIfCancellationRequested();
         // ResetCommand blocks while the authenticator waits for physical presence.
