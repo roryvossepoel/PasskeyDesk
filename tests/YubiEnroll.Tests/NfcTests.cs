@@ -9,6 +9,81 @@ internal static class NfcTests
         var nfc = usb with { Reader = reader };
         var admin = new ResetKey("87654321", "YubiKey 5C NFC (5.4.3)");
         check(nfc != usb && nfc.ConnectionLabel == "NFC via OMNIKEY 5022" && nfc.Reader == reader, "NFC identity includes reader and never substitutes the USB endpoint");
+        // Hardware-free regression for the exact non-destructive recovery
+        // permitted after reinsertion. A destructive command is never retried.
+        var nfcOpenCount = 0;
+        var successfulRead = NfcReadOnlyReopen.TryOpen(true, () =>
+        {
+            nfcOpenCount++;
+            if (nfcOpenCount <= 2) throw new ArgumentOutOfRangeException(nameof(nfcOpenCount));
+            return "verified NFC session";
+        }, CancellationToken.None, () => { });
+        check(successfulRead == "verified NFC session" && nfcOpenCount == 3,
+            "Transient NFC CTAP length failures trigger only bounded read-only reopen attempts");
+
+        var usbOpenCount = 0;
+        var usbErrorObserved = false;
+        try
+        {
+            _ = NfcReadOnlyReopen.TryOpen(false, () =>
+            {
+                usbOpenCount++;
+                throw new ArgumentOutOfRangeException("USB must not retry");
+#pragma warning disable CS0162
+                return "unreachable";
+#pragma warning restore CS0162
+            }, CancellationToken.None, () => { });
+        }
+        catch (ArgumentOutOfRangeException) { usbErrorObserved = true; }
+        check(usbErrorObserved && usbOpenCount == 1, "The working USB path never retries a FIDO session");
+
+        var permanentOpenCount = 0;
+        var permanentErrorObserved = false;
+        try
+        {
+            _ = NfcReadOnlyReopen.TryOpen(true, () =>
+            {
+                permanentOpenCount++;
+                throw new InvalidOperationException("Permanent identity/reader error");
+#pragma warning disable CS0162
+                return "unreachable";
+#pragma warning restore CS0162
+            }, CancellationToken.None, () => { });
+        }
+        catch (InvalidOperationException) { permanentErrorObserved = true; }
+        check(permanentErrorObserved && permanentOpenCount == 1,
+            "Unrelated reader or identity failures never trigger reconnect retries");
+
+        var retryCount = 0;
+        var retryLimitObserved = false;
+        try
+        {
+            _ = NfcReadOnlyReopen.TryOpen(true, () =>
+            {
+                retryCount++;
+                throw new ArgumentOutOfRangeException("Persistent CTAP response error");
+#pragma warning disable CS0162
+                return "unreachable";
+#pragma warning restore CS0162
+            }, CancellationToken.None, () => { });
+        }
+        catch (ArgumentOutOfRangeException) { retryLimitObserved = true; }
+        check(retryLimitObserved && retryCount == 7,
+            "NFC recovery stops after six retries and surfaces the real SDK exception");
+
+        using var cancelledNfc = new CancellationTokenSource();
+        cancelledNfc.Cancel();
+        var cancelledCount = 0;
+        var cancelledObserved = false;
+        try
+        {
+            _ = NfcReadOnlyReopen.TryOpen(true, () => { cancelledCount++; return 1; },
+                cancelledNfc.Token, () => { });
+        }
+        catch (OperationCanceledException) { cancelledObserved = true; }
+        check(cancelledObserved && cancelledCount == 0,
+            "Cancellation prevents NFC retry from reopening a card");
+
         check(EnrollmentTargetGuard.CanStart(nfc, [nfc, admin], 1), "Explicit NFC reader does not require unplugging USB admin keys");
         check(EnrollmentTargetGuard.CanStart(usb, [usb, nfc], 0), "USB enrollment ignores NFC endpoints");
         check(!EnrollmentTargetGuard.CanStart(nfc, [usb], 0), "NFC removal never falls back to USB with the same serial");
