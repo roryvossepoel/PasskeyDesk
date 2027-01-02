@@ -106,6 +106,30 @@ internal static class LegacyConfigMigrationTests
                   !localTenants.SafeConfiguration.Contains("Issue this key only"),
                 "Managed profiles never migrate old profile values or handover messages");
 
+            LegacyConfigMigration.Import(localProfiles);
+            var tenantsSync = DeskPolicy.Synchronize(tenantsManaged, () => localProfiles.TargetPath);
+            var retainedProfile = ConfigReader.Read(localProfiles.TargetPath);
+            check(tenantsSync is PolicySyncResult.TomlUnchanged or PolicySyncResult.TomlUpdated &&
+                  retainedProfile.Providers.Count == 0 &&
+                  retainedProfile.Profiles.Single().Name == "Profile1" &&
+                  File.ReadAllText(localProfiles.TargetPath).Contains("Issue this key only"),
+                "Tenant-only ADMX sync retains unmanaged FIDO profile and handover after migration");
+
+            LegacyConfigMigration.Import(localTenants);
+            var managedProfileJson = """
+                [{"name":"Profile1","reset":true,"minPinLength":6,"randomPin":true,"randomPinLength":6,"forcePinChange":true,"alwaysUv":false,"requireEa":false}]
+                """;
+            var managedRealProfiles = DeskPolicy.Read(key => key == @"YubiEnroll\Profiles"
+                ? new Dictionary<string, object?> { ["ProfilesJson"] = managedProfileJson } : null, root, root);
+            var profilesSync = DeskPolicy.Synchronize(managedRealProfiles, () => localTenants.TargetPath);
+            var retainedTenant = ConfigReader.Read(localTenants.TargetPath);
+            check(profilesSync == PolicySyncResult.TomlUpdated &&
+                  retainedTenant.Providers.Single().Name == "Onlinewerken" &&
+                  retainedTenant.Providers.Single().Profile == "Profile1" &&
+                  retainedTenant.Profiles.Single().Name == "Profile1" &&
+                  File.ReadAllText(localTenants.TargetPath).Contains("client_id"),
+                "Profile-only ADMX sync retains unmanaged tenant and its valid managed-profile link");
+
             var prefsOnly = DeskPolicy.Read(key => key == @"AppSettings\Updates"
                 ? new Dictionary<string, object?> { ["Enabled"] = 0 } : null, root, root);
             check(LegacyConfigMigration.Inspect(roaming, Path.Combine(root, "app-policy.toml"), prefsOnly).Status ==
