@@ -17,7 +17,7 @@ public partial class MainWindow
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         try
         {
-            Assert(Title == $"Passkey Desk SDK Preview — {App.CurrentVersion}", "Preview window title shows the running application version");
+            Assert(Title == $"Passkey Desk for YubiKeys — {App.CurrentVersion}", "Production upgrade window title shows the running application version");
             Assert(ManagementSignIn.SignInSuccessHtml.Contains("Sign-in complete") &&
                 ManagementSignIn.SignInSuccessHtml.Contains("close this browser tab") &&
                 !ManagementSignIn.SignInSuccessHtml.Contains("<script", StringComparison.OrdinalIgnoreCase) &&
