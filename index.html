@@ -307,9 +307,9 @@
             <h1 id="hero-title">Passkeys, prepared with <em>confidence.</em></h1>
             <p class="hero-description">A practical Windows workspace for registering, issuing and managing YubiKey passkeys for Microsoft Entra ID. One person or an entire batch — USB or NFC.</p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.msi">
+              <a class="btn btn-primary" href="https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.msi" data-latest-msi>
                 <svg class="icon icon-small" aria-hidden="true"><use href="#i-down"></use></svg>
-                Download for Windows <span aria-label="version 0.12.1">v0.12.1</span>
+                Download for Windows <span data-latest-version>v0.12.1</span>
               </a>
               <a class="btn btn-outline" href="#features">Explore features <svg class="icon icon-small" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
             </div>
@@ -515,8 +515,8 @@
               <p>Get the current stable Windows installer, follow the prerequisites and start preparing YubiKeys with clear, controlled steps.</p>
             </div>
             <div class="download-side">
-              <a class="btn btn-primary" href="https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.msi">
-                <svg class="icon icon-small" aria-hidden="true"><use href="#i-down"></use></svg> Download v0.12.1
+              <a class="btn btn-primary" href="https://github.com/roryvossepoel/PasskeyDesk/releases/download/v0.12.1/PasskeyDesk-0.12.1-win-x64.msi" data-latest-msi>
+                <svg class="icon icon-small" aria-hidden="true"><use href="#i-down"></use></svg> Download <span data-latest-version>v0.12.1</span>
               </a>
               <small>Windows x64 · Free and open source</small>
             </div>
@@ -577,6 +577,38 @@
       window.addEventListener("resize", function () {
         if (window.innerWidth > 800) closeMenu();
       });
+    }());
+
+    // Only public, non-prerelease GitHub releases can update the two download
+    // links. If GitHub is unavailable or rate-limited, the verified v0.12.1
+    // MSI remains the safe fallback. No cookies or analytics are used.
+    (function () {
+      var endpoint = "https://api.github.com/repos/roryvossepoel/PasskeyDesk/releases/latest";
+      if (!window.fetch) return;
+      fetch(endpoint, { headers: { "Accept": "application/vnd.github+json" } })
+        .then(function (response) {
+          if (!response.ok) throw new Error("Release lookup unavailable");
+          return response.json();
+        })
+        .then(function (release) {
+          if (!release || release.draft || release.prerelease) return;
+          var match = /^v?(\d+\.\d+\.\d+)$/.exec(release.tag_name || "");
+          if (!match || !Array.isArray(release.assets)) return;
+          var filename = "PasskeyDesk-" + match[1] + "-win-x64.msi";
+          var asset = release.assets.find(function (entry) {
+            return entry.name === filename && typeof entry.browser_download_url === "string";
+          });
+          if (!asset || !asset.browser_download_url.startsWith(
+            "https://github.com/roryvossepoel/PasskeyDesk/releases/download/") ||
+            !asset.browser_download_url.endsWith("/" + filename)) return;
+          document.querySelectorAll("[data-latest-msi]").forEach(function (link) {
+            link.href = asset.browser_download_url;
+          });
+          document.querySelectorAll("[data-latest-version]").forEach(function (label) {
+            label.textContent = "v" + match[1];
+          });
+        })
+        .catch(function () { /* Keep the last known stable MSI. */ });
     }());
   </script>
 </body>
