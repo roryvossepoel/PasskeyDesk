@@ -349,9 +349,10 @@
                 HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.Name="FIDO reset outcome">
          <Grid>
           <Path x:Name="ResetResultSuccessGlyph" Data="M7,14 L12,19 L21,9" Stroke="#305A14" StrokeThickness="2.2"
+                Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                 StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-          <Path x:Name="ResetResultReviewGlyph" Data="M14,7 L14,16 M14,20 L14,21" Stroke="#854018" StrokeThickness="2.2"
-                StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+          <TextBlock x:Name="ResetResultReviewGlyph" Text="!" FontWeight="SemiBold" FontSize="18" Foreground="#854018"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
          </Grid>
         </Border>
         <StackPanel Grid.Column="1">
