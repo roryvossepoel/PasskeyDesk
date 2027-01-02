@@ -19,14 +19,14 @@ if (args is ["--verify-production-admx", var policyFile])
     using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(
         Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
     using var root = machine.OpenSubKey(DeskPolicy.RegistryPath);
-    var policy = DeskPolicy.ReadRegistry(root, Path.GetTempPath(), Path.GetTempPath())
+    var livePolicy = DeskPolicy.ReadRegistry(root, Path.GetTempPath(), Path.GetTempPath())
         ?? throw new InvalidOperationException("The legacy production ADMX policy was not discovered.");
-    if (!policy.ManagesTenants || !policy.ManagesProfiles)
+    if (!livePolicy.ManagesTenants || !livePolicy.ManagesProfiles)
         throw new InvalidOperationException("Installed production ADMX tenant/profile configuration was not recognized.");
     if (LegacyConfigMigration.Inspect(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            policyFile, policy).Status != LegacyConfigMigration.Disposition.FullyPolicyManaged)
+            policyFile, livePolicy).Status != LegacyConfigMigration.Disposition.FullyPolicyManaged)
         throw new InvalidOperationException("Fully managed ADMX unexpectedly requires a per-user TOML import.");
-    var outcome = DeskPolicy.Synchronize(policy, () => policyFile);
+    var outcome = DeskPolicy.Synchronize(livePolicy, () => policyFile);
     if (outcome != PolicySyncResult.TomlCreated)
         throw new InvalidOperationException("Production ADMX could not generate the shared tenant/profile TOML.");
     var parsed = ConfigReader.Read(policyFile);
