@@ -227,16 +227,18 @@ force_pin_change = true
 reset = false
 min_pin_length = 8
 """;
-var previewConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-    "PasskeyDesk-SDK-Preview", "passkeydesk.toml");
-Check(Path.GetFullPath(ConfigReader.FindPath()).Equals(Path.GetFullPath(previewConfigPath), StringComparison.OrdinalIgnoreCase),
-    "SDK Preview uses independent machine-wide ProgramData configuration");
+var productionConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+    "PasskeyDesk", "passkeydesk.toml");
+Check(Path.GetFullPath(ConfigReader.FindPath()).Equals(Path.GetFullPath(productionConfigPath), StringComparison.OrdinalIgnoreCase),
+    "Production upgrade uses the shared ProgramData PasskeyDesk configuration");
 var isolatedPath = ConfigReader.FindPath(Path.Combine(Path.GetTempPath(), "passkeydesk-path-test"));
-Check(isolatedPath.EndsWith(Path.Combine("PasskeyDesk-SDK-Preview", "passkeydesk.toml"), StringComparison.OrdinalIgnoreCase),
+Check(isolatedPath.EndsWith(Path.Combine("PasskeyDesk", "passkeydesk.toml"), StringComparison.OrdinalIgnoreCase),
     "Synthetic configuration is isolated from real machine configuration");
-Check(RegistrationJournal.DefaultSettingsPath.Contains("Passkey Desk SDK Preview") &&
-    AppPreferences.DefaultBase.Contains("Passkey Desk SDK Preview"),
-    "Preview user preferences and logs are separate from production");
+Check(RegistrationJournal.DefaultSettingsPath.Contains("Passkey Desk") &&
+    !RegistrationJournal.DefaultSettingsPath.Contains("SDK Preview") &&
+    AppPreferences.DefaultBase.Contains("Passkey Desk") &&
+    !AppPreferences.DefaultBase.Contains("SDK Preview"),
+    "Production user settings and logs preserve the established Passkey Desk identity");
 var config = ConfigReader.Parse(configText);
 Check(config.Providers.Single().Name == "Demo tenant", "Quoted TOML provider name");
 Check(config.Profiles.Count == 2, "Full TOML parser accepts inline comments and profile names with spaces");
