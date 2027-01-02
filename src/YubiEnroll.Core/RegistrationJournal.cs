@@ -100,13 +100,13 @@ public sealed class RegistrationJournal
     public string? SettingsError { get; private set; }
     public int PendingCount => _pending.Count;
     public event Action? Changed;
-    public static string DefaultSettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Passkey Desk SDK Preview", "Settings", "registration-log-settings.json");
+    public static string DefaultSettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Passkey Desk", "Settings", "registration-log-settings.json");
 
     public bool IsManaged { get; }
     public static string LogDirectory(string leaf, string? localAppData = null)
     {
         localAppData ??= Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-        return Path.IsPathFullyQualified(localAppData) ? Path.Combine(localAppData, "Passkey Desk SDK Preview", "Logs", leaf) : "";
+        return Path.IsPathFullyQualified(localAppData) ? Path.Combine(localAppData, "Passkey Desk", "Logs", leaf) : "";
     }
 
     public RegistrationJournal(string settingsPath, string? localAppDataFolder = null, RegistrationLogPreferences? policy = null)
