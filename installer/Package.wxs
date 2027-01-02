@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="$(ProductName)" Manufacturer="$(Publisher)" Version="$(AppVersion)"
-           Language="1033" Scope="perMachine" UpgradeCode="913277CE-7DAC-42A5-B009-8E9BB17C80FD">
+           Language="1033" Scope="perMachine" UpgradeCode="333AF6EB-EE56-40AE-A70A-7B757600EC65">
     <MajorUpgrade Schedule="afterInstallInitialize"
                   DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
     <MediaTemplate EmbedCab="yes" />
@@ -18,13 +18,15 @@
 
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Passkey Desk SDK Preview" />
+      <Directory Id="INSTALLFOLDER" Name="Passkey Desk">
+        <Directory Id="PolicyFolder" Name="policy" />
+      </Directory>
     </StandardDirectory>
 
     <Feature Id="Application" Title="$(ProductName)" Level="1">
-      <Component Directory="INSTALLFOLDER" Id="ApplicationExecutable" Guid="C1D09452-71A7-451F-BFC8-1E17649DD404" Bitness="always64">
+      <Component Directory="INSTALLFOLDER" Id="ApplicationExecutable" Guid="DFA02F2F-D0C7-41A8-BB4F-5BD21A555DD3" Bitness="always64">
         <File Id="PasskeyDeskExe" Source="$(PayloadDir)\PasskeyDesk.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Passkey Desk SDK Preview"
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Passkey Desk"
                     WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="PasskeyDesk.ico" />
         </File>
         <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\[ProductCode]"
@@ -36,8 +38,9 @@
       <Files Directory="INSTALLFOLDER" Include="$(PayloadDir)\**">
         <Exclude Files="$(PayloadDir)\PasskeyDesk.exe" />
         <Exclude Files="$(PayloadDir)\e_sqlite3.dll" />
+        <Exclude Files="$(PayloadDir)\policy\**" />
       </Files>
-      <!-- Preview deliberately does not install production ADMX/ADML policy templates. -->
+      <Files Directory="PolicyFolder" Include="$(PayloadDir)\policy\**" />
     </Feature>
   </Package>
 </Wix>
