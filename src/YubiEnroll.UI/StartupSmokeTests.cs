@@ -422,8 +422,10 @@ public partial class MainWindow
                         !VisualDescendants<Button>(removalReview).Any(b => Equals(b.Content, "Copy ID")),
                         "Removal review identifies exactly the selected registration, tenant and user");
                     Assert(removalReview.CancelAction.IsDefault && removalReview.CancelAction.IsCancel &&
-                        !removalReview.RemoveAction.IsDefault && !removalReview.Details.IsExpanded,
-                        "Removal requires an explicit action; Cancel is the default");
+                        !removalReview.RemoveAction.IsDefault && !removalReview.Details.IsExpanded &&
+                        removalReview.RemovalHeading.Text == "Remove this registration from Entra?" &&
+                        removalReview.Title == "Remove registration",
+                        "Entra-only removal names the selected target and requires an explicit action");
                     CaptureWindow(removalReview, "remove-registration.png");
                 }
                 finally { removalReview.Close(); }
@@ -433,10 +435,19 @@ public partial class MainWindow
             var both = new RemoveRegistrationWindow(this, SelectedProvider, managedUser, office.Credential, office.DateLine, new ResetKey("12345678", "YubiKey 5"));
             Assert(both.RemoveLocal.IsChecked == false && both.RemoveAction.IsEnabled, "An exact match still defaults to Entra only");
             both.RemoveLocal.IsChecked = true;
-            Assert(!both.RemoveAction.IsEnabled, "Combined removal requires a new PIN confirmation");
+            Assert(!both.RemoveAction.IsEnabled &&
+                both.RemovalHeading.Text == "Remove from Entra and this YubiKey?" &&
+                both.Title == "Remove from Entra and YubiKey" &&
+                Equals(both.RemoveAction.Content, "Remove from both"),
+                "Combined removal names both targets and requires a new PIN confirmation");
             both.ConfirmPin.Password = "test-only";
+            Assert(both.RemoveAction.IsEnabled, "PIN entry enables combined removal");
             both.RemoveLocal.IsChecked = false;
-            Assert(both.ConfirmPin.Password.Length == 0, "Switching back to Entra only discards the PIN");
+            Assert(both.ConfirmPin.Password.Length == 0 &&
+                both.RemovalHeading.Text == "Remove this registration from Entra?" &&
+                both.Title == "Remove registration" &&
+                Equals(both.RemoveAction.Content, "Remove"),
+                "Switching back to Entra-only discards PIN and restores the correct dialog title");
             both.Close();
             var dismiss = Dispatcher.InvokeAsync(() =>
             {
@@ -771,7 +782,10 @@ public partial class MainWindow
             return Task.FromResult<bool?>(key == failedKey && !cancellation.IsCancellationRequested);
         }
         await FinishResetAsync(failedKey, null, true, "", ReadSameKey);
-        Assert(probes == 0 && ResetResultText.Text.Contains("cancelled"), "Cancellation before launch skips the PIN probe");
+        Assert(probes == 0 && ResetResultText.Text.Contains("cancelled") &&
+            ResetResultSuccessGlyph.Visibility == Visibility.Collapsed &&
+            ResetResultReviewGlyph.Visibility == Visibility.Visible,
+            "Cancellation before launch skips the PIN probe and never shows a success icon");
         await FinishResetAsync(failedKey, 1, true, InteractiveFailure.NfcResetError, ReadSameKey);
         Assert(probes == 1 && ResetResultText.Text.Contains("0x6D00") && ResetResultText.Text.Contains("USB") &&
             ResetPinCheck.Text.Contains("still set") && ResetReadButton.IsEnabled, "NFC failure automatically checks the same key and reader once");
@@ -789,8 +803,14 @@ public partial class MainWindow
         Assert(ResetPinCheck.Text.Contains("not set"), "A late status cannot replace the result for another key");
         ApplyInventory(new[] { target }, 0); UpdateLayout();
         Assert(_resetStep == 2 && ResetResult.IsVisible && !ResetReview.IsVisible && !ResetTargetButton.IsVisible && Equals(ResetBack.Content, "Back to Home")
-            && ResetResultTarget.Text.Contains(admin.Key.Serial) && ResetResultText.Text.Contains("successful"),
-            "The reset receipt is final and retains the original target when the NFC key goes away");
+            && ResetResultTarget.Text.Contains(admin.Key.Serial) && ResetResultText.Text.Contains("successful") &&
+            ResetResultSuccessGlyph.Visibility == Visibility.Visible &&
+            ResetResultReviewGlyph.Visibility == Visibility.Collapsed &&
+            ResetResultText.Parent is StackPanel receiptCopy &&
+            Grid.GetColumn(receiptCopy) == 1 &&
+            ReferenceEquals(ResetResultTarget.Parent, receiptCopy) &&
+            ResetPinCheck.Parent is StackPanel,
+            "Successful FIDO reset receipt has a correct success icon and aligned title, device and PIN details");
         ApplyInventory(new[] { target, admin }, 0); CaptureWindow(this, "reset-result.png");
         ResetNext_Click(this, e);
         Assert(_resetStep == 0 && _selectedKey == null && !ResetNext.IsEnabled, "Reset another key requires a fresh explicit selection");

@@ -1,7 +1,7 @@
 name: Build and verify the self-contained Windows test MSI
 on:
   push:
-    branches: [validation/native-msi, feature/registration-ux, fix/nfc-reinsert-session]
+    branches: [validation/native-msi, feature/registration-ux, fix/nfc-reinsert-session, fix/removal-dialog-target-label]
 permissions:
   contents: read
 jobs:

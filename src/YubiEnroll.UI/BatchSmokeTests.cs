@@ -133,6 +133,13 @@ public partial class MainWindow
         Assert(!BatchRegister.IsEnabled && BatchRecipient.Text == b.DisplayName && BatchKeys.SelectedItem == null && BatchKeys.Items.OfType<BatchKeyChoice>().Single() is { Eligible: false, Previous.Status: IssueStatus.Registered },
             "Leaving the first key on the reader cannot register it for the next person");
         CaptureWindow(this, "batch-used-key.png");
+        var alreadyIssuedNotice = VisualDescendants<Border>(BatchKeys).FirstOrDefault(b => b.Name == "UsedKey" && b.IsVisible);
+        Assert(alreadyIssuedNotice != null && alreadyIssuedNotice.BorderThickness.Left == 1 &&
+            alreadyIssuedNotice.Background is System.Windows.Media.SolidColorBrush { Color: var fillColor } &&
+            fillColor == System.Windows.Media.Colors.White &&
+            alreadyIssuedNotice.BorderBrush is System.Windows.Media.SolidColorBrush { Color: var borderColor } &&
+            borderColor == System.Windows.Media.Color.FromRgb(218, 175, 106),
+            "An already issued YubiKey is a white warning card with a thin amber outline, not a yellow filled block");
         Assert(!BatchKeyHint.IsVisible && VisualDescendants<Grid>(BatchKeys).Any(g => g.Name == "ChoiceIndicator" && !g.IsVisible),
             "An already issued key has one warning and no selection indicator");
         var second = status with { Key = key with { Serial = "98765432", Reader = "Test NFC 0" }, Capabilities = status.Capabilities! with { Serial = "98765432", IsNfc = true } };

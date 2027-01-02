@@ -297,6 +297,14 @@ public partial class MainWindow : Window
     {
         StopPinRead(); _resultKey = target;
         _resetStep = 2; _resetReviewTarget = null; ResetAcknowledged.IsChecked = false;
+        // Only a confirmed native success gets a success check; cancelled or
+        // unverified operations keep the neutral review mark.
+        var resetSucceeded = exit == 0;
+        ResetResultSuccessGlyph.Visibility = resetSucceeded ? Visibility.Visible : Visibility.Collapsed;
+        ResetResultReviewGlyph.Visibility = resetSucceeded ? Visibility.Collapsed : Visibility.Visible;
+        ResetResultStatusBadge.Background = new System.Windows.Media.SolidColorBrush(resetSucceeded
+            ? System.Windows.Media.Color.FromRgb(234, 244, 214)
+            : System.Windows.Media.Color.FromRgb(255, 241, 217));
         ResetResultTarget.Text = target.Label + (target.IsNfc ? "" : " · USB");
         ResetResultText.Text = exit == 0 ? "Passkey Desk verified a successful FIDO reset." :
             completed && exit == null ? "Reset cancelled before the erase command." :
