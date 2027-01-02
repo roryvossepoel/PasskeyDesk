@@ -341,12 +341,36 @@
      <TextBlock x:Name="ResetInventoryInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/><Border Background="#F2F4F4" CornerRadius="8" Padding="16" Margin="0,20,0,16"><TextBlock Text="This cannot be undone. You’ll review the selected YubiKey before confirming the reset." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/></Border>
     </StackPanel>
     <StackPanel x:Name="ResetReview" Visibility="Collapsed"><TextBlock x:Name="ResetTargetText" Foreground="{StaticResource Heading}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,12"/><TextBlock x:Name="KeyPinStatus" TextWrapping="Wrap" Margin="0,0,0,18"/><Border Background="#FFF2F0" BorderBrush="#F1C5C0" BorderThickness="1" CornerRadius="8" Padding="20"><StackPanel><TextBlock Text="This cannot be undone" Foreground="#A21C2B" FontWeight="SemiBold" FontSize="17"/><TextBlock Text="All FIDO2/U2F credentials and the FIDO PIN on this key will be erased. Existing sign-ins using those credentials will stop working." TextWrapping="Wrap" Margin="0,10,0,12"/><TextBlock Text="Entra and other service registrations remain. PIV, OATH, OpenPGP and OTP are unchanged." TextWrapping="Wrap"/></StackPanel></Border><Border Style="{StaticResource InfoNotice}" Margin="0,14,0,12"><TextBlock x:Name="ResetConnectionHelp" Text="Follow the native prompts to unplug, reinsert and touch this same key." TextWrapping="Wrap"/></Border><CheckBox x:Name="ResetAcknowledged" Checked="ResetAcknowledged_Changed" Unchecked="ResetAcknowledged_Changed"><TextBlock Text="I understand that the FIDO credentials and PIN will be erased." TextWrapping="Wrap"/></CheckBox><TextBlock x:Name="ResetAvailability" TextWrapping="Wrap" Foreground="#854018" Margin="0,14,0,0"/></StackPanel>
-    <StackPanel x:Name="ResetResult" Visibility="Collapsed"><Border Style="{StaticResource Card}"><StackPanel>
-      <TextBlock x:Name="ResetResultText" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Heading}" TextWrapping="Wrap"/>
-      <TextBlock x:Name="ResetResultTarget" TextWrapping="Wrap" Margin="0,8,0,0"/>
-      <TextBlock x:Name="ResetPinCheck" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
-      <TextBlock Text="This reset applies only to FIDO on this key. It does not change registrations in Entra." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
-      </StackPanel></Border><Button x:Name="ResetReadButton" Content="Refresh key status" ContentTemplate="{StaticResource RefreshContent}" Click="ResetRead_Click" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,20,0,0"/></StackPanel>
+    <StackPanel x:Name="ResetResult" Visibility="Collapsed">
+      <Border Style="{StaticResource Card}" Padding="22,22">
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="38"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border x:Name="ResetResultStatusBadge" Width="28" Height="28" CornerRadius="14" Background="#EAF4D6"
+                HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.Name="FIDO reset outcome">
+         <Grid>
+          <Path x:Name="ResetResultSuccessGlyph" Data="M7,14 L12,19 L21,9" Stroke="#305A14" StrokeThickness="2.2"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+          <Path x:Name="ResetResultReviewGlyph" Data="M14,7 L14,16 M14,20 L14,21" Stroke="#854018" StrokeThickness="2.2"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+         </Grid>
+        </Border>
+        <StackPanel Grid.Column="1">
+         <TextBlock x:Name="ResetResultText" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Heading}" TextWrapping="Wrap"/>
+         <TextBlock x:Name="ResetResultTarget" TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
+         <Border BorderBrush="#E2E8EF" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
+          <StackPanel>
+           <TextBlock x:Name="ResetPinCheck" TextWrapping="Wrap" FontWeight="SemiBold"
+                      AutomationProperties.LiveSetting="Polite"/>
+           <TextBlock Text="This reset applies only to FIDO on this key. It does not change registrations in Entra."
+                      TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+       </Grid>
+      </Border>
+      <Button x:Name="ResetReadButton" Content="Refresh key status" ContentTemplate="{StaticResource RefreshContent}" Click="ResetRead_Click"
+              Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+     </StackPanel>
     </StackPanel></ScrollViewer></DockPanel>
    </DockPanel>
    <DockPanel x:Name="LocalPage" Visibility="Collapsed">
