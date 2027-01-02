@@ -241,7 +241,7 @@
         <Style.Triggers><DataTrigger Binding="{Binding Eligible}" Value="False"><Setter Property="Tag" Value="BlockedBatchKey"/></DataTrigger></Style.Triggers>
        </Style></ListBox.ItemContainerStyle>
        <ListBox.ItemTemplate><DataTemplate><StackPanel>
-        <Border x:Name="UsedKey" Visibility="Collapsed" Background="#FFF1CE" Padding="16" CornerRadius="8">
+        <Border x:Name="UsedKey" Visibility="Collapsed" Background="White" BorderBrush="#DAAF6A" BorderThickness="1" Padding="16" CornerRadius="8">
          <StackPanel><TextBlock Text="{Binding Warning}" TextWrapping="Wrap" Foreground="#75431C" FontWeight="SemiBold"/>
           <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,4"/>
           <TextBlock Text="{Binding Instruction}" TextWrapping="Wrap"/>
