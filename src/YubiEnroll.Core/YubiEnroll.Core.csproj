@@ -5,5 +5,6 @@
     <PackageReference Include="Yubico.YubiKey" Version="1.18.2" />
     <PackageReference Include="Tomlyn" Version="0.19.0" />
   </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="YubiEnroll.Tests" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Resources/InspectFido.py" /><EmbeddedResource Include="Resources/DiscoverNfc.py" /><EmbeddedResource Include="Resources/LocalPasskeys.py" /></ItemGroup>
 </Project>
