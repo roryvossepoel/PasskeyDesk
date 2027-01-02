@@ -21,11 +21,11 @@ public static class ConfigReader
 {
     // Never use YubiEnroll's per-user TOML. An explicit override provides an isolated
     // test root without touching the actual Windows machine configuration.
-    private const string PreviewFolder = "PasskeyDesk-SDK-Preview";
+    private const string SharedFolder = "PasskeyDesk";
     public static string SharedDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PreviewFolder);
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), SharedFolder);
     public static string FindPath(string? appDataOverride = null) =>
-        Path.Combine(appDataOverride == null ? SharedDirectory : Path.Combine(appDataOverride, PreviewFolder),
+        Path.Combine(appDataOverride == null ? SharedDirectory : Path.Combine(appDataOverride, SharedFolder),
             "passkeydesk.toml");
 
     // EPM virtual administrator accounts must not resolve a different Windows profile.
@@ -49,7 +49,7 @@ public static class ConfigReader
     {
         using var identity = WindowsIdentity.GetCurrent();
         if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-            throw new UnauthorizedAccessException("Run Passkey Desk SDK Preview elevated to edit shared configuration.");
+            throw new UnauthorizedAccessException("Run Passkey Desk elevated to edit shared configuration.");
         var info = new DirectoryInfo(directory);
         if (info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new IOException("The shared configuration directory cannot be a symbolic link.");
