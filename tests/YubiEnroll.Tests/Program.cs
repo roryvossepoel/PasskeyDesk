@@ -10,6 +10,34 @@ if (args.FirstOrDefault() == "--version")
     Console.WriteLine("Mock YubiEnroll 0.0.0 (CI only)");
     return 0;
 }
+// Run from the production MSI upgrade test with synthetic registry fixtures.
+// Validates the SAME production ADMX values and startup policy sync path that
+// operators already deploy in Intune. Never connects to a real tenant/key.
+if (args is ["--verify-production-admx", var policyFile])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+    using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(
+        Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+    using var root = machine.OpenSubKey(DeskPolicy.RegistryPath);
+    var policy = DeskPolicy.ReadRegistry(root, Path.GetTempPath(), Path.GetTempPath())
+        ?? throw new InvalidOperationException("The legacy production ADMX policy was not discovered.");
+    if (!policy.ManagesTenants || !policy.ManagesProfiles)
+        throw new InvalidOperationException("Installed production ADMX tenant/profile configuration was not recognized.");
+    if (LegacyConfigMigration.Inspect(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            policyFile, policy).Status != LegacyConfigMigration.Disposition.FullyPolicyManaged)
+        throw new InvalidOperationException("Fully managed ADMX unexpectedly requires a per-user TOML import.");
+    var outcome = DeskPolicy.Synchronize(policy, () => policyFile);
+    if (outcome != PolicySyncResult.TomlCreated)
+        throw new InvalidOperationException("Production ADMX could not generate the shared tenant/profile TOML.");
+    var parsed = ConfigReader.Read(policyFile);
+    if (parsed.Providers.Count != 1 || parsed.Profiles.Count != 1 ||
+        parsed.Providers[0].Name != "CI Managed" || parsed.Profiles[0].Name != "CI Profile" ||
+        !File.ReadAllText(policyFile).Contains("66666666-7777-8888-9999-aaaaaaaaaaaa"))
+        throw new InvalidOperationException("Production ADMX tenant, profile or Client ID changed during upgrade.");
+    Console.WriteLine("PASS: existing 0.12.1 ADMX restored tenant/profile configuration without legacy per-user migration.");
+    return 0;
+}
+
 if (args.FirstOrDefault() == "--exit-probe") return 7;
 if (args.FirstOrDefault() == "--nfc-error-probe")
 {
